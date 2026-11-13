@@ -120,7 +120,9 @@ onBeforeUnmount(() => {
       <Transition name="drawer-shift">
       <aside v-show="!wide || episodesOpen" :inert="wide && !episodesOpen" id="watchEpisodes" class="side" aria-label="Список серий">
         <div class="side-head"><h2>Серии</h2><p>{{ epWord(screen.episodes.length) }}</p>
-          <button v-if="wide" class="icon-btn episode-close" type="button" aria-label="Закрыть список серий" @click="closeEpisodes(true)">×</button>
+          <button v-if="wide" class="icon-btn episode-close" type="button" aria-label="Закрыть список серий" @click="closeEpisodes(true)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
+          </button>
         </div>
         <div id="sideList" class="side-list">
           <a v-for="{ episode, percent, seen } in screen.episodes" :key="episode.id" class="side-ep" :class="{ seen }"
@@ -142,6 +144,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .ep-nav [aria-disabled="true"] { opacity: .4; pointer-events: none; }
 .watch { position: relative; width: 100%; }
+:global(body.menu-h) .watch { padding-top: 18px; }
 .watch-loading .sr { position: absolute; }
 .watch-placeholder { aspect-ratio: 16 / 9; min-width: 0; border-radius: var(--r-lg); }
 .watch:not(.watch-wide) {
@@ -161,7 +164,8 @@ onBeforeUnmount(() => {
 }
 .watch-wide :deep(.vp:not(.fs)) { max-height: 80svh; }
 .side-head { position: relative; }
-.episode-close { position: absolute; right: 12px; top: 12px; width: 30px; height: 30px; font-size: 24px; }
+.episode-close { position: absolute; right: 12px; top: 12px; width: 32px; height: 32px; }
+.episode-close svg { width: 17px; height: 17px; }
 @media (max-width: 1100px) {
   .watch:not(.watch-wide) { grid-template-columns: minmax(0, 1fr); max-width: 1000px; }
 }

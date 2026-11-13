@@ -64,7 +64,7 @@
 .has-active-indicator > .set-nav-a[aria-current="page"] { background: transparent; }
 .seg.has-active-indicator > button[aria-pressed="true"] { background: transparent; }
 .tabs.has-active-indicator > button::after { display: none; }
-.seg > .active-indicator { background: rgba(242,181,68,.12); }
+.seg > .active-indicator { border-radius: inherit; background: rgba(242,181,68,.12); }
 @media (max-width: 980px) {
   .set-nav.has-active-indicator { position: relative; top: auto; }
 }

@@ -204,6 +204,7 @@ const SECTION_HTML = {
         ${toggle('setAutoplay', 'Запускать видео сразу', 'Выключите, чтобы серия открывалась на паузе и ждала кнопки «Смотреть»', store.get('autoplay', false))}
         ${toggle('setAutoNext', 'Следующая серия автоматически', 'Когда серия закончилась', store.get('autoNext', true))}
         ${toggle('setScrubPrev', 'Миниатюры при перемотке', 'Кадр над шкалой, куда попадёте. Грузит немного видео в низком качестве; работает, когда видео идёт напрямую с CDN', store.get('scrubPreview', true))}
+        ${toggle('setWaveProgress', 'Альтернативный прогресс-бар в плеере', 'Волна на просмотренном участке во время воспроизведения', store.get('waveProgress', true) !== false)}
         ${toggle('setAutoMark', 'Отмечать серии на Shikimori', 'Когда досмотрено 85% серии', store.get('autoMark', true))}
       </section>
       <section class="set-card" id="setTr">
@@ -346,6 +347,7 @@ const SECTION_BIND = {
     on('#setAutoplay', 'onchange', (e) => store.set('autoplay', e.target.checked));
     on('#setAutoNext', 'onchange', (e) => store.set('autoNext', e.target.checked));
     on('#setScrubPrev', 'onchange', (e) => store.set('scrubPreview', e.target.checked));
+    on('#setWaveProgress', 'onchange', (e) => store.set('waveProgress', e.target.checked));
     on('#setAutoMark', 'onchange', (e) => store.set('autoMark', e.target.checked));
     on('#setUnnamedTranslations', 'onchange', (e) => store.set('showUnnamedTranslations', e.target.checked));
     radios('trKind', (v) => lib.setTrKind(v));
