@@ -24,7 +24,8 @@ import { applyTheme } from './theme.js';
 import { applyCardSize } from '../public/js/components.js';
 import { animateMotion, reducedMotion } from '../public/js/interface-motion.js';
 import { retireView } from './motion.js';
-import { captureCover, unfoldCover } from './cover-motion.js';
+import { captureCover, enterWatchPage, unfoldCover } from './cover-motion.js';
+import { applyHoverMode } from '../public/js/motion-prefs.js';
 
 const route = shallowRef(readRoute());
 const activePage = computed(() => route.value.name);
@@ -51,6 +52,7 @@ let menuTarget = false;
 let menuSwitch = null;
 let compactMenu = mobileMenu.matches;
 let pendingCover;
+let resolvingCover;
 let cancelCover;
 
 function rememberCover(event) {
@@ -121,8 +123,14 @@ function syncRoute() {
   const picked = pendingCover;
   pendingCover = null;
   clearCover();
-  const source = next.name === 'anime' && picked?.source.id === next.id &&
-    performance.now() - picked.at < 1000 ? picked.source : null;
+  const clicked = picked && performance.now() - picked.at < 1000 ? picked.source : null;
+  const source = next.name === 'anime' && clicked?.id === next.id && !clicked.player
+    ? clicked
+    : next.name === 'watch' && clicked?.player && clicked.hash === location.hash
+      ? clicked
+      : next.name === 'watch' && route.value.name === 'cont' && resolvingCover?.aid === next.aid
+        ? resolvingCover : null;
+  resolvingCover = next.name === 'cont' && clicked?.player && clicked.hash === location.hash ? clicked : null;
   coverRoute.value = source;
   route.value = next;
   if (next.name === 'catalog') query.value = catalog.search;
@@ -130,21 +138,31 @@ function syncRoute() {
   if (!['anime', 'watch'].includes(next.name)) document.title = 'Yoru — аниме онлайн';
 }
 
+function prepareView(element) {
+  if (coverRoute.value?.player && element.dataset.page === 'watch') {
+    element.dataset.watchEntrancePending = '';
+  }
+}
+
 function enterView(element) {
   const source = coverRoute.value;
   if (!source) return;
   requestAnimationFrame(() => {
+    delete element.dataset.watchEntrancePending;
     if (coverRoute.value !== source || !element.isConnected) return;
-    cancelCover = unfoldCover(source, element.querySelector('[data-title-cover]'), () => {
+    const done = () => {
       if (coverRoute.value === source) coverRoute.value = null;
       cancelCover = null;
-    });
+    };
+    cancelCover = source.player
+      ? enterWatchPage(source, element, done)
+      : unfoldCover(source, element.querySelector('[data-title-cover]'), done);
   });
 }
 
 function leaveView(element) {
   retireView(element);
-  if (coverRoute.value) element.classList.add('cover-route-leave');
+  if (coverRoute.value || resolvingCover) element.classList.add('cover-route-leave');
 }
 
 function submitSearch() {
@@ -225,6 +243,7 @@ onMounted(async () => {
     const config = await response.json();
     state.me = config.me;
     store.useUser(config.me.id);
+    applyHoverMode();
     applyTheme();
     state.site = config.site || state.site;
     state.shikiOrigin = config.shiki || state.shikiOrigin;
@@ -284,9 +303,10 @@ onUnmounted(() => {
         <span>{{ account?.nickname || 'Войти снова' }}</span>
       </a>
     </header>
-    <Transition name="route-shift" mode="out-in" @before-leave="leaveView" @enter="enterView">
+    <Transition name="route-shift" mode="out-in" @before-leave="leaveView" @before-enter="prepareView" @enter="enterView">
       <component v-if="ready" :is="nativePages[route.name]" :key="pageKey(route)" ref="page" :route="route"
-        v-bind="coverRoute && route.name === 'anime' ? { coverPreview: coverRoute.src } : {}" />
+        v-bind="coverRoute && route.name === 'anime' ? { coverPreview: coverRoute.src }
+          : coverRoute?.player && route.name === 'watch' ? { coverOpening: true } : {}" />
       <main v-else id="view" tabindex="-1">
         <div v-if="failed" class="section"><div class="empty"><h3>Сервер Yoru не отвечает</h3><p>Обновите страницу после запуска сервера.</p></div></div>
         <div v-else class="loading"><span class="spin" aria-label="Загрузка"></span></div>

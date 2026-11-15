@@ -6,7 +6,7 @@ import { renderWatch } from '../public/js/views/watch.js';
 import { KIND } from '../public/js/player.js';
 import { epLabel, epShort } from '../public/js/api365.js';
 
-const props = defineProps({ route: { type: Object, required: true } });
+const props = defineProps({ route: { type: Object, required: true }, coverOpening: Boolean });
 const host = ref(null);
 const screen = shallowRef(null);
 const error = shallowRef(null);
@@ -84,11 +84,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main v-content-motion id="view" ref="host" data-page="watch" tabindex="-1">
+  <main v-content-motion id="view" ref="host" data-page="watch" :data-cover-opening="coverOpening ? '' : undefined" tabindex="-1">
     <div v-if="error" v-html="errorBlock(error)" @click="(event) => event.target.closest('[data-retry-route]') && refresh()"></div>
     <div v-else-if="!screen" class="watch watch-loading" :class="{ 'watch-wide': wide }" role="status">
-      <span class="sr">Загружаем серию</span>
-      <div class="watch-placeholder skel" aria-hidden="true"></div>
+      <div>
+        <span class="sr">Загружаем серию</span>
+        <div class="watch-placeholder skel" aria-hidden="true"></div>
+      </div>
     </div>
     <div v-else class="watch" :class="{ 'watch-wide': wide }">
       <div>
@@ -144,7 +146,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .ep-nav [aria-disabled="true"] { opacity: .4; pointer-events: none; }
 .watch { position: relative; width: 100%; }
-:global(body.menu-h) .watch { padding-top: 18px; }
+:global(body.menu-h .watch) { padding-top: 1vw; }
 .watch-loading .sr { position: absolute; }
 .watch-placeholder { aspect-ratio: 16 / 9; min-width: 0; border-radius: var(--r-lg); }
 .watch:not(.watch-wide) {

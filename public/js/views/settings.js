@@ -4,6 +4,7 @@ import { refreshAuth, loggedIn } from '../shiki.js';
 import { api365, token, lib } from '../api365.js';
 import { HOME_ROWS, HERO_SOURCES, ROW_MODES, rowMode, heroLook, homePrefs, dupRow, setRowVisible, orderedHomeRows, moveHomeRow } from './home.js';
 import { openModal } from '../ui.js';
+import { animationMode, applyHoverMode, hoverMode } from '../motion-prefs.js';
 import { FITS, ALIGNS, bannerLook } from '../fitart.js';
 import { applyBackground, applyMetadataIcons, applyMenu, applyWidth, BACKGROUND_PATTERNS, backgroundPrefs, WIDTHS, WIDTH_MIN, WIDTH_MAX, contentWidth } from '../menu.js';
 const isCustomWidth = () => store.get('contentWidthMode', '') === 'custom'
@@ -134,6 +135,8 @@ const SECTION_HTML = {
       </section>
       <section class="set-card">
         <h2>Детали интерфейса</h2>
+        <h3>Анимации</h3>
+        ${choice('animationMode', [['full', 'Полные', 'Каскады карточек, скольжение в большом блоке и переход на страницу просмотра из карточки.'], ['simple', 'Упрощённые', 'Обычные переходы между страницами и плавная смена баннера.']], animationMode(), 'choice choice-row')}
         ${toggle('setMetadataIcons', 'Показывать иконки', 'В списках и у типа тайтла вместо выключенных иконок останутся цветные точки. Иконка оценки отображается всегда.', store.get('metadataIcons', true) !== false)}
         ${toggle('setTitleLogo', 'Логотип на странице тайтла', me.tmdb ? 'Показывать логотип из TMDB над названием, если он доступен.' : 'Нужен ключ TMDB — его указывает администратор Yoru', !!me.tmdb && store.get('titleLogo', true) !== false)}
       </section>
@@ -153,6 +156,8 @@ const SECTION_HTML = {
         <h2>Обложки</h2>
         <p class="set-lead">Вертикальные постеры в карточках и на странице тайтла.</p>
         ${choice('coverSrc', COVER_SOURCES, coverSource(), 'choice choice-row')}
+        <h3>Эффект при наведении</h3>
+        ${choice('hoverMode', [['classic', 'Классический', 'Лёгкий подъём и увеличение изображения.'], ['cards', 'Карточки', 'Объёмный наклон, отдельное движение меток и мягкий блик на обложке.']], hoverMode(), 'choice choice-row')}
         ${me.tmdb ? '<p class="set-note">Логотип названия в плеере берётся с TMDB, если он там есть.</p>' : ''}
       </section>`;
   },
@@ -204,7 +209,6 @@ const SECTION_HTML = {
         ${toggle('setAutoplay', 'Запускать видео сразу', 'Выключите, чтобы серия открывалась на паузе и ждала кнопки «Смотреть»', store.get('autoplay', false))}
         ${toggle('setAutoNext', 'Следующая серия автоматически', 'Когда серия закончилась', store.get('autoNext', true))}
         ${toggle('setScrubPrev', 'Миниатюры при перемотке', 'Кадр над шкалой, куда попадёте. Грузит немного видео в низком качестве; работает, когда видео идёт напрямую с CDN', store.get('scrubPreview', true))}
-        ${toggle('setWaveProgress', 'Альтернативный прогресс-бар в плеере', 'Волна на просмотренном участке во время воспроизведения', store.get('waveProgress', true) !== false)}
         ${toggle('setAutoMark', 'Отмечать серии на Shikimori', 'Когда досмотрено 85% серии', store.get('autoMark', true))}
       </section>
       <section class="set-card" id="setTr">
@@ -318,6 +322,8 @@ const SECTION_BIND = {
     if (tlg) { if (!(state.me && state.me.tmdb)) { tlg.disabled = true; tlg.closest('.row-line').classList.add('is-off'); } tlg.onchange = (e) => store.set('titleLogo', e.target.checked); }
     radios('bannerSrc', (v) => { store.set('bannerSource', v); toast('Источник баннеров сохранён'); });
     radios('coverSrc', (v) => { store.set('coverSource', v); toast('Источник обложек сохранён'); });
+    radios('hoverMode', (v) => { store.set('hoverMode', v); applyHoverMode(); });
+    radios('animationMode', (v) => { store.set('animationMode', v); });
   },
   home() {
     const hl = $('#setHeroLogo');
@@ -347,7 +353,6 @@ const SECTION_BIND = {
     on('#setAutoplay', 'onchange', (e) => store.set('autoplay', e.target.checked));
     on('#setAutoNext', 'onchange', (e) => store.set('autoNext', e.target.checked));
     on('#setScrubPrev', 'onchange', (e) => store.set('scrubPreview', e.target.checked));
-    on('#setWaveProgress', 'onchange', (e) => store.set('waveProgress', e.target.checked));
     on('#setAutoMark', 'onchange', (e) => store.set('autoMark', e.target.checked));
     on('#setUnnamedTranslations', 'onchange', (e) => store.set('showUnnamedTranslations', e.target.checked));
     radios('trKind', (v) => lib.setTrKind(v));

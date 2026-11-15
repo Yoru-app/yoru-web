@@ -5,9 +5,9 @@ import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch } fr
 import { ICON, errorBlock, relTime, state, store, toast } from '../public/js/core.js';
 import { KIND, LIST_STATUS, canEdit, hydratePosters, listAnimes, loadRates, loggedIn, rates, saveRate } from '../public/js/shiki.js';
 import { lib } from '../public/js/api365.js';
-import { loadBanners } from '../public/js/art.js';
 import { wideCard } from '../public/js/components.js';
 import AnimeCard from './AnimeCard.vue';
+import { vCardEntrance } from './card-entrance.js';
 import AnimeFilters from './AnimeFilters.vue';
 import CardSize from './CardSize.vue';
 import FilterSelect from './FilterSelect.vue';
@@ -110,7 +110,6 @@ function readState() {
 }
 async function refresh(force = false) {
   readState();
-  loadBanners(history.value.map((item) => item.aid)).then(() => { history.value = lib.history(); });
   if (!account.value) return;
   if (force) refreshing.value = true;
   else loading.value = !list.value;
@@ -189,7 +188,7 @@ defineExpose({ refresh });
     <Transition name="library-shift" mode="out-in" @before-leave="retireView">
     <section :key="tab" class="section library-panel" :style="{ '--library-shift': tabShift }">
       <template v-if="tab === 'history'">
-        <div v-if="history.length" class="wide-grid">
+        <div v-if="history.length" v-card-entrance="'history'" class="wide-grid">
           <div v-for="item in history" :key="item.eid" class="history-card" v-html="historyCard(item)"></div>
         </div>
         <div v-else class="empty"><h3>Здесь появятся начатые серии</h3><p>Включите любую серию, и она будет ждать вас здесь с того же места.</p><a class="btn primary" href="#catalog">Выбрать аниме</a></div>
@@ -201,7 +200,7 @@ defineExpose({ refresh });
       <div v-else-if="!visible.length && hasFilters" class="empty"><h3>Ничего не нашлось</h3><p>Измените фильтры или выберите другую вкладку списка.</p></div>
       <div v-else-if="!visible.length" class="empty"><h3>В «{{ label }}» пусто</h3><p>Добавляйте тайтлы со страницы тайтла или на Shikimori.</p></div>
       <template v-else>
-        <div class="grid">
+        <div v-card-entrance class="grid">
           <div v-for="rate in visible" :key="rate.id" class="lcard">
             <AnimeCard :anime="posters.get(rate.id) || rate.anime" :meta="detail(rate)" :progress="progress(rate)" :no-list="true"
               :personal-score="rate.status !== 'planned' ? Number(rate.score) : 0"

@@ -6,6 +6,7 @@ import { errorBlock } from '../public/js/core.js';
 import { listAnimes } from '../public/js/shiki.js';
 import { animeFilterParams, catalog, hasAnimeFilters, resetCatalog } from './catalog.js';
 import AnimeCard from './AnimeCard.vue';
+import { vCardEntrance } from './card-entrance.js';
 import AnimeFilters from './AnimeFilters.vue';
 import CardSize from './CardSize.vue';
 import FilterSelect from './FilterSelect.vue';
@@ -76,7 +77,7 @@ defineExpose({ refresh });
       </AnimeFilters>
     </div>
     <section class="section">
-      <div class="grid"><AnimeCard v-for="(anime, index) in items" :key="`${anime.id}-${index}`" :anime="anime" /></div>
+      <div v-card-entrance="'catalog'" class="grid"><AnimeCard v-for="(anime, index) in items" :key="`${anime.id}-${index}`" :anime="anime" /></div>
       <BrowseSkeleton v-if="loading && !items.length" />
       <div v-else-if="loading" class="loading"><span class="spin" aria-label="Загрузка"></span></div>
       <div v-else-if="error" v-html="errorBlock(error)" @click="(event) => event.target.closest('[data-retry-route]') && refresh()"></div>

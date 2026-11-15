@@ -80,7 +80,6 @@ export function makePlayer(root, h) {
   const isTouch = matchMedia('(hover: none)').matches;
 
   root.className = 'vp';
-  root.classList.toggle('vp-wave', store.get('waveProgress', true) !== false);
   root.tabIndex = 0;
   root.innerHTML = `
     <video playsinline preload="metadata"></video>
@@ -89,7 +88,7 @@ export function makePlayer(root, h) {
     <div class="vp-ripple l"><span>−10 с</span></div><div class="vp-ripple r"><span>+10 с</span></div>
     <button class="vp-big" type="button" aria-label="Смотреть"><svg viewBox="0 0 80 80" aria-hidden="true" focusable="false">
       <rect class="vp-big-shape" width="80" height="80"/>
-      <path d="M25 23a4 4 0 0 1 6-3.5l28 17a4 4 0 0 1 0 7l-28 17a4 4 0 0 1-6-3.5z"/>
+      <path transform="translate(11 11) scale(.725)" d="M25 23a4 4 0 0 1 6-3.5l28 17a4 4 0 0 1 0 7l-28 17a4 4 0 0 1-6-3.5z"/>
     </svg></button>
     <div class="vp-spin" hidden><span class="spin"></span></div>
     <div class="vp-flash" role="status"></div>
@@ -201,7 +200,6 @@ export function makePlayer(root, h) {
     const d = v.duration, t = scrub ? scrub.t : v.currentTime;
     const pct = isFinite(d) && d ? t / d * 100 : 0;
     played.style.width = pct + '%'; thumb.style.left = pct + '%';
-    bar.style.setProperty('--vp-progress', pct + '%');
     let b = 0;
     for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + 1) b = v.buffered.end(i);
     buf.style.width = (isFinite(d) && d ? b / d * 100 : 0) + '%';

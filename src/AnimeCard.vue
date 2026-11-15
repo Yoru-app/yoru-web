@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { posterHTML } from '../public/js/art.js';
+import { posterArtwork } from '../public/js/art.js';
 import { listLabel, metaLine, rateOf } from '../public/js/shiki.js';
 import { scoreClass } from '../public/js/anime-facts.js';
 
@@ -10,12 +10,13 @@ const props = defineProps({
 });
 const meta = computed(() => props.meta ?? metaLine(props.anime));
 const rate = computed(() => rateOf(props.anime.id));
+const artwork = computed(() => posterArtwork(props.anime));
 </script>
 
 <template>
   <a class="card" :href="href || `#anime-${anime.id}`">
     <div class="poster">
-      <span class="vue-poster" v-html="posterHTML(anime)"></span>
+      <img :src="artwork.src" :data-cv="artwork.pending" data-cover alt="" loading="lazy" decoding="async">
       <span v-if="anime.score" class="badge top" :class="scoreClass(anime.score)">{{ anime.score.toFixed(1) }}</span>
       <span v-if="badge" class="badge">{{ badge }}</span>
       <span v-else-if="rate && !noList" class="badge list" :class="`st-${rate.status}`">{{ listLabel(rate.status) }}</span>
@@ -25,7 +26,3 @@ const rate = computed(() => rateOf(props.anime.id));
     <div v-if="meta || personalScore" class="card-meta">{{ meta }}<template v-if="personalScore">{{ meta ? ', ' : '' }}моя оценка <b :class="scoreClass(personalScore)">{{ personalScore }}</b></template></div>
   </a>
 </template>
-
-<style scoped>
-.vue-poster { display: contents; }
-</style>

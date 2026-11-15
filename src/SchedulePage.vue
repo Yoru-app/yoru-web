@@ -5,6 +5,7 @@ import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import { errorBlock, parseDate, store } from '../public/js/core.js';
 import { calendar, rates, loadRates, loggedIn } from '../public/js/shiki.js';
 import AnimeCard from './AnimeCard.vue';
+import { vCardEntrance } from './card-entrance.js';
 import CardSize from './CardSize.vue';
 
 const mine = ref(store.get('schedMine', false));
@@ -78,7 +79,7 @@ onMounted(() => {
     <template v-else-if="days.length">
       <section v-for="[date, day] in days" :key="date" class="section">
         <div class="section-head schedule-day"><h2 class="section-title">{{ dayName(date) }}</h2><span class="schedule-count" :aria-label="`Тайтлов: ${day.length}`">{{ day.length }}</span></div>
-        <div class="grid">
+        <div v-card-entrance="'schedule'" class="grid">
           <AnimeCard v-for="item in day" :key="item.anime.id" :anime="item.anime" :meta="episodeLabel(item)" />
         </div>
       </section>

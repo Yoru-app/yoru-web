@@ -1,4 +1,5 @@
 import { animateMotion, reducedMotion } from '../public/js/interface-motion.js';
+import { fullMotion } from '../public/js/motion-prefs.js';
 
 const contentSelector = '.grid, .wide-grid, .eps, .notes, .tr-list, .t-pane, [data-row], #setBody, #rateBox, .side-list, .adm-users';
 const blockSelector = '.section, .t-head, .watch, .shiki-board, .empty';
@@ -22,7 +23,10 @@ export const vContentMotion = {
       pending.clear();
       if (reducedMotion.matches) return;
       const blocks = candidates.filter((element) => {
-        if (element.matches('.t-head') && root.hasAttribute('data-cover-opening')) return false;
+        if (element.closest('.browse-loading, [data-card-entrance]') ||
+            element.querySelector('[data-card-entrance]')) return false;
+        if (fullMotion() && element.closest('#homeRows')) return false;
+        if (element.matches('.t-head, .watch') && root.hasAttribute('data-cover-opening')) return false;
         if (candidates.some((parent) => parent !== element && parent.contains(element))) return false;
         const { top, bottom, width, height } = element.getBoundingClientRect();
         return width && height && bottom >= 0 && top <= innerHeight;

@@ -75,13 +75,29 @@ async function flush() {
       if (!c) continue;
       document.querySelectorAll(`img[data-cv="${id}"]`).forEach((img) => {
         const next = imgSrc(c);
-        if (img.getAttribute('src') === next) return;
-        const pre = new Image();
-        pre.onload = () => { img.src = next; img.classList.add('cv-swap'); };
-        pre.src = next;
+        replaceArtwork(img, next);
       });
     }
   }
+  for (const id of ids) {
+    const banner = bannerOf(id);
+    if (!banner) continue;
+    document.querySelectorAll(`img[data-live-banner="${id}"]`).forEach((img) => {
+      replaceArtwork(img, imgSrc(banner), () => img.classList.remove('blur'));
+    });
+  }
+}
+
+function replaceArtwork(img, next, ready) {
+  if (img.src === new URL(next, document.baseURI).href) return;
+  const previous = img.src;
+  const pre = new Image();
+  pre.src = next;
+  pre.decode().then(() => {
+    if (!img.isConnected || img.src !== previous || img.closest('.poster-hover-layer')) return;
+    img.src = next;
+    ready?.();
+  }).catch(() => {});
 }
 export const bannerOf = (id) => { ensureCache(); return (art.get(+id) || {}).b || null; };
 export const coverOf = (id) => { ensureCache(); return coverSource() === 'anilist' ? (art.get(+id) || {}).c || null : null; };
@@ -112,36 +128,49 @@ export async function logoOf(id) {
   return logos.get(id);
 }
 
-const letterOf = (a) => esc(String(a.title || a.name || '?').replace(/^[^\p{L}\p{N}]+/u, '').charAt(0).toUpperCase() || '?');
-export function posterHTML(a, big = false) {
+const coverPlaceholder = new URL('../brand/cover-placeholder.png', import.meta.url).href;
+export function posterArtwork(a, big = false) {
   const own = big ? (a.posterBig || a.poster) : (a.poster || a.posterBig);
-  let url = own, cv = '';
+  let url = own, pending;
   if (coverSource() === 'anilist' && a.id) {
     const c = coverOf(a.id);
     if (c) url = c;
-    else { cv = ` data-cv="${+a.id}"`; ensureCache(); if (!art.has(+a.id)) loadArt([a.id]); }
+    else if (!art.has(+a.id)) { pending = +a.id; loadArt([pending]); }
   }
-  const letter = letterOf(a);
-  if (!url) return `<div class="ph" style="--h:${hue(a.id)}" aria-hidden="true">${letter}</div>`;
-  return `<img src="${esc(imgSrc(url))}" alt="" loading="lazy" decoding="async" data-ph="${hue(a.id)}" data-letter="${letter}"${cv}>`;
+  return { src: url ? imgSrc(url) : coverPlaceholder, pending };
+}
+
+export function posterHTML(a, big = false) {
+  const { src, pending } = posterArtwork(a, big);
+  return `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" data-cover${pending ? ` data-cv="${pending}"` : ''}>`;
 }
 // Баннер для широкой карточки или фона. Нет баннера — размытая обложка.
-export function bannerHTML(a, cls = 'bn') {
+export function bannerHTML(a, cls = 'bn', live = false) {
   const b = bannerOf(a.id);
-  if (b) return `<img class="${cls}" src="${esc(imgSrc(b))}" alt="" loading="lazy" decoding="async">`;
+  if (live && !b && a.id && !art.has(+a.id)) loadArt([a.id]);
   const p = coverOf(a.id) || a.posterBig || a.poster;
+  if (live) return `<img class="${cls}${!b && p ? ' blur' : ''}" src="${esc(b || p ? imgSrc(b || p) : coverPlaceholder)}" alt="" loading="lazy" decoding="async" data-cover${!b && a.id ? ` data-live-banner="${+a.id}"` : ''}>`;
+  if (b) return `<img class="${cls}" src="${esc(imgSrc(b))}" alt="" loading="lazy" decoding="async">`;
   if (p) return `<img class="${cls} blur" src="${esc(imgSrc(p))}" alt="" loading="lazy" decoding="async">`;
   return `<div class="${cls} ph" style="--h:${hue(a.id)}"></div>`;
 }
 
-// Обложка не загрузилась — плашка с буквой
+document.addEventListener('load', ({ target }) => {
+  if (target instanceof HTMLImageElement && target.hasAttribute('data-cover') && target.src !== coverPlaceholder) {
+    target.dataset.artReady = '';
+  }
+}, true);
+
+// При ошибке сохраняем img, чтобы AniList мог подставить обложку позднее.
 document.addEventListener('error', (e) => {
   const img = e.target;
   if (img.tagName !== 'IMG') return;
-  if (img.dataset.ph) {
-    const ph = document.createElement('div');
-    ph.className = 'ph'; ph.style.setProperty('--h', img.dataset.ph); ph.textContent = img.dataset.letter;
-    img.replaceWith(ph);
+  if (img.hasAttribute('data-cover')) {
+    if (img.src !== coverPlaceholder) {
+      delete img.dataset.artReady;
+      img.classList.remove('blur');
+      img.src = coverPlaceholder;
+    }
   } else if (img.classList.contains('bn') || img.classList.contains('hero-bn')) {
     img.style.visibility = 'hidden';
   }

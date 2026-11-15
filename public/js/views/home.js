@@ -1,4 +1,5 @@
 // Главная: хиро (онгоинги / новые серии из списка / досмотреть) и ряды, которые включаются в настройках.
+import { gsap } from 'gsap';
 import { $, $$, esc, store, state, view, untilText, ICON, toast, relTime, parseDate, imgSrc } from '../core.js';
 import { listAnimes, getAnime, loadRates, rates, loggedIn, canEdit, hydratePosters, recommendations, KIND, saveRate, rateOf, listLabel, getAnimesByIds } from '../shiki.js';
 import { loadBanners, bannerOf, posterHTML, bannerHTML, logosFor, logoCached } from '../art.js';
@@ -8,6 +9,7 @@ import { animeCard, wideCard, section, row, statusLine } from '../components.js'
 import { animeFacts, nextEpisodeFact } from '../anime-facts.js';
 import { mountRowArrows } from '../hscroll.js';
 import { animateMotion, reducedMotion } from '../interface-motion.js';
+import { fullMotion } from '../motion-prefs.js';
 
 const RECENT_RELEASE_DAYS = 90;
 const DISCOVERY_ROWS = [
@@ -223,9 +225,58 @@ function fitTitle(el) {
   }
 }
 let fitT = 0;
-addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => fitTitle(document.querySelector('#hero .hero-title')), 120); });
+addEventListener('resize', () => {
+  clearTimeout(fitT);
+  fitT = setTimeout(() => {
+    fitTitle(document.querySelector('#hero .hero-title'));
+    const rail = document.querySelector('#hero .hero-picker-sliding');
+    if (rail) moveHeroHighlight(rail, heroIndex, false);
+  }, 120);
+});
 let heroList = [];
 let heroIndex = -1;
+const heroSlides = new WeakMap();
+const highlightMoves = new WeakMap();
+
+function stopHeroHighlight(highlight) {
+  highlightMoves.get(highlight)?.kill();
+  highlightMoves.delete(highlight);
+}
+
+function moveHeroHighlight(picker, index, animate) {
+  const button = picker.querySelector(`[data-hero="${index}"]`);
+  if (!button) return;
+  let highlight = picker.querySelector('.hero-highlight');
+  if (!highlight) {
+    highlight = document.createElement('span');
+    highlight.className = 'hero-highlight';
+    highlight.setAttribute('aria-hidden', 'true');
+    picker.append(highlight);
+    animate = false;
+  }
+  picker.classList.add('hero-picker-sliding');
+  const box = button.getBoundingClientRect();
+  const rail = picker.getBoundingClientRect();
+  const position = { x: box.left - rail.left + picker.scrollLeft, y: box.top - rail.top,
+    width: box.width, height: box.height, borderRadius: getComputedStyle(button).borderRadius };
+  stopHeroHighlight(highlight);
+  const distance = position.x - Number(gsap.getProperty(highlight, 'x'));
+  if (!animate || Math.abs(distance) < 1) {
+    gsap.set(highlight, { ...position, scaleX: 1, scaleY: 1 });
+    return;
+  }
+  const travel = gsap.utils.clamp(.29, .49, .24 + Math.abs(distance) / 2300);
+  const stretch = gsap.utils.clamp(.045, .18, Math.abs(distance) / 2700);
+  const overshoot = Math.sign(distance) * Math.min(11, Math.abs(distance) * .042);
+  const motion = gsap.timeline({ onComplete: () => highlightMoves.delete(highlight) });
+  highlightMoves.set(highlight, motion);
+  motion
+    .to(highlight, { ...position, x: position.x + overshoot, duration: travel, ease: 'power2.inOut' }, 0)
+    .to(highlight, { scaleX: 1 + stretch, scaleY: .97, duration: travel * .5, ease: 'power2.out' }, travel * .12)
+    .to(highlight, { scaleX: 1 - stretch * .24, scaleY: 1.015, duration: travel * .38, ease: 'power2.in' }, travel * .62)
+    .to(highlight, { x: position.x, scaleX: 1, scaleY: 1, duration: .25, ease: 'back.out(1.25)' }, travel);
+}
+
 function drawHero(i) {
   const el = $('#hero');
   if (!el || !heroList[i]) return;
@@ -234,6 +285,7 @@ function drawHero(i) {
   const b = bannerOf(a.id);
   const r = rateOf(a.id);
   const previous = heroIndex;
+  const sliding = fullMotion();
   heroIndex = i;
   el.classList.toggle('has-banner', !!b);
   const content = document.createElement('template');
@@ -262,6 +314,8 @@ function drawHero(i) {
     incoming.classList.remove('hero-swap');
     $('.hero-inner', el).replaceWith(incoming);
     if (i !== previous) {
+      heroSlides.get(el)?.();
+      heroSlides.delete(el);
       $('.hero-media-outgoing', el)?.remove();
       const outgoing = $('.hero-media', el);
       const media = content.content.querySelector('.hero-media');
@@ -269,7 +323,16 @@ function drawHero(i) {
       else {
         outgoing.classList.add('hero-media-outgoing');
         outgoing.before(media);
-        animateMotion(outgoing, [{ opacity: 1 }, { opacity: 0 }], 360, {
+        const direction = Math.sign(i - previous);
+        if (sliding) {
+          media.classList.add('hero-media-sliding');
+          outgoing.classList.add('hero-media-sliding');
+          const enter = animateMotion(media, [{ translate: `${direction * 100}% 0` }, { translate: '0 0' }], 540);
+          const exit = animateMotion(outgoing, [{ translate: '0 0' }, { translate: `${direction * -100}% 0` }], 540, {
+            done: () => { outgoing.remove(); heroSlides.delete(el); },
+          });
+          heroSlides.set(el, () => { enter?.cancel(); exit?.cancel(); outgoing.remove(); });
+        } else animateMotion(outgoing, [{ opacity: 1 }, { opacity: 0 }], 360, {
           fill: 'both', done: () => outgoing.remove(),
         });
         animateMotion(incoming, [
@@ -292,6 +355,13 @@ function drawHero(i) {
   }
   fitTitle($('.hero-title', el));
   layoutHero();
+  const rail = $('.hero-picker', el);
+  if (sliding && rail) moveHeroHighlight(rail, i, !!picker && i !== previous);
+  else if (rail?.classList.contains('hero-picker-sliding')) {
+    const highlight = rail.querySelector('.hero-highlight');
+    if (highlight) { stopHeroHighlight(highlight); highlight.remove(); }
+    rail.classList.remove('hero-picker-sliding');
+  }
   const logo = $('.hero-logo', el);
   // логотип не загрузился — обычное большое название
   if (logo) logo.addEventListener('error', () => { const t = $('.hero-title', el); if (t) { t.outerHTML = `<h1 class="hero-title"><span>${esc(a.title)}</span></h1>`; fitTitle($('.hero-title', el)); } }, { once: true });
@@ -351,7 +421,6 @@ const ROWS = {
   async continue(hero, full) {
     const h = lib.continueHistory().slice(0, full ? 40 : 12);
     if (!h.length) return '';
-    await loadBanners(h.map((x) => x.aid));
     return section('Продолжить просмотр', row(h.map((x) => {
       const p = lib.pct(x.eid);
       return wideCard(x.anime, { href: `#watch-${x.aid}-${x.eid}`, kicker: x.ep, sub: p ? `Просмотрено ${p}%` : relTime(new Date(x.at).toISOString()), progress: p, action: true });
@@ -361,7 +430,6 @@ const ROWS = {
     if (!loggedIn() && !store.get('shikiNick', '')) return '';
     const list = (await watchingWithNew()).filter(hasNew);
     if (!list.length) return '';
-    await loadBanners(list.map((r) => r.anime.id));
     return section('Новые серии в моём списке', row(list.slice(0, full ? 60 : 16).map((r) => wideCard(r.anime, {
       href: `#cont-${r.anime.id}-${r.episodes}`,
       kicker: newText(r),
@@ -401,9 +469,85 @@ const ROWS = {
 };
 
 // Vue владеет каркасом страницы, эти функции наполняют отдельные блоки.
+function observeRowEntrances() {
+  const running = new Set();
+  const pending = new Map();
+  const observer = new IntersectionObserver((entries) => {
+    const batches = [];
+    for (const { target: row, isIntersecting, intersectionRatio } of entries) {
+      if (!isIntersecting || !intersectionRatio) continue;
+      observer.unobserve(row);
+      const side = pending.get(row);
+      pending.delete(row);
+      delete row.dataset.entrancePending;
+      if (reducedMotion.matches || row.matches(':focus-within')) continue;
+
+      const bounds = row.getBoundingClientRect();
+      const cards = Array.from(row.querySelectorAll(':scope > a:is(.card, .wcard)')).filter((card) => {
+        const rect = card.getBoundingClientRect();
+        return rect.right > Math.max(0, bounds.left) &&
+          rect.left < Math.min(document.documentElement.clientWidth, bounds.right) &&
+          rect.top < bounds.bottom - 4;
+      });
+      if (cards.length) batches.push({ cards, side });
+    }
+
+    for (const { cards, side } of batches) {
+      const step = Math.min(.1, .32 / Math.max(1, Math.floor((cards.length - 1) / 2)));
+      const axis = side ? '--home-card-slide' : '--home-card-rise';
+      const start = side ? (index, card) => {
+        const rect = card.getBoundingClientRect();
+        const edge = card.parentElement.getBoundingClientRect().left;
+        return `-${Math.min(rect.right - edge + 8, rect.width * .8)}px`;
+      } : '22px';
+      const tween = gsap.fromTo(cards, { autoAlpha: 0, [axis]: start }, {
+        autoAlpha: 1,
+        [axis]: '0px',
+        duration: side ? .62 : .38,
+        ease: side ? 'back.out(.45)' : 'power3.out',
+        stagger: side
+          ? (index) => Math.min(.26, index * .055 + (index % 3 === 1 ? .065 : 0))
+          : (index) => Math.min(index, cards.length - 1 - index) * step,
+        clearProps: `opacity,visibility,${axis}`,
+        onComplete: () => running.delete(tween),
+      });
+      running.add(tween);
+    }
+  }, { threshold: [0, .01] });
+
+  function onMotionPreference({ matches }) {
+    if (!matches) return;
+    for (const tween of running) tween.progress(1);
+    for (const row of pending.keys()) {
+      observer.unobserve(row);
+      delete row.dataset.entrancePending;
+    }
+    pending.clear();
+  }
+  reducedMotion.addEventListener('change', onMotionPreference);
+
+  return {
+    observe(row, key) {
+      if (!fullMotion()) return;
+      pending.set(row, key === 'continue' || key === 'newEps');
+      row.dataset.entrancePending = '';
+      observer.observe(row);
+    },
+    dispose() {
+      observer.disconnect();
+      for (const row of pending.keys()) delete row.dataset.entrancePending;
+      pending.clear();
+      reducedMotion.removeEventListener('change', onMotionPreference);
+      for (const tween of running) tween.revert();
+      running.clear();
+    },
+  };
+}
+
 export function mountHome(host, prefs, refresh) {
   let active = true;
   const rowCleanups = [];
+  const entrances = observeRowEntrances();
   const isCurrent = () => active && alive() && view() === host;
   heroList = [];
 
@@ -453,6 +597,7 @@ export function mountHome(host, prefs, refresh) {
         const title = HOME_ROWS.find((x) => x[0] === k)[1];
         head.insertAdjacentHTML('beforeend', `<button class="row-hide" type="button" title="Скрыть ряд" aria-label="Скрыть ряд «${esc(title)}»">${EYE_OFF}</button>`);
         const scroller = $('.row', box);
+        if (scroller) entrances.observe(scroller, k);
         if (mode === 'scroll' && scroller) rowCleanups.push(mountRowArrows(scroller, $('.row-hide', head)));
         $('.row-hide', head).onclick = () => {
           setRowVisible(k, false);
@@ -470,6 +615,11 @@ export function mountHome(host, prefs, refresh) {
   window.addEventListener('yoru:rates', onRates);
   const dispose = () => {
     active = false;
+    const hero = $('#hero', host);
+    heroSlides.get(hero)?.();
+    const highlight = hero?.querySelector('.hero-highlight');
+    if (highlight) stopHeroHighlight(highlight);
+    entrances.dispose();
     rowCleanups.forEach((cleanup) => cleanup());
     window.removeEventListener('yoru:rates', onRates);
     unwatchHero();

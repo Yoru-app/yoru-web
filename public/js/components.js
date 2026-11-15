@@ -22,7 +22,7 @@ export function animeCard(a, opts = {}) {
 // Широкая карточка с баннером. opts: href, kicker, sub, progress, action
 export function wideCard(a, opts = {}) {
   return `<a class="wcard" href="${esc(opts.href || `#anime-${a.id}`)}">
-    ${bannerHTML(a)}
+    ${bannerHTML(a, 'bn', true)}
     <div class="wide-shade"></div>
     <div class="wide-body">
       ${opts.kicker ? `<span class="wide-kicker">${esc(opts.kicker)}</span>` : ''}
