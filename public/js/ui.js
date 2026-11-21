@@ -5,6 +5,10 @@ import { cancelSurfaceMotion, surfaceMotion } from './interface-motion.js';
 // стрелки ↑↓ переходят по пунктам, Enter выбирает, Esc закрывает.
 let open = null;
 
+export function popoverIn(container) {
+  return container?.contains(open?.btn) ? open.pop : null;
+}
+
 export function closePopover(focusBack = false) {
   if (!open) return;
   const { pop, btn, cleanup } = open;
@@ -200,12 +204,12 @@ export function selectHTML(id, items, value, placeholder = '', def = '') {
   // подсвечиваем только то, что отличается от значения по умолчанию (то есть действующий фильтр)
   return `<button class="dd dd-sel${value && value !== def ? ' is-set' : ''}" type="button" id="${id}"><span>${escH(label)}</span>${CHEV}</button>`;
 }
-export function bindSelect(id, items, value, onPick, { cols = 1, placeholder = '', width } = {}) {
-  const btn = document.getElementById(id);
+export function bindSelect(id, items, value, onPick, { cols = 1, placeholder = '', width, label, fitViewport } = {}) {
+  const btn = typeof id === 'string' ? document.getElementById(id) : id;
   if (!btn) return;
   const all = placeholder ? [['', placeholder], ...items] : items;
   bindDropdown(btn, () => ({
-    cols, width, className: 'pop-sel' + (cols > 1 ? ' pop-cols' : ''),
+    cols, width, label, fitViewport, className: 'pop-sel' + (cols > 1 ? ' pop-cols' : ''),
     html: (cols > 1 ? `<div class="pop-grid" style="--cols:${cols}">` : '')
       + all.map(([v, l]) => `<button class="pop-item pop-opt${v === '' ? ' is-any' : ''}" type="button" role="option" data-v="${escH(v)}" aria-selected="${v === value}"><span>${escH(l)}</span>${v === value ? CHECK : '<i></i>'}</button>`).join('')
       + (cols > 1 ? '</div>' : ''),

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, shallowRef, useId } from 'vue';
 import { imgSrc, relTime, state } from '../public/js/core.js';
 import { hasScope, loadRates, loggedIn, rates, rest } from '../public/js/shiki.js';
 import ShikimoriActivity from './ShikimoriActivity.vue';
@@ -13,8 +13,12 @@ const entries = shallowRef(connected && rates.owner === `u${account.id}` && rate
 const profileError = shallowRef('');
 const listError = shallowRef('');
 const loading = shallowRef(connected);
+const profileLoading = shallowRef(connected);
+const expanded = shallowRef(false);
+const detailsId = useId();
 const age = new Intl.NumberFormat('ru-RU', { style: 'unit', unit: 'year', unitDisplay: 'long' });
 let active = true;
+let listRequested = false;
 
 const nickname = computed(() => profile.value.nickname || account.nickname || '');
 const activity = computed(() => {
@@ -36,26 +40,51 @@ function updateRates() {
   if (active && connected && rates.owner === `u${account.id}` && rates.list) entries.value = [...rates.list];
 }
 
-async function refresh(force = false) {
+async function refreshProfile() {
   if (!connected) return;
-  loading.value = true;
+  profileLoading.value = true;
   profileError.value = '';
+  try {
+    const user = await rest(`/users/${account.id}`);
+    if (active && user) {
+      avatarFailed.value = false;
+      profile.value = user;
+    }
+  } catch (error) {
+    if (active) profileError.value = error.message;
+  } finally {
+    if (active) profileLoading.value = false;
+  }
+}
+
+async function refreshList(force = false) {
+  if (!connected) return;
+  listRequested = true;
+  loading.value = true;
   listError.value = '';
-  await Promise.all([
-    rest(`/users/${account.id}`).then((user) => {
-      if (active && user) {
-        if (profile.value !== user) avatarFailed.value = false;
-        profile.value = user;
-      }
-    }).catch((error) => { if (active) profileError.value = error.message; }),
-    loadRates(force).then(updateRates).catch((error) => { if (active) listError.value = error.message; }),
-  ]);
-  if (active) loading.value = false;
+  try {
+    await loadRates(force);
+    updateRates();
+  } catch (error) {
+    if (active) listError.value = error.message;
+  } finally {
+    if (active) loading.value = false;
+  }
+}
+
+function toggleStatistics() {
+  expanded.value = !expanded.value;
+  if (expanded.value && !listRequested) refreshList();
+}
+
+function retry() {
+  if (profileError.value) refreshProfile();
+  if (listError.value) refreshList(true);
 }
 
 onMounted(() => {
   window.addEventListener('yoru:rates', updateRates);
-  refresh();
+  refreshProfile();
 });
 onBeforeUnmount(() => {
   active = false;
@@ -88,8 +117,18 @@ onBeforeUnmount(() => {
           </svg>
         </a>
       </div>
+      <button class="btn ghost small shiki-disclosure" type="button" :aria-expanded="expanded"
+        :aria-controls="detailsId" @click="toggleStatistics">
+        {{ expanded ? 'Свернуть статистику' : 'Статистика Shikimori' }}
+        <svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" fill="none" aria-hidden="true">
+          <path d="m4 6 4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
     </header>
 
+    <div :id="detailsId">
+    <Transition name="panel-shift">
+    <div v-if="expanded" class="shiki-board-details">
     <ShikimoriStats v-if="entries" :entries="entries" />
     <div v-else-if="loading && !listError" class="shiki-grid shiki-skeleton" role="status">
       <span class="sr">Загружаем статистику Shikimori</span>
@@ -106,14 +145,14 @@ onBeforeUnmount(() => {
     </div>
 
     <ShikimoriActivity v-if="connected" :activity="activity"
-      :loading="loading && profile === account && !profileError" :unavailable="!!profileError" />
+      :loading="profileLoading" :unavailable="!!profileError" />
 
     <div v-if="listError || profileError" class="shiki-tile shiki-feedback" role="status">
       <div>
         <p v-if="listError"><strong>Статистика недоступна.</strong> {{ listError }}</p>
         <p v-if="profileError"><strong>Профиль не обновился.</strong> {{ profileError }}</p>
       </div>
-      <button class="shiki-action" type="button" :disabled="loading" @click="refresh(true)">Повторить</button>
+      <button class="shiki-action" type="button" :disabled="loading || profileLoading" @click="retry">Повторить</button>
     </div>
     <div v-if="!connected" class="shiki-tile shiki-feedback">
       <p>Войдите через Shikimori, чтобы увидеть статистику списка.</p>
@@ -124,7 +163,19 @@ onBeforeUnmount(() => {
       <a href="#library">Мой список</a>
       <span v-if="connected && !hasScope('messages')">Уведомления Yoru собираются по списку Shikimori.</span>
     </footer>
+    </div>
+    </Transition>
+    </div>
   </section>
 </template>
 
 <style src="./shikimori-dashboard.css"></style>
+
+<style scoped>
+.shiki-board > div:empty { display: none; }
+.shiki-board-details { display: grid; gap: var(--board-gap); }
+.shiki-disclosure { grid-column: 1 / -1; justify-self: start; gap: 8px; min-height: 36px; }
+.shiki-disclosure svg { width: 16px; height: 16px; transition: transform .2s ease; }
+.shiki-disclosure[aria-expanded="true"] svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .shiki-disclosure svg { transition: none; } }
+</style>

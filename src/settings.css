@@ -22,9 +22,9 @@
 .settings-nav > .active-indicator { background: var(--night-3); }
 
 .settings-panel {
-  --settings-inset: 22px;
+  --settings-inset: 24px;
   --settings-radius: 16px;
-  gap: 14px;
+  gap: 16px;
   min-width: 0;
 }
 .settings-panel .set-card { padding: var(--settings-inset); border-radius: var(--settings-radius); }

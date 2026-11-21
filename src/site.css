@@ -8,14 +8,14 @@
 .page-head .lib-tools { align-items: center; }
 #view:is([data-page="catalog"],[data-page="library"]) .filters {
   gap: 8px;
-  padding: 9px;
+  padding: 8px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--night-2);
 }
-#view[data-page="library"] .library-filters { padding-top: 15px; }
+#view[data-page="library"] .library-filters { padding-top: 16px; }
 #view[data-page="library"] .library-filters .filters { margin-top: 0; }
-#view[data-page="library"] .library-panel { padding-top: 22px; }
+#view[data-page="library"] .library-panel { padding-top: 24px; }
 .filters .dd-sel > span {
   min-width: 0;
   overflow: hidden;

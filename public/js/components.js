@@ -9,8 +9,8 @@ export function animeCard(a, opts = {}) {
   const r = rateOf(a.id);
   const href = opts.href || `#anime-${a.id}`;
   const meta = opts.meta ?? metaLine(a);
-  return `<a class="card" href="${esc(href)}"${opts.ext ? ' target="_blank" rel="noopener"' : ''}>
-    <div class="poster">${posterHTML(a)}
+  return `<a class="card" href="${esc(href)}" aria-keyshortcuts="Shift+F10"${opts.ext ? ' target="_blank" rel="noopener"' : ''}>
+    <div class="poster" data-poster-id="${+a.id}" data-poster-title="${esc(a.title)}"${opts.noList || opts.badge ? '' : ' data-quick-list'}>${posterHTML(a)}
       ${a.score ? `<span class="badge top ${scoreClass(a.score)}">${a.score.toFixed(1)}</span>` : ''}
       ${opts.badge ? `<span class="badge">${esc(opts.badge)}</span>` : r && !opts.noList ? `<span class="badge list st-${r.status}">${esc(listLabel(r.status))}</span>` : ''}
       ${opts.progress ? `<span class="prog"><i style="width:${opts.progress}%"></i></span>` : ''}
@@ -21,7 +21,7 @@ export function animeCard(a, opts = {}) {
 
 // Широкая карточка с баннером. opts: href, kicker, sub, progress, action
 export function wideCard(a, opts = {}) {
-  return `<a class="wcard" href="${esc(opts.href || `#anime-${a.id}`)}">
+  return `<a class="wcard" href="${esc(opts.href || `#anime-${a.id}`)}" aria-keyshortcuts="Shift+F10" data-poster-id="${+a.id}" data-poster-title="${esc(a.title)}">
     ${bannerHTML(a, 'bn', true)}
     <div class="wide-shade"></div>
     <div class="wide-body">

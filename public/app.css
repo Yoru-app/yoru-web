@@ -147,7 +147,7 @@ footer.foot a{color:var(--muted);text-decoration:underline;text-underline-offset
   radial-gradient(70% 90% at 0% 100%, color-mix(in srgb,var(--night) 90%,transparent), transparent 70%)}
 .hero-inner{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(24px,5vw,72px);align-items:end}
 .hero-kicker{margin:0 0 14px;color:var(--lantern);font-weight:600;font-size:15px;display:flex;align-items:center;gap:10px}
-.hero-kicker::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--lantern);box-shadow:0 0 12px var(--lantern)}
+.hero-kicker::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--lantern)}
 .hero-kicker-label{flex:none}
 .hero-kicker-next{display:inline-flex;align-items:center;gap:6px;min-width:0}
 .hero-kicker-next svg{width:17px;height:17px;flex:none}

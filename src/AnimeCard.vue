@@ -1,7 +1,8 @@
 <script setup>
 import { computed } from 'vue';
 import { posterArtwork } from '../public/js/art.js';
-import { listLabel, metaLine, rateOf } from '../public/js/shiki.js';
+import { listLabel, metaLine } from '../public/js/shiki.js';
+import { posterRate } from './quick-anime-rate.js';
 import { scoreClass } from '../public/js/anime-facts.js';
 
 const props = defineProps({
@@ -9,13 +10,13 @@ const props = defineProps({
   badge: String, progress: Number, noList: Boolean, personalScore: Number,
 });
 const meta = computed(() => props.meta ?? metaLine(props.anime));
-const rate = computed(() => rateOf(props.anime.id));
+const rate = computed(() => posterRate(props.anime.id));
 const artwork = computed(() => posterArtwork(props.anime));
 </script>
 
 <template>
-  <a class="card" :href="href || `#anime-${anime.id}`">
-    <div class="poster">
+  <a class="card" :href="href || `#anime-${anime.id}`" aria-keyshortcuts="Shift+F10">
+    <div class="poster" :data-poster-id="anime.id" :data-poster-title="anime.title">
       <img :src="artwork.src" :data-cv="artwork.pending" data-cover alt="" loading="lazy" decoding="async">
       <span v-if="anime.score" class="badge top" :class="scoreClass(anime.score)">{{ anime.score.toFixed(1) }}</span>
       <span v-if="badge" class="badge">{{ badge }}</span>

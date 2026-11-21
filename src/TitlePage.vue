@@ -166,7 +166,8 @@ onBeforeUnmount(() => {
         </div>
         <div class="t-grid">
           <div class="t-poster-wrap">
-            <div v-if="!mobile" class="poster t-poster" data-title-cover v-html="posterHTML(anime, true)"></div>
+            <div v-if="!mobile" class="poster t-poster" data-title-cover :data-poster-id="anime.id"
+              :data-poster-title="anime.title" tabindex="0" aria-keyshortcuts="Shift+F10" v-html="posterHTML(anime, true)"></div>
             <button id="chronoBadge" class="chrono-badge" type="button" hidden></button>
           </div>
           <div class="t-info">

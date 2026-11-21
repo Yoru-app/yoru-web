@@ -303,7 +303,7 @@ function drawHero(i) {
           ${loggedIn() ? (r ? `<a class="btn ghost" href="#anime-${a.id}">${esc(listLabel(r.status))}</a>` : canEdit() ? `<button class="btn ghost" type="button" id="heroPlan">${ICON.plus}Запланировать</button>` : '') : ''}
         </div>
       </div>
-      ${b ? '' : `<a class="hero-poster" href="#anime-${a.id}" aria-label="${esc(a.title)}">${posterHTML(a, true)}</a>`}
+      ${b ? '' : `<a class="hero-poster" href="#anime-${a.id}" aria-label="${esc(a.title)}" aria-keyshortcuts="Shift+F10" data-poster-id="${+a.id}" data-poster-title="${esc(a.title)}">${posterHTML(a, true)}</a>`}
     </div>
     ${heroList.length > 1 ? `<div class="hero-picker" role="group" aria-label="Другие тайтлы">${heroList.map((h, j) =>
       `<button class="hero-pick" type="button" aria-current="${j === i}" data-hero="${j}" title="${esc(h.anime.title)}">${bannerHTML(h.anime)}<span><b>${esc(h.anime.title)}</b></span></button>`).join('')}</div>` : ''}`;

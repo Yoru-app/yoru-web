@@ -1007,6 +1007,27 @@ function getProgress(u, url) {
   list.sort((a, b) => b.at - a.at);
   return { items: list.slice(0, Number(url.searchParams.get('limit')) || 500), forgotten: forgottenSince(u, since), now: Date.now() };
 }
+
+function accountOverview(user) {
+  const entries = Object.values(progress[user.id] || {});
+  const titles = new Set();
+  const titleBySeries = new Map();
+  for (const { aid, sid } of entries) {
+    if (aid > 0 && sid > 0) titleBySeries.set(sid, aid);
+  }
+  let episodes = 0;
+  let seconds = 0;
+  for (const entry of entries) {
+    if (!Number.isFinite(entry.d) || entry.d <= 60 || !Number.isFinite(entry.t) || entry.t < entry.d * .85) continue;
+    episodes++;
+    seconds += entry.d;
+    const aid = entry.aid || titleBySeries.get(entry.sid);
+    if (aid > 0) titles.add(`mal:${aid}`);
+    else if (entry.sid > 0) titles.add(`series:${entry.sid}`);
+  }
+  const deviceCount = Object.values(devices).filter((device) => String(device.uid) === String(user.id)).length;
+  return { episodes, titles: titles.size, minutes: Math.round(seconds / 60), devices: deviceCount };
+}
 /* ---- убрать тайтл из «Продолжить просмотр» (запущен случайно) — на всех устройствах ----
  * Позиции его серий удаляются, а в prefs.json остаётся отметка { [MAL id | '*']: время }, чтобы
  * другие устройства убрали его из своей локальной истории при следующей синхронизации. */
@@ -1187,6 +1208,10 @@ function putPrefs(u, b) {
 async function handleMe(req, res, url) {
   const u = req.user;
   const p = url.pathname;
+  if (p === '/me/overview') {
+    if (req.method !== 'GET') return send(res, 405, 'method not allowed');
+    return sendJson(res, 200, accountOverview(u));
+  }
   if (p === '/me/progress/forget') {
     if (req.method !== 'POST') return send(res, 405, 'method not allowed');
     if (!req.bearer && !sameOriginWrite(req)) return sendJson(res, 403, { error: 'forbidden' });

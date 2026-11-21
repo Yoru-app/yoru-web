@@ -157,7 +157,7 @@ const SECTION_HTML = {
         <p class="set-lead">Вертикальные постеры в карточках и на странице тайтла.</p>
         ${choice('coverSrc', COVER_SOURCES, coverSource(), 'choice choice-row')}
         <h3>Эффект при наведении</h3>
-        ${choice('hoverMode', [['classic', 'Классический', 'Лёгкий подъём и увеличение изображения.'], ['cards', 'Карточки', 'Объёмный наклон, отдельное движение меток и мягкий блик на обложке.']], hoverMode(), 'choice choice-row')}
+        ${choice('hoverMode', [['classic', 'Классический', 'Лёгкий подъём и увеличение изображения.'], ['cards', 'Библиотека', 'Плавное увеличение всей карточки и неподвижный блик в верхнем углу.']], hoverMode(), 'choice choice-row')}
         ${me.tmdb ? '<p class="set-note">Логотип названия в плеере берётся с TMDB, если он там есть.</p>' : ''}
       </section>`;
   },

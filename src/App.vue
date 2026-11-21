@@ -13,6 +13,7 @@ import TitlePage from './TitlePage.vue';
 import RowPage from './RowPage.vue';
 import SettingsPage from './SettingsPage.vue';
 import NotificationsPage from './NotificationsPage.vue';
+import PosterQuickActions from './PosterQuickActions.vue';
 import { catalog } from './catalog.js';
 import { readRoute, routeKey, pageKey } from './routes.js';
 import { state, store, imgSrc, toast } from '../public/js/core.js';
@@ -314,6 +315,7 @@ onUnmounted(() => {
     </Transition>
     <footer class="foot">Данные о тайтлах: <a href="https://shikimori.io" target="_blank" rel="noopener">Shikimori</a>. Видео: <a href="https://smotret-anime.org" target="_blank" rel="noopener">Anime365</a>. Баннеры: <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a> и <a href="https://kitsu.app" target="_blank" rel="noopener">Kitsu</a>. Yoru — неофициальный клиент.</footer>
   </div>
+  <PosterQuickActions v-if="ready" />
   <div id="toasts" class="toasts" aria-live="polite"></div>
 </template>
 

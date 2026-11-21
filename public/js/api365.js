@@ -107,7 +107,7 @@ export function flushSync(keepalive = false) {
   clearTimeout(syncT);
   if (!pending.size) return;
   const items = [...pending.values()]; pending.clear();
-  fetch('/me/progress', {
+  return fetch('/me/progress', {
     method: 'POST', keepalive, headers: { 'Content-Type': 'application/json', 'X-Yoru': '1' }, body: JSON.stringify({ items }),
   }).then((r) => { if (r.ok) store.set('progSyncOut', Date.now()); else items.forEach((x) => pending.has(x.eid) || pending.set(x.eid, x)); })
     .catch(() => items.forEach((x) => pending.has(x.eid) || pending.set(x.eid, x)));
