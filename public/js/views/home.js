@@ -2,7 +2,7 @@
 import { gsap } from 'gsap';
 import { $, $$, esc, store, state, view, untilText, ICON, toast, relTime, parseDate, imgSrc } from '../core.js';
 import { listAnimes, getAnime, loadRates, rates, loggedIn, canEdit, hydratePosters, recommendations, KIND, saveRate, rateOf, listLabel, getAnimesByIds } from '../shiki.js';
-import { loadBanners, bannerOf, posterHTML, bannerHTML, logosFor, logoCached } from '../art.js';
+import { loadBanners, bannerOf, posterHTML, logosFor, logoCached } from '../art.js';
 import { freshTranslations, lib } from '../api365.js';
 import { FITS, ALIGNS, watchFit, pendingAttr, bannerLook } from '../fitart.js';
 import { animeCard, wideCard, section, row, statusLine } from '../components.js';
@@ -306,7 +306,7 @@ function drawHero(i) {
       ${b ? '' : `<a class="hero-poster" href="#anime-${a.id}" aria-label="${esc(a.title)}" aria-keyshortcuts="Shift+F10" data-poster-id="${+a.id}" data-poster-title="${esc(a.title)}">${posterHTML(a, true)}</a>`}
     </div>
     ${heroList.length > 1 ? `<div class="hero-picker" role="group" aria-label="Другие тайтлы">${heroList.map((h, j) =>
-      `<button class="hero-pick" type="button" aria-current="${j === i}" data-hero="${j}" title="${esc(h.anime.title)}">${bannerHTML(h.anime)}<span><b>${esc(h.anime.title)}</b></span></button>`).join('')}</div>` : ''}`;
+      `<button class="hero-pick" type="button" aria-current="${j === i}" data-hero="${j}" aria-label="${esc(h.anime.title)}">${posterHTML(h.anime)}</button>`).join('')}</div>` : ''}`;
   const picker = $('.hero-picker', el);
   if (picker) {
     // Меняем только большой баннер и текст. Лента сохраняет DOM, фокус и scrollLeft.

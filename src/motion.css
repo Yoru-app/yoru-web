@@ -122,17 +122,16 @@
     z-index: 25;
     border-radius: var(--r-md);
     pointer-events: none;
-    transition: scale 220ms var(--motion-ease);
   }
-  .poster-hover-layer[data-active] { scale: 1.065; }
   .poster-hover-layer > .poster-hover-surface {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
-    transition: box-shadow 220ms var(--motion-ease);
+    transition: scale 220ms var(--motion-ease), box-shadow 220ms var(--motion-ease);
   }
   .poster-hover-layer[data-active] > .poster-hover-surface {
+    scale: 1.09;
     box-shadow: 0 12px 28px -5px rgba(0, 0, 0, .5);
   }
   .poster-hover-layer .poster-hover-surface > img[data-art-ready] { animation: none; }
@@ -146,7 +145,7 @@
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
-    background: linear-gradient(135deg, rgba(255,255,255,.27), rgba(255,255,255,.07) 20%, transparent 43%);
+    background: linear-gradient(225deg, rgba(255,255,255,.27), rgba(255,255,255,.07) 20%, transparent 43%);
     mix-blend-mode: screen;
     opacity: 0;
     transition: opacity 180ms var(--motion-ease);

@@ -4,8 +4,6 @@ import { LIST_STATUS, cached, getAnime, loadRates, loggedIn, saveRate } from '..
 import { toast } from '../public/js/core.js';
 import { fullMotion } from '../public/js/motion-prefs.js';
 import { posterRate, refreshPosterRate } from './quick-anime-rate.js';
-import { closePopover, popoverIn } from '../public/js/ui.js';
-import FilterSelect from './FilterSelect.vue';
 
 const panel = useTemplateRef('panel');
 const closeButton = useTemplateRef('close-button');
@@ -17,22 +15,18 @@ const saving = shallowRef(false);
 const feedback = shallowRef('');
 const issue = shallowRef(false);
 const rate = computed(() => card.value && posterRate(card.value.id));
-const scores = Array.from({ length: 10 }, (_, index) => [String(index + 1), `${index + 1} из 10`]);
-const scoreOptions = computed(() => rate.value?.score ? [['0', 'Без оценки'], ...scores] : scores);
 const disabled = computed(() => loading.value || saving.value || issue.value);
 let source;
 let trigger;
 let sequence = 0;
 
 function releaseSource() {
-  if (popoverIn(panel.value)) closePopover();
   source?.removeAttribute('data-poster-quick-open');
   source = null;
 }
 
 function close(restoreFocus = false) {
   if (!shown.value) return;
-  if (popoverIn(panel.value)) closePopover();
   shown.value = false;
   sequence++;
   if (restoreFocus && trigger?.isConnected) trigger.focus({ preventScroll: true });
@@ -63,8 +57,8 @@ function open(poster, opener) {
   const rect = poster.getBoundingClientRect();
   if (!rect.width || !rect.height) return false;
 
-  const width = Math.min(Math.max(rect.width, 184), document.documentElement.clientWidth - 24);
-  const height = Math.min(Math.max(rect.height, 236), window.innerHeight - 24);
+  const width = Math.min(Math.max(rect.width, 204), document.documentElement.clientWidth - 24);
+  const height = Math.min(Math.max(rect.height, 310), window.innerHeight - 24);
   const left = Math.max(12, Math.min(rect.left + (rect.width - width) / 2, document.documentElement.clientWidth - width - 12));
   const top = Math.max(12, Math.min(rect.top + (rect.height - height) / 2, innerHeight - height - 12));
   const image = poster.querySelector('img');
@@ -95,18 +89,18 @@ function open(poster, opener) {
   return true;
 }
 
-async function change(key, value) {
-  if (!permission.value || disabled.value) return;
+async function changeStatus(status) {
+  if (!permission.value || disabled.value || rate.value?.status === status) return;
   const opening = sequence;
   const selected = card.value;
   saving.value = true;
   feedback.value = '';
   try {
     const anime = rate.value?.anime || cached(selected.id) || await getAnime(selected.id);
-    await saveRate(anime, { [key]: key === 'score' ? Number(value) : value });
+    await saveRate(anime, { status });
     refreshPosterRate(selected.id);
     if (opening === sequence) {
-      feedback.value = key === 'score' ? 'Оценка сохранена.' : 'Статус сохранён.';
+      feedback.value = 'Статус сохранён.';
       await nextTick();
       if (opening === sequence && !source?.isConnected) close();
     }
@@ -137,7 +131,7 @@ function onKeydown(event) {
 }
 
 function onOutside(event) {
-  if (shown.value && !panel.value?.contains(event.target) && !popoverIn(panel.value)?.contains(event.target)) close();
+  if (shown.value && !panel.value?.contains(event.target)) close();
 }
 function onScroll(event) {
   onOutside(event);
@@ -183,21 +177,20 @@ onBeforeUnmount(() => {
               </button>
             </header>
             <div v-if="permission" class="quick-fields">
-              <div class="quick-field">
-                <span>{{ rate ? 'Статус списка' : 'Добавить в список' }}</span>
-                <FilterSelect :items="LIST_STATUS" :model-value="rate?.status || ''" empty-label="Выбрать статус"
-                  label="Статус списка" :disabled="disabled" fit-viewport @update:model-value="change('status', $event)" />
-              </div>
-              <div class="quick-field">
-                <span>Оценить</span>
-                <FilterSelect :items="scoreOptions" :model-value="String(rate?.score || 0)" empty-label="Без оценки"
-                  label="Оценка" default-value="0" :disabled="disabled" fit-viewport @update:model-value="change('score', $event)" />
+              <div class="quick-choices" role="group" :aria-label="rate ? 'Статус списка' : 'Добавить в список'">
+                <button v-for="[status, label] in LIST_STATUS" :key="status" type="button"
+                  class="quick-choice" :class="`st-${status}`" :aria-pressed="rate?.status === status"
+                  :disabled="disabled" @click="changeStatus(status)">
+                  <svg class="st-icon" viewBox="0 0 24 24" aria-hidden="true"><use :href="`/list-status-icons.svg#${status}`" /></svg>
+                  <span>{{ label }}</span>
+                  <svg v-if="rate?.status === status" class="quick-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4 10-10" /></svg>
+                </button>
               </div>
               <button v-if="issue" type="button" class="btn ghost small" @click="prepareRate">Повторить</button>
-              <p class="quick-status" role="status">{{ loading ? 'Загрузка списка…' : saving ? 'Сохраняем…' : feedback || (!rate ? 'Оценка добавит тайтл в «Запланировано».' : '') }}</p>
+              <p class="quick-status" role="status">{{ loading ? 'Загрузка списка…' : saving ? 'Сохраняем…' : feedback }}</p>
             </div>
             <div v-else class="quick-guest">
-              <p>Подключите Shikimori, чтобы менять список и оценку.</p>
+              <p>Подключите Shikimori, чтобы менять список.</p>
               <a class="btn ghost small" href="/auth/shikimori/login">Войти</a>
             </div>
           </div>
@@ -238,14 +231,30 @@ onBeforeUnmount(() => {
 .quick-close { width: 32px; height: 32px; }
 .quick-close svg { width: 17px; height: 17px; }
 .quick-fields { display: grid; gap: 7px; }
-.quick-field { display: grid; gap: 3px; min-width: 0; font-size: .75rem; font-weight: 650; }
-.quick-field .dd {
-  width: 100%;
-  height: 34px;
-  padding-inline: 9px;
-  justify-content: space-between;
-  font-size: .8125rem;
+.quick-choices {
+  display: grid;
+  gap: 2px;
+  padding: 4px;
+  background: var(--night-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
 }
+.quick-choice {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  text-align: start;
+  font-size: .8125rem;
+  font-weight: 600;
+}
+.quick-choice[aria-pressed="true"], .quick-choice:hover:not(:disabled) { background: var(--night-3); }
+.quick-choice:focus-visible { outline-offset: -2px; }
+.quick-choice span { overflow-wrap: anywhere; }
+.quick-check { width: 14px; height: 14px; color: var(--lantern); }
 .quick-status, .quick-guest p { margin: 0; min-height: 1em; font-size: .75rem; line-height: 1.25; }
 .quick-guest .btn { margin-top: 9px; }
 @media (prefers-reduced-motion: no-preference) {

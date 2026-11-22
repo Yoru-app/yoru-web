@@ -27,6 +27,19 @@ function leave() {
   motion.returnTween = gsap.delayedCall(.24, () => reset(motion));
 }
 
+function horizontalClip(source, bounds) {
+  let left = -Infinity;
+  let right = Infinity;
+  for (let container = source.parentElement; container && container !== document.body; container = container.parentElement) {
+    if (getComputedStyle(container).overflowX === 'visible') continue;
+    const edge = container.getBoundingClientRect().left + container.clientLeft;
+    left = Math.max(left, edge);
+    right = Math.min(right, edge + container.clientWidth);
+  }
+  if (left === -Infinity) return '';
+  return `inset(-100vmax ${bounds.right - right}px -100vmax ${left - bounds.left}px)`;
+}
+
 function createMotion(source) {
   const bounds = source.getBoundingClientRect();
   if (!bounds.width || !bounds.height) return;
@@ -39,6 +52,7 @@ function createMotion(source) {
   Object.assign(layer.style, {
     left: `${bounds.left}px`, top: `${bounds.top}px`,
     width: `${bounds.width}px`, height: `${bounds.height}px`,
+    clipPath: horizontalClip(source, bounds),
   });
   const surface = source.cloneNode(true);
   surface.classList.add('poster-hover-surface');
