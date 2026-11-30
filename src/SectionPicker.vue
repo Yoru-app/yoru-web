@@ -1,8 +1,11 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { mobileMenu } from '../public/js/menu.js';
 import { esc, ICON } from '../public/js/core.js';
 import { bindDropdown, closePopover } from '../public/js/ui.js';
+import { studio } from './interface-mode.js';
+
+const StudioSectionPicker = defineAsyncComponent(() => import('./studio/StudioSectionPicker.vue'));
 
 const props = defineProps({
   label: { type: String, required: true },
@@ -20,8 +23,9 @@ function closeOwnPopover() {
   if (trigger.value?.getAttribute('aria-expanded') === 'true') closePopover();
 }
 function onViewport(event) { if (!event.matches) closeOwnPopover(); }
-onMounted(() => {
-  bindDropdown(trigger.value, () => ({
+watch(trigger, (button) => {
+  if (!button) return;
+  bindDropdown(button, () => ({
     label: props.label,
     width: trigger.value.offsetWidth,
     className: 'pop-sel picker-popover',
@@ -37,8 +41,8 @@ onMounted(() => {
     }).join(''),
     onPick: select,
   }));
-  mobileMenu.addEventListener('change', onViewport);
 });
+onMounted(() => mobileMenu.addEventListener('change', onViewport));
 onBeforeUnmount(() => {
   closeOwnPopover();
   mobileMenu.removeEventListener('change', onViewport);
@@ -47,6 +51,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="section-picker">
+    <StudioSectionPicker v-if="studio" :items="items" :label="label" :model-value="modelValue" @update:model-value="select" />
+    <template v-else>
     <button ref="trigger" class="picker-trigger" :class="current?.className" type="button"
       :aria-label="current ? `${label}: ${current.name}` : label">
       <svg v-if="current?.icon" class="st-icon" viewBox="0 0 24 24" aria-hidden="true"><use :href="current.icon" /></svg>
@@ -64,6 +70,7 @@ onBeforeUnmount(() => {
         <small v-if="item.count">{{ item.count }}</small>
       </button>
     </div>
+    </template>
   </div>
 </template>
 

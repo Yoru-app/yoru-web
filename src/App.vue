@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import BrandLogo from './BrandLogo.vue';
 import AppNavigation from './AppNavigation.vue';
 import NavItem from './NavItem.vue';
@@ -13,6 +13,7 @@ import TitlePage from './TitlePage.vue';
 import RowPage from './RowPage.vue';
 import SettingsPage from './SettingsPage.vue';
 import NotificationsPage from './NotificationsPage.vue';
+import FavoritesPage from './FavoritesPage.vue';
 import PosterQuickActions from './PosterQuickActions.vue';
 import { catalog } from './catalog.js';
 import { readRoute, routeKey, pageKey } from './routes.js';
@@ -27,6 +28,9 @@ import { animateMotion, reducedMotion } from '../public/js/interface-motion.js';
 import { retireView } from './motion.js';
 import { captureCover, enterWatchPage, unfoldCover } from './cover-motion.js';
 import { applyHoverMode } from '../public/js/motion-prefs.js';
+import { studio } from './interface-mode.js';
+
+const StudioHeader = defineAsyncComponent(() => import('./studio/StudioHeader.vue'));
 
 const route = shallowRef(readRoute());
 const activePage = computed(() => route.value.name);
@@ -36,8 +40,7 @@ const failed = ref(false);
 const horizontal = ref(false);
 const account = shallowRef(null);
 const unread = ref(0);
-const query = ref('');
-const search = ref(null);
+const query = ref(catalog.search);
 const topbar = useTemplateRef('topbar');
 const sideNavigation = useTemplateRef('sideNavigation');
 const coverRoute = shallowRef(null);
@@ -45,6 +48,7 @@ const nativePages = {
   home: HomePage, catalog: CatalogPage, schedule: SchedulePage, library: LibraryPage,
   settings: SettingsPage, notifications: NotificationsPage, watch: WatchPage, anime: TitlePage,
   row: RowPage, cont: ContinuePage,
+  favorites: FavoritesPage,
 };
 let searchTimer;
 let bellTimer;
@@ -135,7 +139,7 @@ function syncRoute() {
   coverRoute.value = source;
   route.value = next;
   if (next.name === 'catalog') query.value = catalog.search;
-  else if (document.activeElement !== search.value) query.value = '';
+  else if (document.activeElement?.id !== 'q') query.value = '';
   if (!['anime', 'watch'].includes(next.name)) document.title = 'Yoru — аниме онлайн';
 }
 
@@ -172,7 +176,7 @@ function submitSearch() {
   const sameQuery = value === catalog.search;
   catalog.search = value;
   query.value = value;
-  if (readRoute().name !== 'catalog') location.hash = 'catalog';
+  if (location.pathname !== '/search') location.hash = 'search';
   else if (sameQuery && route.value.name === 'catalog') page.value?.refresh?.();
 }
 
@@ -189,7 +193,7 @@ watch(() => catalog.search, (value) => {
 function onKeydown(event) {
   if (event.key === '/' && !event.target.closest?.('input, textarea, select, [contenteditable]')) {
     event.preventDefault();
-    search.value?.focus();
+    document.getElementById('q')?.focus();
   }
 }
 
@@ -230,6 +234,7 @@ async function onVisible() {
 
 onMounted(async () => {
   window.addEventListener('hashchange', syncRoute);
+  window.addEventListener('yoru:navigation', syncRoute);
   window.addEventListener('click', rememberCover);
   window.addEventListener('yoru:menu', updateMenu);
   window.addEventListener('yoru:bell', updateBell);
@@ -274,6 +279,7 @@ onUnmounted(() => {
   clearTimeout(bellTimer);
   bellRun++;
   window.removeEventListener('hashchange', syncRoute);
+  window.removeEventListener('yoru:navigation', syncRoute);
   window.removeEventListener('click', rememberCover);
   window.removeEventListener('yoru:menu', updateMenu);
   window.removeEventListener('yoru:bell', updateBell);
@@ -285,15 +291,17 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <AppNavigation v-if="!horizontal" ref="sideNavigation" :active-page="activePage" :unread="unread" />
+  <AppNavigation v-if="!studio && !horizontal" ref="sideNavigation" :active-page="activePage" :unread="unread" />
   <div class="main">
-    <header ref="topbar" class="topbar">
+    <StudioHeader v-if="studio" v-model="query" :active-page="activePage" :account="account" :unread="unread"
+      @search="submitSearch" @input="queueSearch" />
+    <header v-else ref="topbar" class="topbar">
       <BrandLogo v-if="horizontal" />
       <AppNavigation v-if="horizontal" :active-page="activePage" :unread="unread" horizontal />
       <form id="searchForm" class="search" role="search" @submit.prevent="submitSearch">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <label class="sr" for="q">Поиск аниме</label>
-        <input id="q" ref="search" v-model="query" type="search" autocomplete="off" @input="queueSearch"
+        <input id="q" v-model="query" type="search" autocomplete="off" @input="queueSearch"
           :placeholder="horizontal ? 'Поиск аниме' : 'Найти аниме: «Фрирен», «Магическая битва», «Re:Zero»'">
       </form>
       <NavItem v-if="horizontal" name="settings" :active="route.name === 'settings'" horizontal />

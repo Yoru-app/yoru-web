@@ -4,6 +4,7 @@ import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallo
 import { prepareSettings, sectionHTML, bindSettings } from '../public/js/views/settings.js';
 import { errorBlock } from '../public/js/core.js';
 import ThemePicker from './ThemePicker.vue';
+import InterfacePicker from './InterfacePicker.vue';
 import YoruDashboard from './YoruDashboard.vue';
 
 const ShikimoriDashboard = defineAsyncComponent(() => import('./ShikimoriDashboard.vue'));
@@ -53,7 +54,10 @@ onBeforeUnmount(() => { mounted = false; sequence++; });
       <YoruDashboard />
       <ShikimoriDashboard />
     </template>
-    <ThemePicker v-if="section === 'appearance'" />
+    <template v-if="section === 'appearance'">
+      <InterfacePicker />
+      <ThemePicker />
+    </template>
     <div v-if="error" role="alert" v-html="errorBlock(error)"></div>
     <div id="setBody" class="settings-content" v-html="content"></div>
   </div>

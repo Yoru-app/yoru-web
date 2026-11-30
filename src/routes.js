@@ -1,6 +1,15 @@
 export function readRoute() {
   let hash;
-  try { hash = decodeURIComponent(location.hash.slice(1)); }
+  try {
+    hash = decodeURIComponent(location.hash.slice(1));
+    if (!hash) {
+      const p = location.pathname.replace(/\/$/, '');
+      hash = p.replace(/^\/anime\/(\d+)$/, 'anime-$1')
+        .replace(/^\/watch\/(\d+)\/(\d+)$/, 'watch-$1-$2').replace(/^\//, '');
+      if (hash === 'search') hash = 'catalog';
+      if (hash === 'history') hash = 'library/history';
+    }
+  }
   catch { hash = ''; }
 
   let match;
@@ -10,7 +19,7 @@ export function readRoute() {
   if ((match = hash.match(/^settings\/(\w+)$/))) return { name: 'settings', sec: match[1] };
   if ((match = hash.match(/^library\/(\w+)$/))) return { name: 'library', tab: match[1] };
   if ((match = hash.match(/^row-(\w+)$/))) return { name: 'row', row: match[1] };
-  if (['catalog', 'schedule', 'library', 'notifications', 'settings'].includes(hash)) return { name: hash };
+  if (['catalog', 'schedule', 'library', 'notifications', 'settings', 'favorites'].includes(hash)) return { name: hash };
   return { name: 'home' };
 }
 

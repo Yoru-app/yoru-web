@@ -4,3 +4,6 @@ dist/
 .env
 
 graphify-out/
+.nuxt/
+.output/
+.migration-baseline/

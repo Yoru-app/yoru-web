@@ -1,9 +1,12 @@
 <script setup>
 import { vContentMotion } from './motion.js';
-import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { homePrefs, orderedHomeRows, dupRow, mountHome, rowMode } from '../public/js/views/home.js';
 import { section, skeletonRow } from '../public/js/components.js';
 import { lib } from '../public/js/api365.js';
+import { studio } from './interface-mode.js';
+
+const StudioHomeLinks = defineAsyncComponent(() => import('./studio/StudioHomeLinks.vue'));
 
 const host = ref(null);
 const prefs = shallowRef(homePrefs());
@@ -44,6 +47,7 @@ defineExpose({ refresh });
       </section>
     </template>
     <div v-else class="hero-off"></div>
+    <StudioHomeLinks v-if="studio" />
     <div id="homeRows" :key="revision" :class="`rows-${rowMode()}`">
       <template v-for="[key, title] in orderedHomeRows(prefs)" :key="key">
         <div v-if="prefs.rows[key]" :data-row="key" v-html="rowSkeleton(key, title)"></div>

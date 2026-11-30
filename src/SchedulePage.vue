@@ -1,12 +1,15 @@
 <script setup>
 import BrowseSkeleton from './BrowseSkeleton.vue';
 import { vContentMotion } from './motion.js';
-import { computed, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, ref, shallowRef, watch } from 'vue';
 import { errorBlock, parseDate, store } from '../public/js/core.js';
 import { calendar, rates, loadRates, loggedIn } from '../public/js/shiki.js';
 import AnimeCard from './AnimeCard.vue';
 import { vCardEntrance } from './card-entrance.js';
 import CardSize from './CardSize.vue';
+import { studio } from './interface-mode.js';
+
+const StudioSchedule = defineAsyncComponent(() => import('./studio/StudioSchedule.vue'));
 
 const mine = ref(store.get('schedMine', false));
 const hasList = loggedIn() || Boolean(store.get('shikiNick', ''));
@@ -76,6 +79,7 @@ onMounted(() => {
     </div>
     <div v-if="loading" class="section"><BrowseSkeleton /></div>
     <div v-else-if="error" v-html="errorBlock(error)" @click="(event) => event.target.closest('[data-retry-route]') && refresh()"></div>
+    <StudioSchedule v-else-if="studio && days.length" :days="days" :day-name="dayName" :episode-label="episodeLabel" />
     <template v-else-if="days.length">
       <section v-for="[date, day] in days" :key="date" class="section">
         <div class="section-head schedule-day"><h2 class="section-title">{{ dayName(date) }}</h2><span class="schedule-count" :aria-label="`Тайтлов: ${day.length}`">{{ day.length }}</span></div>

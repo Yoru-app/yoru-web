@@ -1,5 +1,6 @@
 // Shikimori: данные о тайтлах (GraphQL + REST), список пользователя, уведомления, рекомендации.
 import { state, store, ApiError, absUrl, stripHtml, parseDate, postJson } from './core.js';
+import { takeCatalogSnapshot } from '../../src/ssr-bridge.js';
 
 /* ---------------------------------------------------------------- запросы */
 export async function rest(path, { method = 'GET', body } = {}) {
@@ -145,6 +146,8 @@ function args(obj) {
 
 // Список тайтлов: поиск, фильтры, сортировка. GraphQL, при ошибке — REST.
 export async function listAnimes({ search, genre, kind, status, season, order = 'popularity', page = 1, limit = 30, ids, excludeIds, censored = true } = {}) {
+  const initial = takeCatalogSnapshot({ search, genre, kind, status, season, order, page, limit, ids, excludeIds, censored });
+  if (initial) return remember(initial);
   const genreIds = String(genre || '').split(',').map(Number);
   const legacy = genreIds.filter((id) => id < 0).map(Math.abs).join(',');
   const modern = genreIds.filter((id) => id > 0).join(',');

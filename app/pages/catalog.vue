@@ -1,0 +1,1 @@
+<template><PageMetadata catalog /></template>

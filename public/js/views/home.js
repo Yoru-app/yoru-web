@@ -216,6 +216,7 @@ function heroMetaHTML(a) {
 function fitTitle(el) {
   if (!el || el.classList.contains('is-logo')) return;
   el.style.fontSize = '';
+  if (document.documentElement.dataset.interface === 'studio') return;
   const inner = el.firstElementChild || el;
   let size = parseFloat(getComputedStyle(el).fontSize);
   const min = innerWidth < 760 ? 22 : 26;

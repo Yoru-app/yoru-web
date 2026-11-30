@@ -4,7 +4,7 @@ import BrandLogo from './BrandLogo.vue';
 import NavItem from './NavItem.vue';
 
 defineProps({ activePage: String, horizontal: Boolean, unread: Number });
-const pages = ['home', 'catalog', 'schedule', 'library'];
+const pages = ['home', 'catalog', 'schedule', 'library', 'favorites'];
 </script>
 
 <template>
