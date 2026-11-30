@@ -1,0 +1,30 @@
+﻿Yoru Docker dependency repair — 2026-11-30
+
+Changed deployment file: package-lock.json only. package.json and Dockerfile unchanged. No Git commands, deployment, VPS access, global npm changes, or workspace node_modules changes.
+
+Cause: the original lock contained Nuxt -> rolldown@1.2.19 -> optional @rolldown/binding-wasm32-wasi@1.2.19 -> @emnapi/core and @emnapi/runtime, both exactly 2.0.0-beta.2, but had no entries for these packages. @napi-rs/wasm-runtime@1.2.6 also has peer requirements ^1.7.1 || 2.0.0-beta.2. npm 10 validates this ideal dependency graph even on platforms that do not install the wasm32 binding. npm 11.6.2 accepts the original lock on Windows; npm 10.9.9 does not. The historical command that produced the incomplete lock is unknown; no claim that Windows alone caused it.
+
+Repair: in an empty temporary directory containing only package.json and original lock, run npm 10.9.9 install --package-lock-only --os=linux --cpu=x64 --libc=musl --no-audit --no-fund. Copy the resulting generated lock back. Added 2 package entries (708 -> 710), removed none, changed zero existing versions; other changes only peer metadata. All native optional entries retained. npm ci remains in Dockerfile.
+
+Environment: Windows Node v24.13.0; npm 10.9.9 installed under temporary tools prefix, global npm remains 11.6.2. WSL Ubuntu Docker Engine 29.7.2. Real node:22-alpine Node v22.23.5 / npm 10.9.9, digest sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a.
+
+Results (all npm ci runs begin in separate directories/containers without node_modules):
+- Before, npm 10.9.9 ci --no-audit --no-fund on Windows: exit 1, EUSAGE Missing both @emnapi packages.
+- Before, same command with --os=linux --cpu=x64 --libc=musl on Windows: same exit 1.
+- Before, real Alpine docker run --rm ... -w /app node:22-alpine sh /test.sh (copy original manifests, npm ci): exit 1, identical EUSAGE.
+- Before, Windows npm 11.6.2 ci: exit 0, 614 packages (resolver difference confirmed).
+- After, Windows npm 10.9.9 ci: exit 0, 613 packages; require(lightningcss) succeeds.
+- After, Windows npm 10.9.9 ci --os=linux --cpu=x64 --libc=musl: exit 0, 615 packages. This platform-targeted installation is not a real Linux runtime test.
+- After, isolated Windows source copy npm run build: exit 0; npm test (tests/hybrid-smoke.mjs): exit 0.
+
+References: https://docs.npmjs.com/cli/v10/commands/npm-ci/ ; https://docs.npmjs.com/cli/v10/commands/npm-install/ ; https://docs.docker.com/learn/content/shrink-your-image-with-multi-stage-builds/
+
+Temporary evidence directory: 
+C:\Users\nvikt\AppData\Local\Temp\yoru-ci-a9261cd9cba845c2a9645519bed5ee59
+
+Final real-container results:
+- After, separate clean node:22-alpine container: npm ci --no-audit --no-fund exit 0, 615 packages in 5m; require(lightningcss) prints native musl OK.
+- wsl -d Ubuntu -- sh -lc "cd /mnt/z/my_prod/yoru/yoru-web && docker compose build --progress plain": exit 0; standard unchanged Dockerfile npm ci layer installs 615 packages; Nuxt production build succeeds; yoru-web-v3:local image built.
+- docker run --rm -d --name yoru-ci-task-0faa7ed --tmpfs /app/data yoru-web-v3:local, followed by Node fetch inside container: /healthz 200 and /catalog 200; own test container stopped and automatically removed. No host ports or production data mounted.
+- Build warnings: existing css.devSourcemap deprecation and PostCSS calc/min expression parse warning, non-fatal; UI/browser and live upstream integration not tested in Alpine.
+Transfer to server: package-lock.json only; dependency-build-report.txt is optional audit evidence. Rebuild with docker compose build using existing Dockerfile and package.json. No deploy performed.
