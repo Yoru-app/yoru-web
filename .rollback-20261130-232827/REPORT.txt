@@ -1,0 +1,15 @@
+TASK: Reversible rollback of Orca tasks 13-15 to Vue 3 + Vite.
+STATUS: Active original manifests, server, Dockerfile, ignores, README and baseline Vue/routes restored; Nuxt source, generated output and prior dependency tree archived.
+FILES: Backup 
+Z:\my_prod\yoru\yoru-web\.rollback-20261130-232827
+FILES: moves.txt lists moved paths; archived-source-paths.txt lists migration source files; before/ contains overwritten originals; baseline-hashes.json records 10/10 exact matches; reconstructed-paths.txt lists seven files restored by removing documented additions.
+TESTS: isolated npm ci --no-audit --no-fund exit 0; isolated and active npm run build exit 0; all baseline build files match isolated rebuilt files byte for byte.
+TESTS: npm ls --depth=0 confirms Vite 6.4.5, Vue 3.5.44 and original packages, no Nuxt; source search finds no Nuxt/favorites/SSR bridge references.
+TESTS: node server.js (original npm start command) on 127.0.0.1:55481, synthetic DATA_DIR: /healthz, authenticated /, /me/progress HTTP 200; isolated Vite on 127.0.0.1:55482: / and /src/main.js HTTP 200; both own processes stopped.
+TESTS: original hash parser verified via Node VM: #anime-700, #watch-700-701, #catalog, #library/planned. HTTP fragment checks only verify serving the shell; no browser hydration or video/upstream test performed.
+ISSUES: Baseline package.json never had npm run dev; original development command is local Vite CLI; original Dockerfile uses npm install (not npm ci), preserved byte for byte.
+ISSUES: Seven reconstructed source files lack original byte copies; their resulting compiled output matches the pre-migration baseline exactly, but original whitespace cannot be certified. vite.config.mjs is the unchanged original renamed back from vite.legacy.config.mjs; no independent hash predating migration exists.
+ISSUES: data/, account favorites, .env, .git, adjacent projects, user processes, VPS and user containers untouched; none included in backup. Baseline directory preserved.
+ISSUES: backup retained locally inside project; consider its size when sending Docker contexts or making external archives.
+TESTS: WSL Ubuntu docker build --progress=plain -t yoru-rollback-20261130:verification <isolated-context> exit 0; original Docker image built locally, no deploy, no container or host port started; docker-build.log retained.
+TESTS: Final active dist comparison against .migration-baseline/build: 0 differing baseline files; 10 original source hashes matched; no remaining project Node processes.

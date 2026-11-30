@@ -13,7 +13,6 @@ import TitlePage from './TitlePage.vue';
 import RowPage from './RowPage.vue';
 import SettingsPage from './SettingsPage.vue';
 import NotificationsPage from './NotificationsPage.vue';
-import FavoritesPage from './FavoritesPage.vue';
 import PosterQuickActions from './PosterQuickActions.vue';
 import { catalog } from './catalog.js';
 import { readRoute, routeKey, pageKey } from './routes.js';
@@ -40,7 +39,7 @@ const failed = ref(false);
 const horizontal = ref(false);
 const account = shallowRef(null);
 const unread = ref(0);
-const query = ref(catalog.search);
+const query = ref('');
 const topbar = useTemplateRef('topbar');
 const sideNavigation = useTemplateRef('sideNavigation');
 const coverRoute = shallowRef(null);
@@ -48,7 +47,6 @@ const nativePages = {
   home: HomePage, catalog: CatalogPage, schedule: SchedulePage, library: LibraryPage,
   settings: SettingsPage, notifications: NotificationsPage, watch: WatchPage, anime: TitlePage,
   row: RowPage, cont: ContinuePage,
-  favorites: FavoritesPage,
 };
 let searchTimer;
 let bellTimer;
@@ -176,7 +174,7 @@ function submitSearch() {
   const sameQuery = value === catalog.search;
   catalog.search = value;
   query.value = value;
-  if (location.pathname !== '/search') location.hash = 'search';
+  if (readRoute().name !== 'catalog') location.hash = 'catalog';
   else if (sameQuery && route.value.name === 'catalog') page.value?.refresh?.();
 }
 
@@ -234,7 +232,6 @@ async function onVisible() {
 
 onMounted(async () => {
   window.addEventListener('hashchange', syncRoute);
-  window.addEventListener('yoru:navigation', syncRoute);
   window.addEventListener('click', rememberCover);
   window.addEventListener('yoru:menu', updateMenu);
   window.addEventListener('yoru:bell', updateBell);
@@ -279,7 +276,6 @@ onUnmounted(() => {
   clearTimeout(bellTimer);
   bellRun++;
   window.removeEventListener('hashchange', syncRoute);
-  window.removeEventListener('yoru:navigation', syncRoute);
   window.removeEventListener('click', rememberCover);
   window.removeEventListener('yoru:menu', updateMenu);
   window.removeEventListener('yoru:bell', updateBell);

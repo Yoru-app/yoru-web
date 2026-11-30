@@ -1,0 +1,53 @@
+{
+  "baseline": false,
+  "results": [
+    {
+      "path": "/",
+      "coldTTFBms": 160.94,
+      "warmTTFBms": 5.61,
+      "bytes": 3220,
+      "SSR": true
+    },
+    {
+      "path": "/catalog?kind=tv&page=2",
+      "coldTTFBms": 9.4,
+      "warmTTFBms": 5.8,
+      "bytes": 3254,
+      "SSR": true
+    },
+    {
+      "path": "/anime/1",
+      "coldTTFBms": 11.38,
+      "warmTTFBms": 4.52,
+      "bytes": 2979,
+      "SSR": true
+    },
+    {
+      "path": "/anime/2",
+      "coldTTFBms": 6.12,
+      "warmTTFBms": 3.76,
+      "bytes": 2979,
+      "SSR": true
+    },
+    {
+      "path": "/watch/1/101",
+      "coldTTFBms": 10.04,
+      "warmTTFBms": 5.47,
+      "bytes": 3202,
+      "SSR": true
+    }
+  ],
+  "upstreamCounts": {
+    "/api/animes?censored=true&limit=30&order=popularity": 1,
+    "/api/animes?censored=true&kind=tv&limit=30&order=popularity&page=2": 2,
+    "/api/animes/1": 1,
+    "/api/animes/2": 1,
+    "/api/episodes/101?access_token=REDACTED": 2,
+    "/api/animes?censored=true&kind=movie&limit=30&order=popularity": 1,
+    "/api/animes/999": 2,
+    "/api/v2/user_rates": 1,
+    "/api/users/1/anime_rates": 1,
+    "/api/users/2/anime_rates": 1,
+    "/api/series?myAnimeListId=1&access_token=REDACTED": 1
+  }
+}

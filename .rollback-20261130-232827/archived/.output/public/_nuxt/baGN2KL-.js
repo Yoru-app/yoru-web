@@ -1,0 +1,1 @@
+import{At as e,Ut as t,ct as n,st as r,wt as i}from"#entry";var a=e({__name:`[...slug]`,setup(e){let a=n();if(!/^\/(?:search|library|settings|notifications|history|favorites|schedule|row-\w+|cont-\d+-\d+|admin_panel)(?:\/\w+)?$/.test(a.path))throw r({statusCode:404,statusMessage:`Страница не найдена`});return(e,n)=>(t(),i(`span`))}});export{a as default};

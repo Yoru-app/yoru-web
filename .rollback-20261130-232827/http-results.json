@@ -1,0 +1,62 @@
+[
+  {
+    "mode": "production",
+    "url": "/healthz",
+    "status": 200,
+    "bytes": 2
+  },
+  {
+    "mode": "production",
+    "url": "/",
+    "status": 200,
+    "bytes": 1106
+  },
+  {
+    "mode": "production",
+    "url": "#anime/700",
+    "status": 200,
+    "bytes": 1106
+  },
+  {
+    "mode": "production",
+    "url": "#watch/700/701",
+    "status": 200,
+    "bytes": 1106
+  },
+  {
+    "mode": "production",
+    "url": "#catalog",
+    "status": 200,
+    "bytes": 1106
+  },
+  {
+    "mode": "production",
+    "url": "/me/progress",
+    "status": 200,
+    "bytes": 47
+  },
+  {
+    "mode": "dev",
+    "url": "/",
+    "status": 200,
+    "bytes": 914
+  },
+  {
+    "mode": "dev",
+    "url": "/src/main.js",
+    "status": 200,
+    "bytes": 2396
+  },
+  {
+    "mode": "dev",
+    "url": "#anime/700",
+    "status": 200,
+    "bytes": 914
+  },
+  {
+    "mode": "dev",
+    "url": "#catalog",
+    "status": 200,
+    "bytes": 914
+  }
+]

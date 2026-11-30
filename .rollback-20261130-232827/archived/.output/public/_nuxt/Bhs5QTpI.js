@@ -1,0 +1,1 @@
+import{t as e}from"./Cn5y5Ve0.js";import{St as t,Ut as n,f as r}from"#entry";var i={};function a(r,i){let a=e;return n(),t(a,{catalog:``})}var o=r(i,[[`render`,a]]);export{o as default};

@@ -102,7 +102,6 @@ const saveUsers = () => saveLater('users.json', () => users);
 // Сессии: { [sid]: { uid, at, seen } }
 const sessions = readJson('sessions.json', {});
 const saveSessions = () => saveLater('sessions.json', () => sessions);
-const favorites = readJson('favorites.json', {});
 // Токены телевизоров хранятся только в виде SHA-256. Секреты Shikimori/TMDB
 // устройству не выдаются: оно работает через серверный прокси.
 const devices = readJson('devices.json', {});
@@ -645,14 +644,6 @@ body {
   </main>
   <script>
   (() => {
-    const loginLink = document.querySelector('a.login-button');
-    if (loginLink && location.hash) {
-      const target = new URL(loginLink.href);
-      if (target.pathname === '/auth/shikimori/login') {
-        target.searchParams.set('next', (new URLSearchParams(location.search).get('next') || '/') + location.hash);
-        loginLink.href = target.pathname + target.search;
-      }
-    }
     const scene = document.querySelector('.login-scene');
     const canvas = document.querySelector('.login-particles');
     const mascot = document.querySelector('.login-mascot');
@@ -1217,23 +1208,6 @@ function putPrefs(u, b) {
 async function handleMe(req, res, url) {
   const u = req.user;
   const p = url.pathname;
-  if (p === '/me/favorites') {
-    const box = favorites[u.id] || {};
-    if (req.method === 'GET') return sendJson(res, 200, { items: Object.values(box).sort((a, b) => b.at - a.at) });
-    if (!['POST', 'DELETE'].includes(req.method)) return send(res, 405, 'method not allowed');
-    if (!sameOriginWrite(req)) return sendJson(res, 403, { error: 'forbidden' });
-    const body = await readJsonBody(req);
-    const id = Number(body.id);
-    if (!Number.isSafeInteger(id) || id <= 0) return sendJson(res, 400, { error: 'Invalid anime id' });
-    if (req.method === 'DELETE') delete box[id];
-    else if (!box[id]) {
-      if (Object.keys(box).length >= 1000) return sendJson(res, 400, { error: 'Favorites limit reached' });
-      box[id] = { id, title: String(body.title || `Аниме ${id}`).slice(0, 300), at: Date.now() };
-    }
-    favorites[u.id] = box;
-    writeJson('favorites.json', favorites);
-    return sendJson(res, 200, { items: Object.values(box).sort((a, b) => b.at - a.at) });
-  }
   if (p === '/me/overview') {
     if (req.method !== 'GET') return send(res, 405, 'method not allowed');
     return sendJson(res, 200, accountOverview(u));
@@ -1326,7 +1300,7 @@ function startAdminSession(req, res) {
   res.writeHead(303, { Location: '/admin_panel', 'Set-Cookie': `yoru_v3_adm=${sid}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${ADMIN_DAYS * 86400}${isHttps(req) ? '; Secure' : ''}`, ...NO_STORE });
   res.end();
 }
-async function handleAdminPanel(req, res, url, renderPage) {
+async function handleAdminPanel(req, res, url) {
   const p = url.pathname.replace(/\/+$/, '') || '/admin_panel';
   if (p === '/admin_panel/logout') {
     const sid = cookies(req).yoru_v3_adm;
@@ -1360,7 +1334,6 @@ async function handleAdminPanel(req, res, url, renderPage) {
   }
   if (!adminConfigured()) return send(res, 200, setupForm(), HTML, NO_STORE);
   if (!currentAdmin(req)) return send(res, 200, loginForm(), HTML, NO_STORE);
-  if (renderPage) return renderPage();
   return handleStatic(req, res, new URL('/admin.html', 'http://local'));
 }
 
@@ -1620,15 +1593,14 @@ function handleStatic(req, res, url) {
 }
 
 /* ------------------------------------------------------------- маршруты */
-const isPage = (p) => p === '/' || p === '/index.html' || /^\/(catalog|anime\/\d+|watch\/\d+\/\d+|search|library|settings|notifications|history|favorites|schedule|row-\w+|cont-\d+-\d+)(\/\w+)?$/.test(p);
-async function handleRequest(req, res, renderPage) {
+const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://local');
   const p = url.pathname;
   try {
     if (p === '/healthz') return send(res, 200, 'ok');
     if (p === '/api/tv/pair/start' || p === '/api/tv/pair/status' || p === '/tv/pair') return await handleTvPair(req, res, url);
     // администрирование — свой вход, без аккаунта Shikimori
-    if (p === '/admin_panel' || p.startsWith('/admin_panel/')) return await handleAdminPanel(req, res, url, renderPage);
+    if (p === '/admin_panel' || p.startsWith('/admin_panel/')) return await handleAdminPanel(req, res, url);
     if (p.startsWith('/admin/')) return await handleAdmin(req, res, url);
     if (p === '/admin.html') return send(res, 404, 'not found');
     if (p === '/auth/shikimori/login' || p === '/oauth/shikimori') return await handleOAuth(req, res, url);
@@ -1653,14 +1625,8 @@ async function handleRequest(req, res, renderPage) {
       return redirect(res, '/login', { 'Set-Cookie': 'yoru_v3_s=; Path=/; Max-Age=0' });
     }
     if (!req.user || !allowedToEnter(req.user)) {
-      if (isPage(p)) return redirect(res, '/login?next=' + encodeURIComponent(p + url.search));
+      if (p === '/' || p === '/index.html') return redirect(res, '/login');
       return sendJson(res, 401, { error: 'Нужен вход в Yoru' });
-    }
-    if (renderPage && (isPage(p) || p === '/api/metadata' || /^\/api\/metadata\/\d+$/.test(p))) {
-      res.setHeader('Cache-Control', 'private, no-store');
-      if (p === '/catalog' && (url.searchParams.has('q') || url.searchParams.has('search'))) return redirect(res, '/search' + url.search);
-      if (p === '/index.html') return redirect(res, '/' + url.search);
-      return renderPage();
     }
     if (p === '/config.json') {
       return sendJson(res, 200, { site: SITE, shiki: SHIKI, proxy: true, me: meObject(req.user), auth: authObject(req.user) });
@@ -1681,10 +1647,9 @@ async function handleRequest(req, res, renderPage) {
     if (!res.headersSent) sendJson(res, e.code === 401 ? 401 : e.code === 500 ? 500 : 502, { error: e.code === 401 || e.code === 500 ? e.message : 'Нет связи с внешним сервисом: ' + e.message });
     else res.destroy();
   }
-}
+});
 
-module.exports = { handleRequest };
-if (require.main === module) http.createServer(handleRequest).listen(PORT, HOST, () => {
+server.listen(PORT, HOST, () => {
   console.log(`\n  Yoru v3: http://${HOST === '0.0.0.0' ? '127.0.0.1' : HOST}:${PORT}${PUBLIC_URL ? `  (снаружи: ${PUBLIC_URL})` : ''}`);
   console.log(`  Пользователей: ${Object.keys(users).length}, доступ: ${settings.access === 'open' ? 'любой аккаунт Shikimori' : 'по списку'}`);
   console.log(`  Администрирование: ${PUBLIC_URL || ''}/admin_panel${adminFromEnv() ? ' (логин из YORU_ADMIN_LOGIN)' : ''}`);

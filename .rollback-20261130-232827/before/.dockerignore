@@ -1,0 +1,9 @@
+data
+*.zip
+.git
+node_modules
+dist
+.env
+.nuxt
+.output
+.migration-baseline

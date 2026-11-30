@@ -10,7 +10,6 @@ import { renderTitle } from '../public/js/views/title.js';
 import { isMainCharacter } from '../public/js/shiki.js';
 import { catalog } from './catalog.js';
 import SectionPicker from './SectionPicker.vue';
-import FavoriteButton from './FavoriteButton.vue';
 
 const props = defineProps({ route: { type: Object, required: true }, coverPreview: String });
 const host = ref(null);
@@ -142,7 +141,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main v-content-motion id="view" ref="host" data-page="anime" :data-anime-id="screen?.anime?.id || (error && route.id)" :data-ready="Boolean(screen || error)" :data-cover-opening="coverPreview !== undefined ? '' : undefined" tabindex="-1">
+  <main v-content-motion id="view" ref="host" data-page="anime" :data-cover-opening="coverPreview !== undefined ? '' : undefined" tabindex="-1">
     <div v-if="error" v-html="errorBlock(error)" @click="(event) => event.target.closest('[data-retry-route]') && refresh()"></div>
     <section v-else-if="!screen" class="t-head title-loading" role="status">
       <span class="sr">Загружаем тайтл</span>
@@ -186,7 +185,6 @@ onBeforeUnmount(() => {
             <div class="title-actions">
               <div id="tActions"><span class="btn ghost" aria-busy="true">Ищем на Anime365…</span></div>
               <div id="rateBox"></div>
-              <FavoriteButton :key="anime.id" :anime="anime" />
             </div>
           </div>
         </div>

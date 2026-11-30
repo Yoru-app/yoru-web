@@ -1,0 +1,1 @@
+import{t as e}from"./Cn5y5Ve0.js";import{At as t,St as n,Ut as r,ct as i,hn as a}from"#entry";import{t as o}from"./CNs_Ozdc.js";var s=t({__name:`[id]`,setup(t){let s=i();return o({key:e=>e.fullPath}),(t,i)=>{let o=e;return r(),n(o,{id:String(a(s).params.id)},null,8,[`id`])}}});export{s as default};

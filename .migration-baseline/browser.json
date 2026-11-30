@@ -1,0 +1,79 @@
+{
+  "passed": true,
+  "events": [
+    {
+      "url": "http://127.0.0.1:55367/anime/2?kind=tv",
+      "route": {
+        "name": "anime",
+        "id": 2
+      },
+      "video": false,
+      "title": "Аниме — Yoru"
+    },
+    {
+      "url": "http://127.0.0.1:55367/watch/1/101?kind=tv",
+      "route": {
+        "name": "watch",
+        "aid": 1,
+        "eid": 101
+      },
+      "video": true,
+      "title": "Серия 1, Тестовое аниме 1 — Yoru"
+    },
+    {
+      "url": "http://127.0.0.1:55367/watch/1/102?kind=tv",
+      "route": {
+        "name": "watch",
+        "aid": 1,
+        "eid": 102
+      },
+      "video": true,
+      "title": "Аниме — серия 102 — Yoru"
+    },
+    {
+      "url": "http://127.0.0.1:55367/watch/1/101?kind=tv",
+      "route": {
+        "name": "watch",
+        "aid": 1,
+        "eid": 101
+      },
+      "video": false,
+      "title": "Аниме — серия 101 — Yoru"
+    },
+    {
+      "url": "http://127.0.0.1:55367/watch/1/102?kind=tv",
+      "route": {
+        "name": "watch",
+        "aid": 1,
+        "eid": 102
+      },
+      "video": true,
+      "title": "Аниме — серия 102 — Yoru"
+    },
+    {
+      "url": "http://127.0.0.1:55367/search?kind=tv&status=released&q=Fixture",
+      "route": {
+        "name": "catalog"
+      },
+      "video": false,
+      "title": "Yoru — аниме онлайн"
+    },
+    {
+      "url": "http://127.0.0.1:55367/library",
+      "route": {
+        "name": "library"
+      },
+      "video": false,
+      "title": "Yoru — аниме онлайн"
+    },
+    {
+      "url": "http://127.0.0.1:55367/anime/1?kind=tv",
+      "route": {
+        "name": "anime",
+        "id": 1
+      },
+      "video": false,
+      "title": "Аниме — Yoru"
+    }
+  ]
+}

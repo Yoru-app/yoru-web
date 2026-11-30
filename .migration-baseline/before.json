@@ -1,0 +1,20 @@
+{
+  "baseline": true,
+  "results": [
+    {
+      "path": "/",
+      "coldTTFBms": 6.01,
+      "warmTTFBms": 1.52,
+      "bytes": 1119,
+      "SSR": false
+    },
+    {
+      "path": "/#anime-1",
+      "coldTTFBms": 1.19,
+      "warmTTFBms": 1.41,
+      "bytes": 1119,
+      "SSR": false
+    }
+  ],
+  "upstreamCounts": {}
+}

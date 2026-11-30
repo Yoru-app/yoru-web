@@ -3,7 +3,7 @@ import NavItem from '../NavItem.vue';
 defineProps({ activePage: String, unread: Number });
 defineEmits(['navigate']);
 
-const sections = ['home', 'catalog', 'schedule', 'library', 'favorites', 'notifications'];
+const sections = ['home', 'catalog', 'schedule', 'library', 'notifications'];
 </script>
 
 <template>

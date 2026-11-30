@@ -4,7 +4,7 @@ import { vContentMotion } from './motion.js';
 import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { errorBlock } from '../public/js/core.js';
 import { listAnimes } from '../public/js/shiki.js';
-import { animeFilterParams, catalog, catalogLocation, hasAnimeFilters, resetCatalog } from './catalog.js';
+import { animeFilterParams, catalog, hasAnimeFilters, resetCatalog } from './catalog.js';
 import AnimeCard from './AnimeCard.vue';
 import { vCardEntrance } from './card-entrance.js';
 import AnimeFilters from './AnimeFilters.vue';
@@ -22,7 +22,6 @@ const loading = ref(false);
 const done = ref(false);
 const error = shallowRef(null);
 const sentinel = ref(null);
-const loadedPath = ref('');
 let observer;
 let page = 1;
 let sequence = 0;
@@ -30,7 +29,6 @@ let sequence = 0;
 async function loadMore() {
   if (loading.value || done.value || error.value) return;
   const request = sequence;
-  const requestPath = location.pathname + location.search;
   loading.value = true;
   try {
     const batch = await listAnimes({
@@ -40,9 +38,8 @@ async function loadMore() {
     items.value = [...items.value, ...batch];
     page++;
     done.value = batch.length < 30;
-    loadedPath.value = requestPath;
   } catch (cause) {
-    if (sequence === request) { error.value = cause; loadedPath.value = requestPath; }
+    if (sequence === request) error.value = cause;
   } finally {
     if (sequence === request) loading.value = false;
   }
@@ -52,7 +49,7 @@ async function loadMore() {
 
 function refresh() {
   sequence++;
-  page = catalogLocation.page;
+  page = 1;
   items.value = [];
   loading.value = false;
   done.value = false;
@@ -60,7 +57,7 @@ function refresh() {
   loadMore();
 }
 
-watch(() => catalogLocation.revision, refresh);
+watch(() => [catalog.search, catalog.genres, catalog.kind, catalog.status, catalog.season, catalog.order], refresh);
 onMounted(() => {
   window.scrollTo({ top: 0, behavior: 'instant' });
   observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) loadMore(); }, { rootMargin: '900px' });
@@ -72,7 +69,7 @@ defineExpose({ refresh });
 </script>
 
 <template>
-  <main v-content-motion id="view" data-page="catalog" :data-ready-path="loadedPath" :data-ready="!loading && (items.length > 0 || done || Boolean(error))" tabindex="-1">
+  <main v-content-motion id="view" data-page="catalog" tabindex="-1">
     <div class="page-head">
       <h1 class="page-title">{{ catalog.search ? `Поиск: ${catalog.search}` : 'Каталог' }}</h1>
       <p class="page-sub">{{ catalog.search ? 'Ищем по названию на русском, английском и японском.' : 'Вся база Shikimori. Отфильтруйте по жанрам, типу и году.' }}</p>

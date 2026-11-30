@@ -1,0 +1,7 @@
+src\catalog.js
+src\TitlePage.vue
+src\WatchPage.vue
+src\AppNavigation.vue
+src\NavItem.vue
+src\studio\StudioNavigation.vue
+public\js\shiki.js

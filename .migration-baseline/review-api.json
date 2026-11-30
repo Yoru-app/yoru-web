@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "fallback": {
+    "700": {
+      "status": 200,
+      "elapsedMs": 32,
+      "fallback": true
+    },
+    "701": {
+      "status": 200,
+      "elapsedMs": 10027,
+      "fallback": true
+    }
+  },
+  "confirmed404": true,
+  "recovered": true,
+  "favorites": "auth/csrf/add/repeat/isolation/persistence/delete/CSR passed"
+}

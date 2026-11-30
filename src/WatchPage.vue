@@ -84,7 +84,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main v-content-motion id="view" ref="host" data-page="watch" :data-anime-id="screen?.anime?.id || (error && route.aid)" :data-episode-id="screen?.episode?.id || (error && route.eid)" :data-ready="Boolean(screen || error)" :data-cover-opening="coverOpening ? '' : undefined" tabindex="-1">
+  <main v-content-motion id="view" ref="host" data-page="watch" :data-cover-opening="coverOpening ? '' : undefined" tabindex="-1">
     <div v-if="error" v-html="errorBlock(error)" @click="(event) => event.target.closest('[data-retry-route]') && refresh()"></div>
     <div v-else-if="!screen" class="watch watch-loading" :class="{ 'watch-wide': wide }" role="status">
       <div>
