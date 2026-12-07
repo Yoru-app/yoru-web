@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue';
+import { colorScheme } from './color-scheme.js';
 import { savedTheme, selectTheme, themes } from './theme.js';
 
 const selected = ref(savedTheme());
@@ -12,12 +13,12 @@ function choose(id) {
 
 <template>
   <section class="set-card">
-    <h2 id="appearance-theme">Тема оформления</h2>
+    <h2 id="appearance-theme">Палитра оформления</h2>
     <div class="theme-options" role="radiogroup" aria-labelledby="appearance-theme">
       <label v-for="[id, name] in themes" :key="id" class="theme-option">
         <input class="sr" type="radio" name="appearance-theme" :value="id"
           :checked="selected === id" @change="choose(id)">
-        <span class="theme-preview" :data-theme="id" aria-hidden="true">
+        <span class="theme-preview" :data-theme="id" :data-color-scheme="colorScheme" aria-hidden="true">
           <span class="preview-nav"><i></i><i></i><i></i></span>
           <span class="preview-title"></span>
           <span class="preview-copy"></span>

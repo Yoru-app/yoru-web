@@ -36,6 +36,7 @@ function dropField(query, name) {
   return out;
 }
 export async function gql(query) {
+  if (state.guest) throw new ApiError(403, 'Гостевой доступ использует публичный каталог.');
   let q = query;
   for (let attempt = 0; attempt < 6; attempt++) {
     let r;
@@ -145,10 +146,11 @@ function args(obj) {
 
 // Список тайтлов: поиск, фильтры, сортировка. GraphQL, при ошибке — REST.
 export async function listAnimes({ search, genre, kind, status, season, order = 'popularity', page = 1, limit = 30, ids, excludeIds, censored = true } = {}) {
+  if (state.guest && ids) return (await Promise.all(String(ids).split(',').slice(0, 50).map(id => getAnime(id).catch(() => null)))).filter(Boolean);
   const genreIds = String(genre || '').split(',').map(Number);
   const legacy = genreIds.filter((id) => id < 0).map(Math.abs).join(',');
   const modern = genreIds.filter((id) => id > 0).join(',');
-  if (!legacy) {
+  if (!legacy && !state.guest) {
     const a = { search, genre: modern, kind, status, season, order: search ? null : order, page, limit, ids, excludeIds, censored };
     try {
       const d = await gql(`{ animes(${args(a)}) { ${CARD} releasedOn{date} } }`);
@@ -160,7 +162,7 @@ export async function listAnimes({ search, genre, kind, status, season, order = 
   }
   const q = new URLSearchParams();
   Object.entries({ search, genre: legacy, genre_v2: modern, kind, status, season, order: search ? '' : order, page, limit, ids, exclude_ids: excludeIds, censored })
-    .forEach(([k, v]) => { if (v != null && v !== '') q.set(k, v); });
+    .forEach(([k, v]) => { if (v != null && v !== '' && (!state.guest || ['search', 'genre', 'kind', 'status', 'season', 'order', 'page', 'limit'].includes(k))) q.set(k, v); });
   const list = await rest('/animes?' + q);
   return remember(list.map(norm));
 }
@@ -467,4 +469,4 @@ export async function recommendations(force = false) {
 }
 
 /* ---------------------------------------------------------------- приложение Shikimori */
-export const logout = () => { location.href = '/logout'; };
+export const logout = async () => { const r = await fetch('/logout', { method: 'POST', headers: { 'X-Yoru': '1' }, redirect: 'manual' }); if (r.ok || r.type === 'opaqueredirect' || r.status === 303) location.href = '/login'; };

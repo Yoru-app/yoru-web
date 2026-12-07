@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#141020">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon-180.png">
+<title>Yoru — нет подключения</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#141020;color:#ece7f7;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px}
+main{width:min(420px,100%);display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:clamp(20px,6vw,30px);border:1px solid #322a52;border-radius:16px;background:#1b1630}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px}
+.logo b{color:#f2b544;margin-left:.06em}
+.mark{width:34px;height:auto;filter:drop-shadow(0 0 8px rgba(242,181,68,.5))}
+h1{margin:4px 0 0;font-size:1.35rem;line-height:1.25}
+p{margin:0;color:#a59cc2;font-size:15px}
+.btn{margin-top:6px;display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border:0;border-radius:999px;background:#f2b544;color:#2a1a00;font-weight:700;font-size:16px;text-decoration:none;cursor:pointer}
+.btn:hover{background:#ffc75e}
+:focus-visible{outline:2px solid #f2b544;outline-offset:3px}
+a{color:#f2b544}
+</style>
+</head>
+<body>
+<main>
+  <div class="logo"><svg class="mark" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M12 8l12 20L36 8h-5L24 20 17 8z" fill="#f2b544"/><circle cx="24" cy="37" r="4" fill="#f2b544"/></svg>Yoru<b>.</b></div>
+  <h1>Нет подключения к сети</h1>
+  <p>Похоже, интернет пропал. Проверьте соединение и попробуйте снова — Yoru откроется как обычно.</p>
+  <button class="btn" type="button" onclick="location.reload()">Обновить</button>
+</main>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+</script>
+</body>
+</html>

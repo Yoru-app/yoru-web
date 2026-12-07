@@ -192,8 +192,9 @@ export async function renderTitle(id, host, paint, { onTabChange, onChronology, 
     const list = (a.characters || []).filter((c) => c.character)
       .sort((x, y) => Number(Boolean(isMainCharacter(y))) - Number(Boolean(isMainCharacter(x))));
     $('#tPane').innerHTML = `<div class="people">${list.slice(0, 30).map((c) => {
-      const ch = c.character, p = ch.poster && ch.poster.mainUrl;
-      return `<a class="person" href="${esc(state.shikiOrigin)}/characters/${ch.id}" target="_blank" rel="noopener">
+      const ch = c.character, id = Number(ch.id), p = (ch.poster && ch.poster.mainUrl) || (ch.image && (ch.image.original || ch.image.preview));
+      if (!Number.isInteger(id) || id <= 0) return '';
+      return `<a class="person" href="#character-${id}" data-character-id="${id}">
         <span class="person-img">${p ? `<img src="${esc(imgSrc(p))}" alt="" loading="lazy">` : ''}</span>
         <span class="person-name">${esc(ch.russian || ch.name)}</span><span class="person-role">${esc((c.rolesRu || []).join(', '))}</span></a>`;
     }).join('')}</div>`;

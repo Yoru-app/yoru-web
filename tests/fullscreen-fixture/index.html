@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yoru #32 — fullscreen + episode drawer (synthetic)</title>
+<link rel="stylesheet" href="/public/app.css">
+<style>
+  html, body { background: #141020; color: #efeaf9; }
+  body { font-family: system-ui, sans-serif; }
+  .fixture-bar {
+    position: sticky; top: 0; z-index: 200; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    padding: 10px 16px; background: #1b1630; border-bottom: 1px solid #2c2544; font-size: 13px;
+  }
+  .fixture-bar b { color: #e8b65e; }
+  .fixture-bar button { background: #e8b65e; color: #141020; border: 0; border-radius: 6px; padding: 4px 9px; font-weight: 700; cursor: pointer; }
+  .fixture-bar .status { font-variant-numeric: tabular-nums; color: #9a92b8; }
+  /* Сценический каркас, чтобы #view получил реальные размеры как в реальном layout. */
+  #app { padding: 8px 0 40px; }
+  #app .watch, #app .section { max-width: 1100px; margin-inline: auto; }
+</style>
+</head>
+<body>
+<div class="fixture-bar">
+  <b>Fixture #32</b>
+  <span id="fx-status">—</span>
+  <button type="button" data-go="watch-4501-45">Серия 1</button>
+  <button type="button" data-go="watch-4501-46">Серия 2</button>
+  <button type="button" data-go="watch-4501-47">Серия 3</button>
+  <button type="button" data-go="watch-4602-61">Другой тайтл</button>
+  <button type="button" data-go="watch-4510-70">Длинные типы</button>
+</div>
+<div id="app"></div>
+<script type="module">
+  import { state } from './harness.js';
+  window.__fixture = { state };
+  if (!location.hash) location.hash = 'watch-4501-45';
+  document.querySelector('.fixture-bar').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-go]');
+    if (b) location.hash = b.dataset.go;
+  });
+  window.__mountFixture();
+</script>
+</body>
+</html>

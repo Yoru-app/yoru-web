@@ -1,6 +1,26 @@
+# Runtime and build output
 data/
 node_modules/
 dist/
-.env
-
 graphify-out/
+
+# Local environment and credentials
+.env
+.env.*
+*.env
+*.env.*
+!.env.example
+!*.env.example
+.envrc
+*.key
+*.pem
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# Local migration snapshots and QA config
+/.migration-baseline/
+/.rollback-*/
+/.snapshot-*/
+/vite.yoru-temp.mjs

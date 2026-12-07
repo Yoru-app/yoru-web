@@ -33,7 +33,7 @@ async function act(url, body, msg) {
 function draw() {
   navApp?.unmount();
   navApp = null;
-  const { settings: st, users, totals, requests, app, tmdb, admin } = S;
+  const { settings: st, users, totals, requests, app, tmdb, admin, invites = [], accounts = [] } = S;
   const proxyUsers = users.filter((u) => u.effective !== 'direct' && !u.blocked).length;
   view().innerHTML = `
     <div class="page-head adm-heading"><h1 class="page-title">Администрирование</h1>

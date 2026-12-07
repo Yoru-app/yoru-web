@@ -1,6 +1,6 @@
 // Настройки по разделам (#settings/<раздел>): аккаунт, главный экран, аниме, плеер, данные.
 import { $, $$, esc, store, state, toast, imgSrc, ICON, postJson, VIDEO_RU, mb, relTime } from '../core.js';
-import { refreshAuth, loggedIn } from '../shiki.js';
+import { refreshAuth, loggedIn, logout } from '../shiki.js';
 import { api365, token, lib } from '../api365.js';
 import { HOME_ROWS, HERO_SOURCES, ROW_MODES, rowMode, heroLook, homePrefs, dupRow, setRowVisible, orderedHomeRows, moveHomeRow } from './home.js';
 import { openModal } from '../ui.js';
@@ -30,6 +30,9 @@ const CHRONO_LAYOUTS = [
 async function refreshMe() {
   try { const r = await fetch('/me', { cache: 'no-store' }); if (r.ok) state.me = await r.json(); } catch { /* офлайн */ }
 }
+async function refreshAccount() {
+  try { const r = await fetch('/me/account', { cache: 'no-store' }); if (r.ok) state.accountInfo = await r.json(); } catch { /* офлайн */ }
+}
 
 export const settingsIcons = {
   appearance: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 4v4m8 2v4m-6 2v4"/></svg>',
@@ -52,7 +55,7 @@ export const MENU_MODES = [
   ['h', 'Горизонтальное', 'Панель сверху, всегда на виду'],
 ];
 
-export const prepareSettings = (key) => key === 'account' ? Promise.all([refreshAuth(), refreshMe()]) : Promise.resolve();
+export const prepareSettings = (key) => key === 'account' ? Promise.all([refreshAuth(), refreshMe(), refreshAccount()]) : Promise.resolve();
 export const sectionHTML = (key) => SECTION_HTML[key]();
 export const bindSettings = (key, refresh) => SECTION_BIND[key](refresh);
 
@@ -71,7 +74,18 @@ const SECTION_HTML = {
     const cdn = store.get('cdnHost', '');
     const [vTitle, vText] = VIDEO_RU[me.video] || VIDEO_RU.direct;
     const capped = me.video !== 'direct' && me.dailyCapMB > 0;
+    const info = state.accountInfo || {};
+    const acc = info.account || {};
+    const shiki = info.shikimori;
+    const claim = info.claim;
     return `
+      <section class="set-card" id="yoruAccount">
+        <h2>Аккаунт Yoru</h2>
+        <p class="set-lead">Вы вошли через Shikimori. Видео и личные списки доступны после входа; пароль Shikimori вводится только на его сайте.</p>
+        <p class="status ok">Shikimori: <b>${esc(shiki?.nickname || me.nickname || '')}</b></p>
+        ${claim ? `<p class="set-note">${claim.conflict ? 'Обнаружен конфликт миграции: прежние записи сохранены без объединения.' : 'Прежние данные доступны по подтверждённому Shikimori ID без копирования.'}</p>` : ''}
+        <div class="set-actions"><button class="btn ghost small" type="button" id="yoruLogout">Выйти</button></div>
+      </section>
       <details class="set-card anime365-settings" id="set365">
         <summary><span><b>Anime365</b><small>${me.anime365 ? 'Токен сохранён' : me.sharedAnime365 ? 'Общий токен сервера' : 'Настроить доступ к видео'}</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
         <div class="anime365-settings-body">
@@ -242,6 +256,7 @@ const SECTION_HTML = {
 
 const SECTION_BIND = {
   account(refresh) {
+    on('#yoruLogout', 'onclick', logout);
     on('#saveToken', 'onclick', () => saveToken($('#setToken').value.trim(), refresh));
     on('#checkToken', 'onclick', () => checkToken(''));
     on('#delToken', 'onclick', async (e) => {

@@ -26,6 +26,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { Readable, Transform } = require('stream');
+const account = require('./server/account.js');
 
 const env = process.env;
 const PORT = Number(env.PORT || 5366);
@@ -37,7 +38,7 @@ const ANILIST = env.ANILIST_URL || 'https://graphql.anilist.co';
 const KITSU = (env.KITSU_URL || 'https://kitsu.app/api/edge').replace(/\/+$/, '');
 const UA365 = env.ANIME365_UA || 'Yoru-WEB/2.8.2 (Anime365 web client)';
 const ROOT = path.join(__dirname, 'public');
-const BUILD_ROOT = path.join(__dirname, 'dist');
+const BUILD_ROOT = env.YORU_BUILD_ROOT ? path.resolve(env.YORU_BUILD_ROOT) : path.join(__dirname, 'dist');
 const DATA = path.resolve(env.DATA_DIR || path.join(__dirname, 'data'));
 const PUBLIC_URL = (env.PUBLIC_URL || '').replace(/\/+$/, '');
 // Папка данных должна существовать и быть доступной для записи — иначе сразу понятное сообщение в журнале
@@ -58,6 +59,10 @@ const TMDB_IMG = (env.TMDB_IMG || 'https://image.tmdb.org/t/p').replace(/\/+$/, 
 const ARM = (env.ARM_URL || 'https://arm.haglund.dev/api/v2').replace(/\/+$/, '');
 const ANIMEAPI = (env.ANIMEAPI_URL || 'https://animeapi.my.id').replace(/\/+$/, '');
 const SESSION_DAYS = 90;
+// UA хранится в сессии только для отображения и ограничен по длине. 384 байт —
+// с запасом, чтобы реалистичный iPhone Safari / Windows Edge не обрезался до
+// потери хвостового бренда (Safari/…, Edg/…). Сырой UA наружу не отдаётся.
+const SESSION_UA_MAX = 384;
 
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -96,22 +101,45 @@ if (env.SHIKIMORI_CLIENT_ID && env.SHIKIMORI_CLIENT_SECRET) {
 const saveApp = () => { if (!app || !app.fromEnv) writeJson('shikimori.json', { app }); };
 const shikiUA = () => (app && app.name) || 'Yoru';
 
-// Пользователи: { [shikiId]: { id, nickname, avatar, token, anime365, admin, blocked, video, created, lastSeen, traffic } }
+// Пользователи: { [shikimoriId]: { id, nickname, avatar, token, anime365, blocked, video, created, lastSeen, traffic } }
+// Ключ владельца данных — стабильный нормализованный Shikimori ID из whoami.
 const users = readJson('users.json', {});
-const saveUsers = () => saveLater('users.json', () => users);
-// Сессии: { [sid]: { uid, at, seen } }
+const saveUsers = () => writeJson('users.json', users);
+// Сессии: { [sid]: { uid, at, seen } }, uid — Shikimori ID.
 const sessions = readJson('sessions.json', {});
-const saveSessions = () => saveLater('sessions.json', () => sessions);
+const saveSessions = () => writeJson('sessions.json', sessions);
+// Учётные записи (accounts.json), ключ — Shikimori ID: { id, nickname, role, created, blocked, anime365, claim }
+// Единственный вход — Shikimori OAuth; отдельного пароля/логина Yoru нет.
+const accounts = readJson('accounts.json', {});
+const saveAccounts = () => writeJson('accounts.json', accounts);
+// Провайдерские секреты шифруются AES-256-GCM. Ключ из YORU_VAULT_KEY или data/vault.key (600).
+let vaultKey = null;
+function vault() {
+  if (!vaultKey) {
+    try { vaultKey = account.loadVaultKey({ envKey: env.YORU_VAULT_KEY, keyFile: path.join(DATA, 'vault.key'), fs }); }
+    catch (e) { console.error('[yoru] хранилище секретов: ' + e.message); }
+  }
+  return vaultKey;
+}
 // Токены телевизоров хранятся только в виде SHA-256. Секреты Shikimori/TMDB
 // устройству не выдаются: оно работает через серверный прокси.
 const devices = readJson('devices.json', {});
-const saveDevices = () => saveLater('devices.json', () => devices);
-const tvPairings = new Map();
+const saveDevices = () => writeJson('devices.json', devices);
+// Реестр перехода данных при смене ключа: соответствие Shikimori ID → dataKey.
+//   { sidData: { [sid]: { dataKey, accountId, at } } }
+// Нужен, чтобы ранее привязанные Yoru-записи (ключ accountId) стали доступны
+// по Shikimori ID без копирования файлов. Конфликт оставляет данные на месте.
+const claims = (() => {
+  const raw = readJson('claims.json', null);
+  return { ...(raw || {}), sidData: raw?.sidData || {} };
+})();
+const saveClaims = () => writeJson('claims.json', claims);
+const tvPairings = new account.TvPairings();
 const tvPairStarts = new Map();
 // Правила сервера
 const DEFAULT_SETTINGS = {
   access: 'invite',          // 'invite' — только ники из списка; 'open' — любой аккаунт Shikimori
-  allow: [],                 // ники (в нижнем регистре) или id
+  allow: [],                 // ники (в нижнем регистре) или Shikimori id
   defaultVideo: 'direct',    // уровень видео для новых пользователей
   dailyCapMB: 3072,          // лимит видео через сервер на человека в день, 0 — без лимита
   tmdbKey: '',               // ключ TMDB для баннеров и логотипов «как на AniScroll»
@@ -176,12 +204,36 @@ function readBody(req, limit = 1 << 20) {
   });
 }
 const readJsonBody = async (req) => { try { return JSON.parse((await readBody(req)) || '{}'); } catch { return {}; } };
-// Запись только со страниц самого Yoru: свой заголовок + совпадающий Origin
+// Доверенные origin для cookie-записей: PUBLIC_URL (scheme+host+port) и, в отсутствие
+// PUBLIC_URL (локальная разработка), сам Host запроса. Сравнение идёт по нормализованному origin.
+function trustConfigOrigin(req) {
+  if (PUBLIC_URL) { try { return new URL(PUBLIC_URL).origin; } catch { /* fallthrough */ } }
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  const proto = isHttps(req) ? 'https' : 'http';
+  return host ? `${proto}://${host}` : '';
+}
+// Origin запроса, если он совпадает с доверенной конфигурацией (не по Host атакующего).
+function originTrusted(req) {
+  const origin = req.headers.origin;
+  if (!origin) return false;
+  let o; try { o = new URL(origin).origin; } catch { return false; }
+  const trusted = trustConfigOrigin(req);
+  if (!trusted) return false;
+  if (o === trusted) return true;
+  // допустим только явно настроенные дополнительные origin из YORU_TRUSTED_ORIGINS
+  const extra = String(env.YORU_TRUSTED_ORIGINS || '').split(/[\s,]+/).filter(Boolean);
+  for (const e of extra) { try { if (new URL(e).origin === o) return true; } catch { /* ignore */ } }
+  return false;
+}
+// Запись (POST/PUT/PATCH/DELETE) с защитой от CSRF.
+// req.authViaCookie — аутентификация по браузерной cookie: тогда обязательны X-Yoru И
+// совпадающий Origin относительно доверенной конфигурации.
+// Иначе (нативный Authorization: YoruDevice/Bearer) Origin не требуется — CSRF к cookie
+// не применим, — но заголовок X-Yoru всё равно нужен для изменяющих запросов.
 function sameOriginWrite(req) {
   if (req.headers['x-yoru'] !== '1') return false;
-  const origin = req.headers.origin;
-  if (!origin) return true;
-  try { return new URL(origin).host === req.headers.host; } catch { return false; }
+  if (req.authViaCookie || (!req.authViaDevice && !req.bearer)) return originTrusted(req);
+  return /^YoruDevice\s+|^Bearer\s+/i.test(req.headers.authorization);
 }
 function cookies(req) {
   const out = {};
@@ -199,31 +251,156 @@ function currentUser(req) {
   const sid = cookies(req).yoru_v3_s;
   const s = sid && sessions[sid];
   if (!s) return null;
+  // Закрываем старые Yoru-only cookie-сессии: ключ владельца обязан быть
+  // стабильным Shikimori ID. Иначе сессия считается недействительной.
+  if (!account.isShikimoriId(s.uid)) { delete sessions[sid]; saveSessions(); return null; }
   const u = users[s.uid];
   if (!u || u.blocked || Date.now() - (s.seen || s.at) > SESSION_DAYS * 86400e3) { delete sessions[sid]; saveSessions(); return null; }
   if (Date.now() - (s.seen || 0) > 60e3) { s.seen = Date.now(); u.lastSeen = Date.now(); saveSessions(); saveUsers(); }
   req.sid = sid;
+  req.authViaCookie = true;
   return u;
+}
+// Сессии устройств (ТВ и нативные клиенты) хранятся по хешу токена.
+// Срок проверяется при каждом использовании; отзыв удаляет запись.
+function deviceValid(d, now = Date.now()) {
+  if (!d || d.revoked) return false;
+  const ttl = account.TV_DEVICE_TTL || SESSION_DAYS * 86400e3;
+  if (d.expires && now >= d.expires) return false;
+  if (now - (d.created || 0) >= ttl) return false;
+  return true;
+}
+function revokeDevicesFor(ownerKey) {
+  for (const p of tvPairings.byDevice.values()) if (p.ownerAccountId === String(ownerKey)) p.status = 'denied';
+  let n = 0;
+  for (const [hash, d] of Object.entries(devices)) {
+    if (String(d.uid) === String(ownerKey)) { delete devices[hash]; n++; }
+  }
+  if (n) saveDevices();
+  return n;
+}
+
+/* ---- связанные устройства владельца и ежемесячный обзор ----
+ * Единый источник устройств для GET /me/devices и счётчика в /me/overview:
+ * активные (не истёкшие, не отозванные) device-токены, Desktop OAuth-сессии и
+ * обычные браузерные cookie-сессии. Публичный id — непрозрачный digest с
+ * доменом, ничего из ключей/токенов не выходит наружу. Подписи client/device —
+ * не-секретные, выведены из серверного ua/известного имени, без сырого UA. */
+function deviceLinkId(kind, secret) {
+  return account.devicePublicId(kind + '\u0000' + secret);
+}
+function sessionLiveAt(s, now) {
+  if (!s) return false;
+  if (now - (s.seen || s.at) > SESSION_DAYS * 86400e3) return false;
+  return !!users[s.uid] && !users[s.uid].blocked;
+}
+// Все связанные устройства владельца:
+// [{ id, name, linkedAt, lastSeenAt, current, client, device, kind, secret }].
+// secret — внутреннее (для отзыва), в ответ не попадает.
+function ownerDevices(ownerKey, currentDeviceHash, currentSessionSid) {
+  const now = Date.now(), uid = String(ownerKey), out = [];
+  for (const [hash, d] of Object.entries(devices)) {
+    if (String(d.uid) !== uid || !deviceValid(d, now)) continue;
+    const name = String(d.name || 'Устройство');
+    const { client, device } = account.describeClient({ kind: 'device', ua: d.ua, name, model: d.model });
+    out.push({
+      id: deviceLinkId('device', hash), name,
+      linkedAt: Number.isFinite(d.created) ? d.created : null, lastSeenAt: Number.isFinite(d.lastSeen) ? d.lastSeen : null,
+      current: !!currentDeviceHash && currentDeviceHash === hash, client, device, kind: 'device', secret: hash,
+    });
+  }
+  for (const [sid, s] of Object.entries(sessions)) {
+    if (String(s.uid) !== uid || !sessionLiveAt(s, now)) continue;
+    const desktop = account.isDesktopSession(s);
+    const { client, device } = account.describeClient({ kind: 'session', ua: s.ua, desktop });
+    const name = desktop ? account.DESKTOP_UA : (client !== account.UNKNOWN_CLIENT ? client : 'Браузер');
+    out.push({
+      id: deviceLinkId('session', sid), name,
+      linkedAt: Number.isFinite(s.at) ? s.at : null, lastSeenAt: Number.isFinite(s.seen || s.at) ? (s.seen || s.at) : null,
+      current: !!currentSessionSid && currentSessionSid === sid, client, device, kind: 'session', secret: sid,
+    });
+  }
+  out.sort((a, b) => (b.lastSeenAt || 0) - (a.lastSeenAt || 0) || (b.linkedAt || 0) - (a.linkedAt || 0));
+  return out;
+}
+function publicDevices(ownerKey, currentDeviceHash, currentSessionSid) {
+  return ownerDevices(ownerKey, currentDeviceHash, currentSessionSid).map(({ id, name, linkedAt, lastSeenAt, current, client, device }) => ({ id, name, linkedAt, lastSeenAt, current, client, device }));
+}
+// Отзыв устройства владельца. Возвращает true при успехе, false если id не
+// принадлежит активному устройству этого владельца. Запись сохраняется ДО
+// подтверждения; при сбое записи изменённая запись восстанавливается.
+function revokeOwnerDevice(ownerKey, id, currentDeviceHash, currentSessionSid) {
+  if (typeof id !== 'string' || !/^[0-9a-f]{64}$/.test(id)) return false;
+  const target = ownerDevices(ownerKey, currentDeviceHash, currentSessionSid).find((d) => d.id === id);
+  if (!target) return false;
+  if (target.kind === 'device') {
+    const hash = target.secret, saved = devices[hash];
+    if (!saved) return false;
+    delete devices[hash];
+    try { writeJson('devices.json', devices); }
+    catch (e) { devices[hash] = saved; throw e; }
+    return true;
+  }
+  const sid = target.secret, saved = sessions[sid];
+  if (!saved) return false;
+  delete sessions[sid];
+  try { writeJson('sessions.json', sessions); }
+  catch (e) { sessions[sid] = saved; throw e; }
+  return true;
 }
 function deviceUser(req) {
   const m = /^YoruDevice\s+(\S+)$/i.exec(req.headers.authorization || '');
   if (!m) return null;
   const hash = crypto.createHash('sha256').update(m[1]).digest('hex');
   const d = devices[hash];
-  if (!d || d.revoked) return null;
+  if (!deviceValid(d)) {
+    if (d) { delete devices[hash]; saveDevices(); }
+    return null;
+  }
+  // Старые Yoru-only device-сессии (ключ не Shikimori ID) больше не действуют.
+  if (!account.isShikimoriId(d.uid)) { delete devices[hash]; saveDevices(); return null; }
   const u = users[d.uid];
   if (!u || u.blocked || !allowedToEnter(u)) return null;
   req.device = d;
   req.deviceHash = hash;
   req.bearer = true;
+  req.authViaDevice = true;
+  req.deviceOwnerKey = d.uid;
   if (Date.now() - (d.lastSeen || 0) > 60e3) { d.lastSeen = Date.now(); saveDevices(); }
   return u;
 }
-const allowedToEnter = (u) => settings.access === 'open'
-  || settings.allow.includes(String(u.nickname).toLowerCase()) || settings.allow.includes(String(u.id));
+const allowedToEnter = (u) => !!u && !u.blocked && !accountOf(u.id)?.blocked && (settings.access === 'open'
+  || settings.allow.includes(String(u.nickname).toLowerCase()) || settings.allow.includes(String(u.id)));
 // Уровень видео: 'direct' — только напрямую; 'fallback' — через сервер, если CDN отказал; 'proxy' — всегда через сервер
 const videoLevel = (u) => (u.video && u.video !== 'default' ? u.video : settings.defaultVideo);
-const anime365Token = (u) => (u && u.anime365) || SHARED_365;
+// Провайдерский секрет Anime365: может быть зашифрованным объектом (новый формат) либо
+// старым открытым токеном (legacy). Расшифровывается только на сервере.
+function secret365(raw) {
+  if (!raw) return '';
+  if (typeof raw === 'string') return raw; // legacy
+  const k = vault();
+  return k ? account.decryptSecret(k, raw) : '';
+}
+const anime365Token = (u) => (u && secret365(u.anime365)) || SHARED_365;
+
+/* ---- учётные записи: ключ — Shikimori ID ---- */
+// accountOf возвращает запись accounts по Shikimori ID (единственная форма ключа).
+function accountOf(ownerKey) {
+  return accounts[String(ownerKey)] || null;
+}
+const isAccount = (acc) => !!(acc && acc.id);
+// Публичный ownerKey для аккаунта (для users/progress/prefs) — сам Shikimori ID.
+const ownerKeyOf = (acc) => String(acc.id);
+
+// Сессионная cookie единственного пользовательского входа (Shikimori OAuth)
+function startUserSession(req, res, ownerKey, { redirectTo = null } = {}) {
+  const sid = crypto.randomBytes(32).toString('hex');
+  sessions[sid] = { uid: String(ownerKey), at: Date.now(), seen: Date.now(), ua: String(req.headers['user-agent'] || '').slice(0, SESSION_UA_MAX), desktop: false };
+  saveSessions();
+  res.writeHead(303, { Location: redirectTo || '/', 'Set-Cookie': cookie(req, 'yoru_v3_s', sid, SESSION_DAYS * 86400), ...NO_STORE });
+  res.end();
+  return sid;
+}
 
 /* ---- учёт трафика через сервер ---- */
 const today = () => new Date().toISOString().slice(0, 10);
@@ -260,8 +437,21 @@ function pipeResponse(up, res, counter) {
 }
 
 /* ------------------------------------------------------------- Anime365 */
+const mediaGrants = new Map();
+function grantMedia(owner, value) {
+  try {
+    const url = new URL(value, SITE);
+    if (!/^https?:$/.test(url.protocol)) return;
+    const key = String(owner), entries = mediaGrants.get(key) || new Map();
+    for (const [k, until] of entries) if (until <= Date.now()) entries.delete(k);
+    if (entries.size >= 3000) entries.delete(entries.keys().next().value);
+    entries.set(url.href, Date.now() + 15 * 60e3); mediaGrants.set(key, entries);
+    rememberHost(url.href);
+  } catch { /* malformed upstream URL */ }
+}
 async function handleApi365(req, res, url) {
   const target = new URL(SITE + url.pathname + url.search);
+  target.searchParams.delete('access_token');
   const tok = anime365Token(req.user);
   if (tok && !target.searchParams.has('access_token')) target.searchParams.set('access_token', tok);
   const up = await fetch(target, { headers: { 'User-Agent': UA365, Accept: 'application/json' } });
@@ -270,18 +460,18 @@ async function handleApi365(req, res, url) {
     try {
       const d = JSON.parse(text).data;
       if (d) {
-        for (const s of d.stream || []) for (const u of s.urls || []) rememberHost(u);
-        for (const s of d.download || []) if (s.url) rememberHost(s.url);
+        for (const s of d.stream || []) for (const u of s.urls || []) grantMedia(req.user.id, u);
+        for (const s of d.download || []) if (s.url) grantMedia(req.user.id, s.url);
       }
     } catch { /* не JSON */ }
   }
   send(res, up.status, text, up.headers.get('content-type') || 'application/json; charset=utf-8');
 }
 
-function rewritePlaylist(text, baseUrl) {
+function rewritePlaylist(text, baseUrl, owner) {
   const fwd = (ref) => {
     const abs = new URL(ref, baseUrl).href;
-    rememberHost(abs);
+    grantMedia(owner, abs);
     return '/fwd?u=' + encodeURIComponent(abs);
   };
   return text.split(/\r?\n/).map((line) => {
@@ -299,6 +489,8 @@ async function handleFwd(req, res, url) {
   if (!/^https?:$/.test(target.protocol)) return send(res, 400, 'bad protocol');
   if (!allowedHosts.has(target.host)) return send(res, 403, 'host not allowed: ' + target.host);
   const u = req.user, small = isSmallText(target.pathname);
+  const until = mediaGrants.get(String(u.id))?.get(target.href) || 0;
+  if (until <= Date.now()) return sendJson(res, 403, { error: 'resource_not_authorized' });
   // видео через сервер — только если владелец разрешил этому пользователю, и в пределах дневного лимита
   if (!small) {
     if (videoLevel(u) === 'direct') return sendJson(res, 403, { error: 'Видео через сервер вам не разрешено. Оно грузится напрямую с CDN.' });
@@ -312,7 +504,7 @@ async function handleFwd(req, res, url) {
   const type = (up.headers.get('content-type') || '').toLowerCase();
   if (up.ok && (/\.m3u8(\?|$)/i.test(up.url || target.pathname) || type.includes('mpegurl'))) {
     const text = await up.text();
-    return send(res, 200, rewritePlaylist(text, up.url || target.href), 'application/vnd.apple.mpegurl');
+    return send(res, 200, rewritePlaylist(text, up.url || target.href, u.id), 'application/vnd.apple.mpegurl', NO_STORE);
   }
   pipeResponse(up, res, countBytes(u));
 }
@@ -442,12 +634,107 @@ async function handleGql(req, res) {
 
 /* ------------------------------------------------------------- страницы входа */
 const pendingStates = new Map();
+const mobileCodes = new account.MobileOAuthCodes();
+const mobileLimits = new Map();
+// Bounded one-minute buckets; use the socket peer, never untrusted forwarded IPs.
+function mobileRate(req, action) {
+  const now = Date.now();
+  for (const [k,v] of mobileLimits) if (now >= v.until) mobileLimits.delete(k);
+  const key = action + ':' + req.socket.remoteAddress;
+  let v = mobileLimits.get(key);
+  if (!v) {
+    if (mobileLimits.size >= 4096) return false;
+    v = { until: now + 60000, count: 0 }; mobileLimits.set(key, v);
+  }
+  return ++v.count <= (action === 'start' ? 30 : 60);
+}
+// Mobile OAuth requires a configured canonical HTTPS callback (never Host-derived).
+const desktopCodes = new account.DesktopOAuthCodes();
+const desktopLimits = new Map();
+// Same bounded, socket-peer based buckets as Mobile, but a separate store/limiter.
+function desktopRate(req, action) {
+  const now = Date.now();
+  for (const [k,v] of desktopLimits) if (now >= v.until) desktopLimits.delete(k);
+  const key = action + ':' + req.socket.remoteAddress;
+  let v = desktopLimits.get(key);
+  if (!v) {
+    if (desktopLimits.size >= 4096) return false;
+    v = { until: now + 60000, count: 0 }; desktopLimits.set(key, v);
+  }
+  return ++v.count <= (action === 'start' ? 30 : 60);
+}
+function mobileHttps(req) {
+  try { const u = new URL(PUBLIC_URL); return u.protocol === 'https:' && !u.username && !u.password && !u.search && !u.hash && isHttps(req); }
+  catch { return false; }
+}
+async function handleMobileExchange(req, res) {
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  if (req.method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' });
+  if (!mobileHttps(req)) return sendJson(res, 400, { error: 'https_required' });
+  if (!mobileRate(req, 'exchange')) return sendJson(res, 429, { error: 'rate_limited' });
+  if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) return sendJson(res, 415, { error: 'json_required' });
+  let body;
+  try { body = JSON.parse(await readBody(req, 2048)); } catch { return sendJson(res, 400, { error: 'invalid_request' }); }
+  if (!body || Array.isArray(body) || Object.keys(body).sort().join(',') !== 'code,state,verifier') return sendJson(res, 400, { error: 'invalid_request' });
+  const uid = mobileCodes.consume(body.code, body.verifier, body.state);
+  if (!uid) return sendJson(res, 400, { error: 'invalid_grant', message: 'Код входа недействителен или истёк. Начните вход заново.' });
+  const u = users[uid];
+  if (!u || !accountOf(uid) || !allowedToEnter(u)) return sendJson(res, 403, { error: 'access_denied', message: 'Доступ к Yoru запрещён.' });
+  const raw = account.randomToken();
+  const model = account.parseDeviceModel(req.headers['x-yoru-device-model']);
+  devices[account.sha256(raw)] = {
+    uid, name: 'Yoru Android', created: Date.now(), lastSeen: Date.now(), source: 'device',
+    ...(model ? { model } : {}),
+  };
+  saveDevices();
+  return sendJson(res, 200, { deviceToken: raw, user: { id: Number(u.id), nickname: u.nickname || '', avatar: u.avatar || '' }, capabilities: { tmdb: !!tmdbKey() } });
+}
+// Desktop handoff redemption: JSON {code,state,verifier} only; single use, 60s TTL, PKCE S256,
+// access policy re-checked live. Returns a fresh, *separate* normal 64-lower-hex cookie session.
+async function handleDesktopExchange(req, res) {
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  if (req.method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' });
+  if (!mobileHttps(req)) return sendJson(res, 400, { error: 'https_required' });
+  if (!desktopRate(req, 'exchange')) return sendJson(res, 429, { error: 'rate_limited' });
+  if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) return sendJson(res, 415, { error: 'json_required' });
+  let body;
+  try { body = JSON.parse(await readBody(req, 2048)); } catch { return sendJson(res, 400, { error: 'invalid_request' }); }
+  if (!body || Array.isArray(body) || Object.keys(body).sort().join(',') !== 'code,state,verifier') return sendJson(res, 400, { error: 'invalid_request' });
+  const grant = desktopCodes.redeem(body.code, body.verifier, body.state);
+  if (!grant) return sendJson(res, 400, { error: 'invalid_grant', message: 'Код входа недействителен или истёк. Начните вход заново.' });
+  const uid = grant.uid;
+  const u = users[uid];
+  if (!u || !accountOf(uid) || !allowedToEnter(u)) return sendJson(res, 403, { error: 'access_denied', message: 'Доступ к Yoru запрещён.' });
+  // The source Web session must still be live, still belong to the same uid, and still pass
+  // policy at redemption. Logout, kick/revoke or expiry of that session fails the exchange.
+  const src = grant.sourceSid ? sessions[grant.sourceSid] : null;
+  if (!grant.sourceSid || !src) return sendJson(res, 400, { error: 'invalid_grant', message: 'Сессия входа завершена. Начните вход заново.' });
+  if (String(src.uid) !== String(uid) || Date.now() - (src.seen || src.at) > SESSION_DAYS * 86400e3) {
+    delete sessions[grant.sourceSid]; saveSessions();
+    return sendJson(res, 400, { error: 'invalid_grant', message: 'Сессия входа завершена. Начните вход заново.' });
+  }
+  const srcUser = users[src.uid];
+  if (!srcUser || srcUser.blocked || !accountOf(src.uid) || !allowedToEnter(srcUser)) return sendJson(res, 403, { error: 'access_denied', message: 'Доступ к Yoru запрещён.' });
+  // A fresh session owned solely by this Desktop client; never reuses the browser session sid.
+  const sessionToken = crypto.randomBytes(32).toString('hex');
+  sessions[sessionToken] = { uid, at: Date.now(), seen: Date.now(), ua: account.DESKTOP_UA, desktop: true };
+  saveSessions();
+  return sendJson(res, 200, { sessionToken });
+}
 const redirectUri = (req) => (PUBLIC_URL ? `${PUBLIC_URL}/oauth/shikimori` : `http://${req.headers.host || `127.0.0.1:${PORT}`}/oauth/shikimori`);
 const publicBase = (req) => PUBLIC_URL || `${isHttps(req) ? 'https' : 'http'}://${req.headers.host || `127.0.0.1:${PORT}`}`;
+const scriptJson = (value) => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+function trustedTvOrigin() { try { const u = new URL(PUBLIC_URL); return u.protocol === 'https:' ? u.origin : ''; } catch { return ''; } }
+
+// Нормализованный стабильный ID Shikimori из ответа whoami: целое без пробелов, иначе строка.
+const normShikiId = account.normalizeShikimoriId;
+// Непрозрачный nonce-cookie для привязки OAuth-состояния к браузеру (HttpOnly, короткий срок).
+const oauthCookie = (req, nonce) => `yoru_v3_oauth=${nonce}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${15 * 60}${isHttps(req) ? '; Secure' : ''}`;
+const clearOAuthCookie = (req) => `yoru_v3_oauth=; Path=/; Max-Age=0${isHttps(req) ? '; Secure' : ''}`;
 const HTML = 'text/html; charset=utf-8';
 // Иконки и превью ссылки (Telegram, VK, Discord): ссылку на Yoru открывают через страницу входа
 const HEAD_META = `<link rel="icon" type="image/svg+xml" href="/logo.svg"><link rel="icon" href="/favicon.ico" sizes="48x48">
-<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#141020">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon-180.png"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#141020"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Yoru">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Yoru"><meta property="og:title" content="Yoru — аниме онлайн">
 <meta property="og:description" content="Список Shikimori и видео Anime365 в одном месте: свой плеер, озвучки и субтитры, продолжение на любом устройстве.">
 ${PUBLIC_URL ? `<meta property="og:url" content="${PUBLIC_URL}/"><meta property="og:image" content="${PUBLIC_URL}/brand/og-image.png">` : ''}<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -483,7 +770,7 @@ const MESSAGES = {
 };
 function loginPage(url) {
   const error = url.searchParams.get('e');
-  const message = app && Object.hasOwn(MESSAGES, error) ? MESSAGES[error] : '';
+  const message = Object.hasOwn(MESSAGES, error) ? MESSAGES[error] : '';
   return `<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -628,16 +915,15 @@ body {
     </section>
     <section class="login-access" aria-labelledby="login-title">
       <div class="login-access-inner">
-        <span class="login-eyebrow">Подключение</span>
-        <h1 id="login-title">${app ? 'Войти в Yoru' : 'Сервер ещё не настроен'}</h1>
-        <p>${app
-          ? 'Войдите через Shikimori, чтобы открыть свой список и продолжить просмотр с того же места.'
-          : 'Укажите приложение Shikimori в панели администратора, чтобы открыть вход в Yoru.'}</p>
+        <span class="login-eyebrow">Вход</span>
+        <h1 id="login-title">Вход в Yoru</h1>
+        <p>Войдите через Shikimori, чтобы смотреть видео и пользоваться списками. Пароль вводится только на сайте Shikimori.</p>
         ${message ? `<p class="login-error" role="alert">${esc(message)}</p>` : ''}
-        <a class="login-button" href="${app ? '/auth/shikimori/login' + (url.searchParams.get('next') ? '?next=' + encodeURIComponent(url.searchParams.get('next')) : '') : '/admin_panel'}">
-          <span>${app ? 'Войти через Shikimori' : 'Панель администратора'}</span>
+        ${app ? `
+        <a class="login-button" href="/auth/shikimori/login${url.searchParams.get('next') ? '?next=' + encodeURIComponent(url.searchParams.get('next')) : ''}">
+          <span>Войти через Shikimori</span>
           <span aria-hidden="true">→</span>
-        </a>
+        </a>` : `<p class="yoru-note">Вход через Shikimori появится, когда администратор подключит приложение. <a href="/admin_panel">Панель администратора</a></p>`}
         <p class="login-services">Shikimori <span>·</span> Anime365 <span>·</span> Yoru Sync</p>
       </div>
     </section>
@@ -792,34 +1078,85 @@ body {
 </html>`;
 }
 
+// Единственный вход пользователя — Shikimori OAuth. Ключ пользователя —
+// стабильный нормализованный Shikimori ID из whoami; собственных паролей,
+// регистрации, привязки и переноса через отдельный аккаунт Yoru нет.
 async function handleOAuth(req, res, url) {
-  if (url.pathname === '/auth/shikimori/login') {
+  const mobile = url.pathname === '/auth/mobile/shikimori';
+  const desktop = url.pathname === '/auth/desktop/shikimori';
+  let desktopPort = 0, desktopChallenge = '', desktopState = '';
+  if (mobile || desktop) {
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    if (req.method !== 'GET') return sendJson(res, 405, { error: 'method_not_allowed' });
+    if (!mobileHttps(req)) return sendJson(res, 400, { error: 'https_required' });
+    if (mobile) {
+      if (!mobileRate(req, 'start')) return sendJson(res, 429, { error: 'rate_limited' });
+      if ([...url.searchParams.keys()].sort().join(',') !== 'challenge,mobile_state' || !account.mobileDigest(url.searchParams.get('challenge')) || !account.mobileDigest(url.searchParams.get('mobile_state'))) return sendJson(res, 400, { error: 'invalid_request' });
+    } else {
+      if (!desktopRate(req, 'start')) return sendJson(res, 429, { error: 'rate_limited' });
+      if ([...url.searchParams.keys()].sort().join(',') !== 'challenge,desktop_state,port') return sendJson(res, 400, { error: 'invalid_request' });
+      desktopChallenge = url.searchParams.get('challenge') || '';
+      desktopState = url.searchParams.get('desktop_state') || '';
+      const portRaw = url.searchParams.get('port') || '';
+      if (!account.mobileDigest(desktopChallenge) || !account.mobileDigest(desktopState) || !/^[1-9]\d{3,4}$/.test(portRaw)) return sendJson(res, 400, { error: 'invalid_request' });
+      desktopPort = Number(portRaw);
+      if (desktopPort < 1024 || desktopPort > 65535) return sendJson(res, 400, { error: 'invalid_request' });
+      // A verified same-origin Web cookie already owns this account: no second Shikimori prompt.
+      const known = currentUser(req);
+      if (known && req.sid && allowedToEnter(known)) {
+        // Bind the source Web session in memory only; it must still be live at redemption.
+        const code = desktopCodes.issue(String(known.id), desktopChallenge, desktopState, { sourceSid: String(req.sid) });
+        if (!code) return sendJson(res, 503, { error: 'oauth_busy' });
+        return redirect(res, `http://127.0.0.1:${desktopPort}/yoru/oauth/callback?` + new URLSearchParams({ code, state: desktopState }), { 'Referrer-Policy': 'no-referrer' });
+      }
+    }
+  }
+  if (mobile || desktop || url.pathname === '/auth/shikimori/login') {
     if (!app) return redirect(res, '/login');
+    for (const [k,v] of pendingStates) if (Date.now() - v.at >= 15 * 60e3) pendingStates.delete(k);
+    if (pendingStates.size >= 4096) return sendJson(res, 503, { error: 'oauth_busy' });
     const state = crypto.randomBytes(16).toString('hex');
-    const ru = redirectUri(req);
+    const ru = redirectUri(req);                       // фиксированный адрес возврата
+    const nonce = crypto.randomBytes(16).toString('hex'); // привязка к браузеру
     const next = String(url.searchParams.get('next') || '/');
-    pendingStates.set(state, { ru, at: Date.now(), next: next.startsWith('/') && !next.startsWith('//') ? next : '/' });
+    pendingStates.set(state, { ru, nonce, at: Date.now(), next: next.startsWith('/') && !/^[/\\]{2}|[\\\r\n]/.test(next) ? next : '/' });
+    if (mobile) Object.assign(pendingStates.get(state), { mobile: true, challenge: url.searchParams.get('challenge'), mobileState: url.searchParams.get('mobile_state') });
+    if (desktop) Object.assign(pendingStates.get(state), { desktop: true, challenge: desktopChallenge, desktopState, port: desktopPort });
     for (const [k, v] of pendingStates) if (Date.now() - v.at > 15 * 60e3) pendingStates.delete(k);
     const scope = ['user_rates', ...((app.scopes || []).includes('messages') ? ['messages'] : [])].join(' ');
     const q = new URLSearchParams({ client_id: app.client_id, redirect_uri: ru, response_type: 'code', scope, state });
-    res.writeHead(302, { Location: `${SHIKI}/oauth/authorize?${q}`, ...NO_STORE });
+    res.writeHead(302, { Location: `${SHIKI}/oauth/authorize?${q}`, 'Set-Cookie': oauthCookie(req, nonce), ...NO_STORE });
     return res.end();
   }
   // /oauth/shikimori — возврат с Shikimori
-  if (url.searchParams.get('error')) return redirect(res, '/login?e=cancel');
   const st = pendingStates.get(url.searchParams.get('state') || '');
+  if (url.searchParams.get('error') && !st?.mobile && !st?.desktop) return redirect(res, '/login?e=cancel');
   if (!st || !app) return redirect(res, '/login?e=stale');
   pendingStates.delete(url.searchParams.get('state'));
+  // Состояние привязано к браузеру (nonce-cookie), TTL и фиксированному callback.
+  if (Date.now() - st.at > 15 * 60e3) return redirect(res, '/login?e=stale');
+  const oauthNonce = cookies(req).yoru_v3_oauth || '';
+  if (!st.nonce || !account.timingEq(oauthNonce, st.nonce)) return redirect(res, '/login?e=stale');
+  if (!st.ru || st.ru !== redirectUri(req)) return redirect(res, '/login?e=stale');
+  if (st.mobile || st.desktop) {
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    if (req.method !== 'GET' || !mobileHttps(req)) return sendJson(res, 400, { error: 'https_required' });
+    if (url.searchParams.getAll('state').length !== 1) return sendJson(res, 400, { error: 'invalid_request' });
+    if (url.searchParams.get('error')) return send(res, 400, 'Вход отменён. Вернитесь в приложение и попробуйте снова.', undefined, { 'Set-Cookie': clearOAuthCookie(req) });
+    const providerCode = url.searchParams.get('code');
+    if (url.searchParams.getAll('code').length !== 1 || !providerCode || providerCode.length > 2048 || /[\x00-\x20\x7f]/.test(providerCode)) return sendJson(res, 400, { error: 'invalid_request' });
+  }
   const r = await throttle(() => fetch(SHIKI + '/oauth/token', {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': shikiUA() },
     body: JSON.stringify({ grant_type: 'authorization_code', client_id: app.client_id, client_secret: app.client_secret, code: url.searchParams.get('code'), redirect_uri: st.ru }),
   }));
-  if (!r.ok) { console.warn('[yoru] OAuth token:', r.status, (await r.text()).slice(0, 200)); return redirect(res, '/login?e=token'); }
+  if (!r.ok) { console.warn('[yoru] OAuth token:', r.status); return redirect(res, '/login?e=token'); }
   const token = await r.json();
   const who = await shikiFetch(SHIKI + '/api/users/whoami', { token: token.access_token });
   if (!who.ok) return redirect(res, '/login?e=token');
   const me = await who.json();
-  const id = String(me.id);
+  const id = normShikiId(me && me.id);
+  if (!id) return redirect(res, '/login?e=token');
   const prev = users[id];
   if (prev && prev.blocked) return redirect(res, '/login?e=blocked');
   const u = prev || { id, created: Date.now(), anime365: '', video: 'default', traffic: {} };
@@ -829,71 +1166,242 @@ async function handleOAuth(req, res, url) {
     saveSettings();
     return redirect(res, '/login?e=denied');
   }
+  const avatar = u.avatar;
   u.token = token;
   u.lastSeen = Date.now();
   users[id] = u;
   if (settings.requests) { settings.requests = settings.requests.filter((x) => x.id !== id); saveSettings(); }
   saveUsers();
+  // Учётная запись по ключу Shikimori ID (роль/блокировка/claim и флаги провайдеров)
+  const acc = accounts[id] || (accounts[id] = { id, nickname: u.nickname, role: 'user', created: Date.now(), blocked: false, anime365: false, claim: null });
+  acc.nickname = u.nickname;
+  acc.shikimori = { id, nickname: u.nickname, avatar, at: Date.now() };
+  migrateLinkedAccountData(id);
+  saveAccounts();
+  if (st.mobile) {
+    const code = mobileCodes.issue(id, st.challenge, st.mobileState);
+    if (!code) return sendJson(res, 503, { error: 'oauth_busy' });
+    return redirect(res, 'app.yoru.mobile://oauth/callback?' + new URLSearchParams({ code, state: st.mobileState }), { 'Set-Cookie': clearOAuthCookie(req), 'Referrer-Policy': 'no-referrer' });
+  }
+  if (st.desktop) {
+    // Cold browser success: establish the standard Web session first, then bind that source
+    // sid to the one-time code. The loopback callback carries only the code/state; the OAuth
+    // nonce cookie is cleared while the normal session cookie is kept.
+    const dsid = crypto.randomBytes(32).toString('hex');
+    sessions[dsid] = { uid: id, at: Date.now(), seen: Date.now(), ua: String(req.headers['user-agent'] || '').slice(0, SESSION_UA_MAX), desktop: false };
+    saveSessions();
+    const code = desktopCodes.issue(id, st.challenge, st.desktopState, { sourceSid: dsid });
+    if (!code) {
+      delete sessions[dsid]; saveSessions();
+      return sendJson(res, 503, { error: 'oauth_busy' });
+    }
+    return redirect(res, `http://127.0.0.1:${st.port}/yoru/oauth/callback?` + new URLSearchParams({ code, state: st.desktopState }), { 'Set-Cookie': [cookie(req, 'yoru_v3_s', dsid, SESSION_DAYS * 86400), clearOAuthCookie(req)], 'Referrer-Policy': 'no-referrer' });
+  }
   const sid = crypto.randomBytes(32).toString('hex');
-  sessions[sid] = { uid: id, at: Date.now(), seen: Date.now(), ua: String(req.headers['user-agent'] || '').slice(0, 120) };
+  sessions[sid] = { uid: id, at: Date.now(), seen: Date.now(), ua: String(req.headers['user-agent'] || '').slice(0, SESSION_UA_MAX), desktop: false };
   saveSessions();
   res.writeHead(303, { Location: st.next || '/', 'Set-Cookie': cookie(req, 'yoru_v3_s', sid, SESSION_DAYS * 86400), ...NO_STORE });
   res.end();
 }
 
-function cleanPairings() {
-  const now = Date.now();
-  for (const [k, p] of tvPairings) if (p.expires <= now) tvPairings.delete(k);
+/* ---- переход данных ранее привязанных Yoru-записей на ключ Shikimori ID ----
+ * Старые нативные записи хранили данные по accountId ('a…') и содержали
+ * привязку shikimori.id. При подтверждённом входе с тем же Shikimori ID
+ * фиксируем соответствие sid → dataKey в claims.json, чтобы данные стали
+ * доступны без копирования. Конфликт (у обеих сторон есть данные) оставляет
+ * записи на месте, пишет отметку в аккаунт и не сливает истории. */
+function migrateLinkedAccountData(sid) {
+  const target = String(sid), acc = accounts[target];
+  if (claims.sidData[target]) return claims.sidData[target];
+  const matches = Object.entries(accounts).filter(([id, a]) => id !== target && normShikiId(a?.shikimori?.id) === target);
+  const hasData = key => Object.keys(progress[key] || {}).length || Object.keys(prefs[key] || {}).length;
+  const report = (conflict, key, reason) => {
+    acc.claim = { migrated: !conflict, conflict, from: key, reason, at: Date.now() };
+    saveAccounts();
+  };
+  if (matches.length > 1) { report(true, null, 'multiple_linked_accounts'); return null; }
+  if (!matches.length) return null;
+  const [legacyId] = matches[0];
+  // Earlier claims already made the shared Shikimori key authoritative.
+  const legacyKey = String(claims.byAccount?.[legacyId]?.legacyKey || legacyId);
+  if (legacyKey !== target && (hasData(target) || Object.entries(claims.sidData).some(([id, r]) => id !== target && r.dataKey === legacyKey))) {
+    report(true, legacyKey, 'occupied_data_key'); return null;
+  }
+  if (account.isShikimoriId(legacyKey) && legacyKey !== target) { report(true, legacyKey, 'different_verified_owner'); return null; }
+  const oldUser = users[legacyId], u = users[target];
+  if (oldUser?.anime365 && u?.anime365 && JSON.stringify(oldUser.anime365) !== JSON.stringify(u.anime365)) {
+    report(true, legacyKey, 'provider_token_conflict'); return null;
+  }
+  if (oldUser?.anime365 && u && !u.anime365) { u.anime365 = oldUser.anime365; acc.anime365 = true; saveUsers(); }
+  const rec = account.recordSidData(claims.sidData, target, { dataKey: legacyKey, accountId: legacyId });
+  saveClaims(); report(false, legacyKey, 'verified_shikimori_id');
+  return rec;
 }
+
+/* ---- ТВ-привязка (RFC 8628-подобная) ----
+ * Телевизор создаёт заявку и получает deviceSecret (секрет этого ТВ) и userCode
+ * (публичный короткий код). Страница /tv/pair?code=CODE только читает заявку и
+ * показывает код и устройство для сверки; подтверждение — отдельным POST из
+ * авторизованной сессии Yoru. Ручной режим: пользователь вводит код у себя в
+ * аккаунте, затем подтверждает конкретную заявку. Обмен deviceSecret на сессию
+ * погашает заявку ровно один раз. */
 async function handleTvPair(req, res, url) {
-  cleanPairings();
-  if (url.pathname === '/api/tv/pair/start' && req.method === 'POST') {
-    if (!app) return sendJson(res, 503, { error: 'Приложение Shikimori не настроено на сервере' });
+  const p = url.pathname;
+  if (p === '/api/tv/pair/start' && req.method === 'POST') {
     const ip = clientIp(req), now = Date.now();
     const starts = (tvPairStarts.get(ip) || []).filter((at) => now - at < 60e3);
     if (starts.length >= 10) return sendJson(res, 429, { error: 'Слишком много попыток подключения. Подождите минуту.' });
     starts.push(now); tvPairStarts.set(ip, starts);
-    if (tvPairings.size >= 200) tvPairings.delete(tvPairings.keys().next().value);
-    const deviceCode = crypto.randomBytes(32).toString('base64url');
-    const userCode = crypto.randomBytes(5).toString('hex').toUpperCase();
     let name = 'Yoru TV';
     try { name = cleanStr(JSON.parse(await readBody(req, 4096) || '{}').name, 80) || name; } catch { /* default */ }
-    const expires = Date.now() + 10 * 60e3;
-    tvPairings.set(deviceCode, { userCode, name, expires, status: 'pending' });
-    const path = `/tv/pair?code=${encodeURIComponent(userCode)}`;
-    return sendJson(res, 200, { deviceCode, userCode, verificationUriComplete: publicBase(req) + path, expiresIn: 600, interval: 2 });
-  }
-  if (url.pathname === '/api/tv/pair/status' && req.method === 'POST') {
-    let code = '';
-    try { code = String(JSON.parse(await readBody(req, 4096) || '{}').deviceCode || ''); } catch { /* invalid */ }
-    const p = tvPairings.get(code);
-    if (!p) return sendJson(res, 410, { status: 'expired' });
-    if (p.status !== 'approved') return sendJson(res, 200, { status: 'pending' });
-    tvPairings.delete(code);
+    const model = /^Yoru (?:Android|Mobile)$/i.test(name) ? account.parseDeviceModel(req.headers['x-yoru-device-model']) : '';
+    const pair = tvPairings.start({ name, model });
+    const path = `/tv/pair?code=${encodeURIComponent(pair.userCode)}`;
     return sendJson(res, 200, {
-      status: 'approved', deviceToken: p.deviceToken, user: p.user,
-      capabilities: { tmdb: !!tmdbKey() },
+      // секрет устройства — только этому клиенту; на странице/в QR его нет
+      deviceSecret: pair.deviceSecret,
+      deviceCode: pair.deviceSecret, // обратная совместимость со старым клиентом ТВ
+      userCode: pair.userCode,
+      verificationUri: trustedTvOrigin() ? trustedTvOrigin() + '/tv/pair' : null,
+      verificationUriComplete: trustedTvOrigin() ? trustedTvOrigin() + path : null,
+      expiresIn: pair.expiresIn,
+      interval: pair.interval,
     });
   }
-  if (url.pathname === '/tv/pair' && req.method === 'GET') {
-    const code = String(url.searchParams.get('code') || '').toUpperCase();
-    const entry = [...tvPairings.entries()].find(([, p]) => p.userCode === code);
-    if (!entry) return send(res, 410, page('Подключение Yoru TV', '<h1>Код устарел</h1><p>Начните подключение на телевизоре заново.</p>'), HTML);
-    const [deviceCode, p] = entry;
-    const u = currentUser(req);
-    if (!u) return redirect(res, '/login?next=' + encodeURIComponent(`/tv/pair?code=${code}`));
-    if (!allowedToEnter(u)) return send(res, 403, page('Нет доступа', '<h1>Подключение запрещено</h1><p>Аккаунта нет в списке доступа сервера.</p>'), HTML);
-    if (p.status !== 'approved') {
-      const raw = crypto.randomBytes(32).toString('base64url');
-      const hash = crypto.createHash('sha256').update(raw).digest('hex');
-      devices[hash] = { uid: u.id, name: p.name, created: Date.now(), lastSeen: Date.now() };
-      saveDevices();
-      Object.assign(p, { status: 'approved', deviceToken: raw, user: { id: +u.id, nickname: u.nickname, avatar: u.avatar || '' } });
-      tvPairings.set(deviceCode, p);
+  if (p === '/api/tv/pair/status' && (req.method === 'POST' || req.method === 'GET')) {
+    if (req.method === 'GET') return sendJson(res, 405, { error: 'use_post' });
+    let secret = '';
+    if (req.method === 'POST') {
+      let body = {};
+      try { body = JSON.parse(await readBody(req, 4096) || '{}'); } catch { /* invalid */ }
+      secret = String(body.deviceSecret || body.deviceCode || '');
+    } else {
+      secret = String(url.searchParams.get('deviceSecret') || url.searchParams.get('deviceCode') || '');
     }
-    return send(res, 200, page('Yoru TV подключён', `<div class="logo"><img class="mark" src="/logo.svg" alt="">Yoru <small>TV</small></div><h1>Телевизор подключён</h1><p>Можно закрыть эту страницу и вернуться к телевизору.</p>`), HTML);
+    if (!secret) return sendJson(res, 400, { error: 'Нужен deviceSecret' });
+    const r = tvPairings.poll(secret);
+    if (r.status === 'approved') {
+      // выдаём одноразовый токен устройства; храним только его хеш
+      const raw = r.deviceToken;
+      const hash = crypto.createHash('sha256').update(raw).digest('hex');
+      devices[hash] = {
+        uid: String(r.accountId), name: r.deviceName, created: Date.now(), lastSeen: Date.now(), source: 'device',
+        ...(r.deviceModel ? { model: r.deviceModel } : {}),
+      };
+      saveDevices();
+      const cu = users[String(r.accountId)] || {};
+      return sendJson(res, 200, {
+        status: 'approved', deviceToken: raw, deviceCode: raw,
+        user: { id: cu.id ? (Number.isFinite(+cu.id) ? +cu.id : cu.id) : r.accountId, nickname: cu.nickname || '', avatar: cu.avatar || '' },
+        capabilities: { tmdb: !!tmdbKey() },
+      });
+    }
+    if (r.status === 'pending') return sendJson(res, 200, { status: 'pending', interval: r.interval, expiresIn: r.expiresIn });
+    if (r.status === 'denied') return sendJson(res, 200, { status: 'denied' });
+    // expired / consumed
+    return sendJson(res, 410, { status: r.status });
+  }
+  if (p === '/api/tv/activation/status' && req.method === 'GET') {
+    if (!req.authViaCookie || !accountOf(req.user?.id)) return sendJson(res, 403, { error: 'cookie_required' });
+    const pairs = [...tvPairings.byDevice.values()].filter(p => p.ownerAccountId === String(req.user.id) && p.status === 'pending').map(p => tvPairings.pageView(p.userCode));
+    return sendJson(res, 200, { pairs });
+  }
+  // Подтверждение/отказ конкретной заявки из сессии Yoru (защищённый POST)
+  if ((p === '/api/tv/pair/confirm' || p === '/api/tv/pair/deny') && req.method === 'POST') {
+    const u = req.user;
+    if (!u) return sendJson(res, 401, { error: 'Нужен вход в Yoru' });
+    if (!req.authViaCookie || !accountOf(u.id)) return sendJson(res, 403, { error: 'cookie_required' });
+    if (!sameOriginWrite(req)) return sendJson(res, 403, { error: 'forbidden' });
+    if (u.blocked || !allowedToEnter(u)) return sendJson(res, 403, { error: 'Доступ запрещён' });
+    let code = '';
+    try { code = String(JSON.parse(await readBody(req, 4096) || '{}').code || ''); } catch { /* invalid */ }
+    if (!currentUser(req) || currentUser(req).id !== u.id) return sendJson(res, 403, { error: 'session_changed' });
+    if (!code) return sendJson(res, 400, { error: 'Нужен код' });
+    const r = p === '/api/tv/pair/confirm' ? tvPairings.approveByCode(code, String(u.id)) : tvPairings.denyByCode(code, String(u.id));
+    if (r.error) return sendJson(res, r.error === 'not_owner' ? 403 : r.error === 'too_many' ? 429 : 410, { status: r.error });
+    return sendJson(res, 200, { ok: true, pair: r.pair });
+  }
+  // Чтение заявки по короткому коду (только чтение; сессию не выдаёт)
+  if (p === '/api/tv/pair/peek' && (req.method === 'GET' || req.method === 'HEAD')) {
+    const code = String(url.searchParams.get('code') || '');
+    const pair = tvPairings.peek(code);
+    if (!pair) return sendJson(res, 410, { status: 'expired' });
+    return sendJson(res, 200, { pair });
+  }
+  if (p === '/api/tv/pair/revoke' && req.method === 'POST') {
+    // отзыв конкретной заявки (авторизованный пользователь или отказ)
+    const u = req.user;
+    if (!u) return sendJson(res, 401, { error: 'Нужен вход в Yoru' });
+    if (!req.authViaCookie || !accountOf(u.id)) return sendJson(res, 403, { error: 'cookie_required' });
+    if (!sameOriginWrite(req)) return sendJson(res, 403, { error: 'forbidden' });
+    let code = '';
+    try { code = String(JSON.parse(await readBody(req, 4096) || '{}').code || ''); } catch { /* invalid */ }
+    const record = tvPairings.getByUserCode(code);
+    if (!record || record.status === 'consumed' || record.expires <= Date.now()) return sendJson(res, 410, { status: record?.status || 'expired' });
+    if (!tvPairings.revokeByUserCode(code, String(u.id))) return sendJson(res, 403, { error: 'not_owner' });
+    return sendJson(res, 200, { ok: true });
+  }
+  // Страница подтверждения (GET): только читает заявку и показывает код/устройство
+  if (p === '/tv/pair' && req.method === 'GET') {
+    const code = String(url.searchParams.get('code') || '').toUpperCase();
+    const u = currentUser(req);
+    if (!u || !allowedToEnter(u) || !accountOf(u.id)) return redirect(res, '/login?next=' + encodeURIComponent('/tv/pair?code=' + code));
+    if (!code) return send(res, 200, tvManualPage(), HTML, NO_STORE);
+    const record = tvPairings.getByUserCode(code);
+    if (record && record.ownerAccountId && record.ownerAccountId !== String(u.id)) return sendJson(res, 403, { error: 'not_owner' });
+    const pair = tvPairings.pageView(code);
+    if (!pair) return send(res, 410, tvPairPage(null, { error: 'Код устарел. Начните подключение в приложении заново.' }), HTML, NO_STORE);
+    return send(res, 200, tvPairPage(pair, { code, user: u }), HTML, NO_STORE);
   }
   return sendJson(res, 404, { error: 'not found' });
+}
+
+// HTML-страница сверки и подтверждения. Сама по себе сессию не выдаёт.
+function tvManualPage() {
+  return page('Подключение Yoru TV', `<h1>Подключить телевизор</h1>
+    <p>Введите код с экрана ТВ, затем сверьте устройство и подтвердите вход.</p>
+    <form action="/tv/pair" method="get"><label>Код ТВ <input name="code" required maxlength="12" autocomplete="off"></label><button class="btn" type="submit">Сверить устройство</button></form>
+
+`);
+}
+
+function tvPairPage(pair, { error = '', code = '', user = null } = {}) {
+  if (error || !pair) return page('Подключение Yoru TV', `<div class="logo"><img class="mark" src="/logo.svg" alt="">Yoru <small>TV</small></div><h1>Не удалось</h1><p class="err">${esc(error || 'Код не найден.')}</p>`);
+  const c = esc(pair.userCode);
+  if (!user) {
+    return page('Подключение Yoru TV', `<div class="logo"><img class="mark" src="/logo.svg" alt="">Yoru <small>TV</small></div>
+      <h1>Войдите, чтобы подключить телевизор</h1>
+      <p>Код на экране ТВ: <code>${c}</code>. Сначала войдите в Yoru, затем подтвердите подключение.</p>
+      <p><a class="btn" href="/login?next=${encodeURIComponent('/tv/pair?code=' + encodeURIComponent(pair.userCode))}">Войти</a></p>`);
+  }
+  const deviceMark = `<div class="logo"><img class="mark" src="/logo.svg" alt="">Yoru</div>`;
+  if (pair.status === 'expired') return page('Подключение устройства к Yoru', `${deviceMark}<h1>Код устарел</h1><p>Начните подключение в приложении заново.</p>`);
+  if (pair.status === 'denied') return page('Подключение устройства к Yoru', `${deviceMark}<h1>Отклонено</h1><p>Это подключение было отклонено.</p>`);
+  if (pair.status === 'approved' || pair.status === 'consumed') return page('Подключение устройства к Yoru', `${deviceMark}<h1>Ваше устройство подключено</h1><p>Можно вернуться в приложение.</p>`);
+  // pending: просим сверить код и устройство, затем явное подтверждение
+  return page('Подключение устройства к Yoru', `${deviceMark}
+    <h1>Подтвердите подключение</h1>
+    <p>Сверьте код в приложении, если он там показан:</p>
+    <p style="font:700 2rem/1 ui-monospace,monospace;letter-spacing:.18em;color:#f2b544">${c}</p>
+    <p>Устройство: <b>${esc(pair.deviceName)}</b></p>
+    <form method="post" action="/api/tv/pair/confirm" data-code="${c}">
+      <button class="btn" type="button" id="tvOk">Войти из аккаунта ${esc(user.nickname || '')}</button>
+      <button class="btn" type="button" id="tvDeny">Отказать</button><button class="btn" type="button" id="tvRevoke">Отозвать заявку</button>
+    </form>
+    <p class="note">Ввод кода сам по себе сессию не выдаёт. Подтвердите, только если код совпал.</p>
+    <script>
+    (function(){
+      var code=${JSON.stringify(pair.userCode)};
+      var b=document.getElementById('tvOk');
+      ['Deny','Revoke'].forEach(function(action){document.getElementById('tv'+action).onclick=async function(){var r=await fetch('/api/tv/pair/'+action.toLowerCase(),{method:'POST',headers:{'Content-Type':'application/json','X-Yoru':'1'},body:JSON.stringify({code:code})});if(r.ok)location.href='/tv/pair';};});
+      b.addEventListener('click',async function(){
+        b.disabled=true;
+        try{var r=await fetch('/api/tv/pair/confirm',{method:'POST',headers:{'Content-Type':'application/json','X-Yoru':'1'},body:JSON.stringify({code:code})});
+          var j=await r.json(); if(r.ok){location.reload();}else{b.disabled=false;alert((j&&j.status)||'Ошибка');}
+        }catch(e){b.disabled=false;alert('Нет связи с сервером');}
+      });
+    })();
+    </script>`);
 }
 
 /* ---- вход по токену Shikimori (Yoru TV и другие клиенты без cookie) ---- */
@@ -908,14 +1416,15 @@ async function userFromBearer(req) {
     let r;
     try { r = await shikiFetch(SHIKI + '/api/users/whoami', { token: m[1] }); }
     catch (e) {
-      // Shikimori недоступен — доверяем недавней проверке
-      if (hit) r = null; else { req.bearerError = `Сервер Yoru не смог связаться с Shikimori (${e.message})`; return null; }
+      // После истечения кеша нужна новая проверка whoami.
+      req.bearerError = 'Shikimori недоступен для проверки токена'; return null;
     }
     if (r) {
       if (!r.ok) { bearerCache.delete(key); req.bearerError = `Shikimori не подтвердил токен (HTTP ${r.status})`; return null; }
       const me = await r.json().catch(() => null);
-      if (!me || !me.id) { req.bearerError = 'Shikimori вернул пустой ответ на whoami'; return null; }
-      hit = { uid: String(me.id), nickname: me.nickname || '', avatar: me.avatar || '', until: Date.now() + 15 * 60e3 };
+      const sid = normShikiId(me && me.id);
+      if (!sid) { req.bearerError = 'Shikimori не вернул стабильный ID в whoami'; return null; }
+      hit = { uid: sid, nickname: me.nickname || '', avatar: me.avatar || (me.image && me.image.x80) || '', until: Date.now() + 15 * 60e3 };
       if (bearerCache.size > 500) bearerCache.delete(bearerCache.keys().next().value);
       bearerCache.set(key, hit);
     }
@@ -929,7 +1438,15 @@ async function userFromBearer(req) {
   }
   if (u.blocked) { req.bearerError = 'Доступ для этого аккаунта закрыт администратором'; return null; }
   if (!allowedToEnter(u)) { req.bearerError = `Ника ${u.nickname} нет в списке доступа Yoru`; return null; }
+  // Учётная запись по ключу Shikimori ID (флаги провайдеров, роль) — так же, как после OAuth
+  if (!accounts[hit.uid]) {
+    accounts[hit.uid] = { id: hit.uid, nickname: u.nickname || hit.nickname, role: 'user', created: Date.now(), blocked: false, anime365: false, claim: null, shikimori: { id: hit.uid, nickname: u.nickname || hit.nickname, avatar: u.avatar || hit.avatar, at: Date.now() } };
+    saveAccounts();
+  }
+  migrateLinkedAccountData(hit.uid); saveAccounts();
   req.bearer = true;
+  req.authViaBearer = true;
+  req.deviceOwnerKey = hit.uid;
   u.lastSeen = Date.now();
   return u;
 }
@@ -937,11 +1454,19 @@ async function userFromBearer(req) {
 /* ------------------------------------------------------------- «я» */
 function meObject(u) {
   const t = traffic(u);
+  const acc = accountOf(u.id);
   return {
     id: u.id, nickname: u.nickname, avatar: u.avatar,
-    anime365: !!u.anime365, sharedAnime365: !!SHARED_365,
+    anime365: !!(u.anime365 && (typeof u.anime365 !== 'string' ? true : u.anime365)), sharedAnime365: !!SHARED_365,
     video: videoLevel(u), dailyCapMB: settings.dailyCapMB, trafficToday: t.today || 0,
     tmdb: !!tmdbKey(),
+    // Аккаунт по ключу Shikimori ID; провайдеры без секретов.
+    account: {
+      id: String(u.id),
+      shikimori: !!((acc && acc.shikimori && acc.shikimori.id) || u.token),
+      role: (acc && acc.role) || 'user',
+      anime365: !!u.anime365,
+    },
   };
 }
 const authObject = (u) => ({ configured: !!app, loggedIn: !!u.token, expired: !u.token, user: { id: +u.id, nickname: u.nickname, avatar: u.avatar }, scope: (u.token && u.token.scope) || '', origin: SHIKI });
@@ -963,6 +1488,36 @@ const progress = readJson('progress.json', {});
 const saveProgress = () => saveLater('progress.json', () => progress);
 const PROGRESS_MAX = 1500;
 const cleanStr = (v, n = 200) => (v == null ? '' : String(v).slice(0, n));
+// Завершённая серия для обзора: реальная длительность и просмотр >= 85%.
+const isCompleted = (t, d) => Number.isFinite(d) && d > 60 && Number.isFinite(t) && t >= d * .85;
+function recordedCompletion(entry) {
+  if (!entry) return 0;
+  if (Number.isFinite(entry.cm) && entry.cm > 0) return entry.cm;
+  if (!isCompleted(entry.t, entry.d)) return 0;
+  return [entry.cat, entry.at].find((at) => Number.isFinite(at) && at > 0) || 0;
+}
+
+/* ---- выбор ключа данных по стабильному Shikimori ID ----
+ * dataKey(ownerKey) — единственный ключ хранилища progress/prefs. По умолчанию
+ * совпадает с Shikimori ID. Если ранее привязанная Yoru-запись (ключ accountId)
+ * была безопасно сопоставлена подтверждённому Shikimori ID (claims.sidData),
+ * данные читаются и пишутся по прежнему ключу без копирования. Конфликт не
+ * создаёт соответствие — старые файлы остаются на месте. */
+function dataKey(ownerKey) {
+  return account.sidDataKey(claims.sidData, String(ownerKey)) || String(ownerKey);
+}
+// Слитое представление прогресса (для единственного ключа это просто его бокс).
+// Учитывает tombstones (prefs.forgotten): забытый тайтл не показывается,
+// пока не появится запись новее метки удаления.
+function mergedProgressBox(ownerKey) {
+  const key = dataKey(ownerKey);
+  return { ...(progress[key] || {}) };
+}
+// Слитое представление prefs (единственный ключ после перехода на Shikimori ID).
+function mergedPrefs(ownerKey) {
+  const key = dataKey(ownerKey);
+  return { ...(prefs[key] || {}) };
+}
 // Перевод, с которым смотрели серию: id перевода Anime365 (свой у каждой серии) и автор+тип — по ним
 // на следующей серии выбирается та же озвучка. Пустые поля не затирают известные.
 const TR_KINDS = ['voice', 'sub', 'raw'];
@@ -972,7 +1527,7 @@ function trFields(x, prev = {}) {
   return { tr, trAuthor: author || (tr === prev.tr ? prev.trAuthor || '' : ''), trKind: kind || (tr === prev.tr ? prev.trKind || '' : ''), trLang: cleanStr(x.trLang, 8) };
 }
 function putProgress(u, items) {
-  const box = progress[u.id] || (progress[u.id] = {});
+  const box = progress[dataKey(u.id)] || (progress[dataKey(u.id)] = {});
   const now = Date.now();
   let n = 0;
   for (const x of Array.isArray(items) ? items.slice(0, 200) : []) {
@@ -980,9 +1535,14 @@ function putProgress(u, items) {
     const t = Number(x.t), d = Number(x.d);
     if (!(eid > 0) || !Number.isFinite(t) || t < 0 || !Number.isFinite(d) || d < 0 || d > 6 * 3600) continue;
     const prev = box[eid] || {};
+    const nextT = Math.round(Math.min(t, d || t) * 10) / 10, nextD = Math.round(d * 10) / 10;
+    // Первое завершение фиксируется один раз (cm) и не сдвигается рутинными
+    // обновлениями метаданных/позиции; месячный обзор опирается на него.
+    const cm = recordedCompletion(prev) || (isCompleted(nextT, nextD) ? now : 0);
     box[eid] = {
       ...(prev.sid ? { sid: prev.sid } : {}),
-      t: Math.round(Math.min(t, d || t) * 10) / 10, d: Math.round(d * 10) / 10, at: now, cat: now,
+      t: nextT, d: nextD, at: now, cat: now,
+      ...(cm ? { cm } : {}),
       aid: Number(x.aid) || prev.aid || 0, n: Number(x.n) || prev.n || 0, ep: cleanStr(x.ep, 80) || prev.ep || '',
       ...trFields(x, prev),
       title: cleanStr(x.title) || prev.title || '', name: cleanStr(x.name) || prev.name || '', poster: cleanStr(x.poster, 400) || prev.poster || '',
@@ -998,7 +1558,7 @@ function putProgress(u, items) {
   return n;
 }
 function getProgress(u, url) {
-  const box = progress[u.id] || {};
+  const box = mergedProgressBox(u.id);
   const eid = url.searchParams.get('eid'), aid = Number(url.searchParams.get('aid')), since = Number(url.searchParams.get('since')) || 0;
   let list = Object.entries(box).map(([k, v]) => ({ eid: +k, ...v }));
   if (eid) list = list.filter((x) => String(x.eid) === eid);
@@ -1009,7 +1569,7 @@ function getProgress(u, url) {
 }
 
 function accountOverview(user) {
-  const entries = Object.values(progress[user.id] || {});
+  const entries = Object.values(mergedProgressBox(user.id));
   const titles = new Set();
   const titleBySeries = new Map();
   for (const { aid, sid } of entries) {
@@ -1017,24 +1577,41 @@ function accountOverview(user) {
   }
   let episodes = 0;
   let seconds = 0;
+  // Месяц завершения серии: реальная сохранённая длительность, отнесённая к
+  // календарному месяцу (UTC) по времени записи — cat (время устройства) при
+  // наличии, иначе at (время сервера). Ничего не сочиняем для пустых месяцев.
+  const byMonth = new Map();
   for (const entry of entries) {
     if (!Number.isFinite(entry.d) || entry.d <= 60 || !Number.isFinite(entry.t) || entry.t < entry.d * .85) continue;
     episodes++;
     seconds += entry.d;
+    const at = recordedCompletion(entry);
+    if (Number.isFinite(at) && at > 0) {
+      const month = account.utcMonth(at);
+      const agg = byMonth.get(month) || { minutes: 0, episodes: 0 };
+      agg.minutes += entry.d / 60;
+      agg.episodes += 1;
+      byMonth.set(month, agg);
+    }
     const aid = entry.aid || titleBySeries.get(entry.sid);
     if (aid > 0) titles.add(`mal:${aid}`);
     else if (entry.sid > 0) titles.add(`series:${entry.sid}`);
   }
-  const deviceCount = Object.values(devices).filter((device) => String(device.uid) === String(user.id)).length;
-  return { episodes, titles: titles.size, minutes: Math.round(seconds / 60), devices: deviceCount };
+  const months = account.monthRange(Date.now(), 12);
+  const monthly = months.map((month) => {
+    const agg = byMonth.get(month) || { minutes: 0, episodes: 0 };
+    return { month, minutes: Math.round(agg.minutes), episodes: agg.episodes };
+  });
+  const deviceCount = publicDevices(user.id).length;
+  return { episodes, titles: titles.size, minutes: Math.round(seconds / 60), devices: deviceCount, monthly };
 }
 /* ---- убрать тайтл из «Продолжить просмотр» (запущен случайно) — на всех устройствах ----
  * Позиции его серий удаляются, а в prefs.json остаётся отметка { [MAL id | '*']: время }, чтобы
  * другие устройства убрали его из своей локальной истории при следующей синхронизации. */
 function forgetTitles(u, aids, all, { at: devAt = 0, before = Infinity } = {}) {
-  const box = progress[u.id] || (progress[u.id] = {});
+  const box = progress[dataKey(u.id)] || (progress[dataKey(u.id)] = {});
   const now = Date.now();
-  const p = prefs[u.id] || (prefs[u.id] = { trRank: {} });
+  const p = prefs[dataKey(u.id)] || (prefs[dataKey(u.id)] = { trRank: {} });
   const f = p.forgotten || (p.forgotten = {});
   const info = p.forgottenInfo || (p.forgottenInfo = {});   // для Yoru TV: метки history[].del
   if (all) aids = [...new Set(Object.values(box).map((x) => x.aid).filter(Boolean))];
@@ -1061,7 +1638,7 @@ function forgetTitles(u, aids, all, { at: devAt = 0, before = Infinity } = {}) {
 }
 // Новый обычный просмотр тайтла снимает метку удаления (запись новее метки)
 function unforget(u, aid, at) {
-  const p = prefs[u.id];
+  const p = prefs[dataKey(u.id)];
   if (!aid || !p || !p.forgotten || !p.forgotten[aid]) return;
   const info = (p.forgottenInfo || {})[aid];
   if (at <= Math.max(p.forgotten[aid], (info && info.at) || 0)) return;
@@ -1070,7 +1647,7 @@ function unforget(u, aid, at) {
   savePrefs();
 }
 function forgottenSince(u, since) {
-  const f = (prefs[u.id] && prefs[u.id].forgotten) || {};
+  const f = mergedPrefs(u.id).forgotten || {};
   return Object.fromEntries(Object.entries(f).filter(([, at]) => !since || at > since));
 }
 
@@ -1079,7 +1656,7 @@ function forgottenSince(u, since) {
  * POST /api/sync { progress: { [eid]: { t, d, at, sid?, mal? } }, history: [{ eid, sid?, mal?, n?, ep?, title?, poster?, at }] } → { ok, now }
  * at — время устройства (по нему решаются конфликты), st — время сервера (по нему работает since). */
 function syncView(u, since) {
-  const box = progress[u.id] || {};
+  const box = mergedProgressBox(u.id);
   const out = { progress: {}, history: [] };
   const latest = new Map(); // тайтл → самая свежая серия
   for (const [eid, x] of Object.entries(box)) {
@@ -1107,7 +1684,7 @@ function syncView(u, since) {
     out.history.push(h);
   }
   // метки удаления из «Продолжить просмотр»
-  const info = (prefs[u.id] && prefs[u.id].forgottenInfo) || {};
+  const info = mergedPrefs(u.id).forgottenInfo || {};
   for (const [aid, inf] of Object.entries(info)) {
     if (!inf.eid || (since && inf.st <= since)) continue;
     out.history.push({ eid: inf.eid, ...(inf.sid ? { sid: inf.sid } : {}), mal: +aid, del: true, at: inf.at, st: inf.st });
@@ -1117,12 +1694,12 @@ function syncView(u, since) {
   return out;
 }
 function syncMerge(u, body) {
-  const box = progress[u.id] || (progress[u.id] = {});
+  const box = progress[dataKey(u.id)] || (progress[dataKey(u.id)] = {});
   const now = Date.now();
   const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   // тайтл убрали из «Продолжить» — старые записи с телевизора его не возвращают, новый просмотр — возвращает
   const isForgotten = (mal, at) => {
-    const forgot = (prefs[u.id] && prefs[u.id].forgotten) || {};
+    const forgot = mergedPrefs(u.id).forgotten || {};
     return at <= Math.max(forgot['*'] || 0, (mal && forgot[mal]) || 0);
   };
   let n = 0;
@@ -1133,7 +1710,11 @@ function syncMerge(u, body) {
     if (isForgotten(num(p.mal) || (box[eid] && box[eid].aid), at)) continue;
     const old = box[eid];
     if (old && at <= (old.cat || old.at || 0)) continue;   // на сервере запись новее
-    box[eid] = { ...(old || {}), t: Math.round(Math.min(t, d) * 10) / 10, d: Math.round(d * 10) / 10, at: now, cat: Math.min(at, now + 60e3),
+    const nextT = Math.round(Math.min(t, d) * 10) / 10, nextD = Math.round(d * 10) / 10;
+    // Первое завершение (cm) не перезаписывается рутинной синхронизацией.
+    const cm = recordedCompletion(old) || (isCompleted(nextT, nextD) ? Math.min(at, now) : 0);
+    box[eid] = { ...(old || {}), t: nextT, d: nextD, at: now, cat: Math.min(at, now + 60e3),
+      ...(cm ? { cm } : {}),
       ...(num(p.sid) ? { sid: num(p.sid) } : {}), ...(num(p.mal) ? { aid: num(p.mal) } : {}), ...trFields(p, old || {}) };
     unforget(u, box[eid].aid, at);
     n++;
@@ -1146,13 +1727,14 @@ function syncMerge(u, body) {
     if (h.del === true) {
       let aid = num(h.mal) || (box[eid] && box[eid].aid) || 0;
       if (!aid && num(h.sid)) { const e = Object.values(box).find((x) => x.sid === num(h.sid) && x.aid); aid = e ? e.aid : 0; }
-      const inf = aid && prefs[u.id] && prefs[u.id].forgottenInfo && prefs[u.id].forgottenInfo[aid];
+      const inf = aid && prefs[dataKey(u.id)] && prefs[dataKey(u.id)].forgottenInfo && prefs[dataKey(u.id)].forgottenInfo[aid];
       if (aid && num(h.at) > ((inf && inf.at) || 0)) { forgetTitles(u, [aid], false, { at: Math.min(num(h.at), now + 60e3), before: num(h.at) }); n++; }
       continue;
     }
     if (isForgotten(num(h.mal) || (box[eid] && box[eid].aid), num(h.at))) continue;
     const old = box[eid] || { t: 0, d: 0, at: now, cat: num(h.at) };
-    box[eid] = { ...old,
+    const cm = recordedCompletion(old);
+    box[eid] = { ...old, ...(cm ? { cm } : {}),
       ...(num(h.sid) ? { sid: num(h.sid) } : {}), ...(num(h.mal) ? { aid: num(h.mal) } : {}), ...(h.n != null && num(h.n) ? { n: num(h.n) } : {}),
       ...(h.ep ? { ep: cleanStr(h.ep, 80) } : {}), ...(h.title ? { title: cleanStr(h.title) } : {}), ...(h.poster ? { poster: cleanStr(h.poster, 400) } : {}),
       ...(h.tr || h.trAuthor ? trFields(h, old) : {}) };
@@ -1182,9 +1764,9 @@ async function handleSync(req, res, url) {
  * Слияние по каждому автору отдельно: побеждает запись с бо́льшим at (время устройства). */
 const prefs = readJson('prefs.json', {});
 const savePrefs = () => saveLater('prefs.json', () => prefs);
-function prefsOf(u) { const p = prefs[u.id] || {}; return { trKind: p.trKind || 'auto', trKindAt: p.trKindAt || 0, trRank: p.trRank || {}, at: p.at || 0 }; }
+function prefsOf(u) { const p = mergedPrefs(u.id); return { trKind: p.trKind || 'auto', trKindAt: p.trKindAt || 0, trRank: p.trRank || {}, at: p.at || 0 }; }
 function putPrefs(u, b) {
-  const p = prefs[u.id] || (prefs[u.id] = { trRank: {} });
+  const p = prefs[dataKey(u.id)] || (prefs[dataKey(u.id)] = { trRank: {} });
   const now = Date.now();
   let changed = false;
   if (b.trKind && ['auto', 'voice', 'sub'].includes(b.trKind) && Number(b.trKindAt || now) > (p.trKindAt || 0)) {
@@ -1208,6 +1790,30 @@ function putPrefs(u, b) {
 async function handleMe(req, res, url) {
   const u = req.user;
   const p = url.pathname;
+  // ---- Профиль Yoru: аккаунт, привязки, сброс ----
+  if (p === '/me/account') {
+    if (req.method !== 'GET') return send(res, 405, 'method not allowed');
+    const acc = accountOf(u.id);
+    return sendJson(res, 200, {
+      account: acc ? account.publicAccount(acc) : { id: String(u.id), login: null, role: 'user', providers: { shikimori: !!u.token, anime365: !!(u.anime365) } },
+      me: meObject(u),
+      shikimori: acc && acc.shikimori ? { id: acc.shikimori.id, nickname: acc.shikimori.nickname, avatar: acc.shikimori.avatar, at: acc.shikimori.at } : (u.token ? { linked: true } : null),
+      claim: acc?.claim || null,
+    });
+  }
+  if (p === '/me/devices') {
+    if (req.method !== 'GET') return send(res, 405, 'method not allowed');
+    if (!req.authViaCookie && !req.authViaDevice) return sendJson(res, 403, { error: 'forbidden' });
+    return sendJson(res, 200, { devices: publicDevices(u.id, req.deviceHash, req.sid) });
+  }
+  if (p === '/me/devices/revoke') {
+    if (req.method !== 'POST') return send(res, 405, 'method not allowed');
+    if ((!req.authViaCookie && !req.authViaDevice) || !sameOriginWrite(req)) return sendJson(res, 403, { error: 'forbidden' });
+    const b = await readJsonBody(req);
+    if (!revokeOwnerDevice(u.id, b && b.id, req.deviceHash, req.sid)) return sendJson(res, 404, { error: 'not found' });
+    res.writeHead(204, NO_STORE);
+    return res.end();
+  }
   if (p === '/me/overview') {
     if (req.method !== 'GET') return send(res, 405, 'method not allowed');
     return sendJson(res, 200, accountOverview(u));
@@ -1236,7 +1842,18 @@ async function handleMe(req, res, url) {
   if (req.bearer || !sameOriginWrite(req)) return sendJson(res, 403, { error: 'forbidden' });
   const b = await readJsonBody(req);
   if (p === '/me/anime365') {
-    u.anime365 = String(b.token || '').trim();
+    const tok = String(b.token || '').trim();
+    if (tok) {
+      const k = vault();
+      if (!k) return sendJson(res, 500, { error: 'Сервер не может сохранить секрет: хранилище не настроено.' });
+      u.anime365 = account.encryptSecret(k, tok);
+      const acc = accountOf(u.id);
+      if (acc) { acc.anime365 = true; saveAccounts(); }
+    } else {
+      u.anime365 = '';
+      const acc = accountOf(u.id);
+      if (acc) { acc.anime365 = false; saveAccounts(); }
+    }
     saveUsers();
     return sendJson(res, 200, meObject(u));
   }
@@ -1263,6 +1880,7 @@ function currentAdmin(req) {
   if (Date.now() - (s.seen || s.at) > ADMIN_DAYS * 86400e3 || (s.epoch || 0) !== (adminStore.epoch || 0)) { delete adminStore.sessions[sid]; saveAdmin(); return false; }
   if (Date.now() - (s.seen || 0) > 60e3) { s.seen = Date.now(); saveAdmin(); }
   req.adminSid = sid;
+  req.authViaCookie = true;
   return true;
 }
 const failedAdmin = new Map(); // ip → { n, at }
@@ -1303,6 +1921,8 @@ function startAdminSession(req, res) {
 async function handleAdminPanel(req, res, url) {
   const p = url.pathname.replace(/\/+$/, '') || '/admin_panel';
   if (p === '/admin_panel/logout') {
+    if (req.method === 'GET' || req.method === 'HEAD') return redirect(res, '/admin_panel');
+    if (req.method !== 'POST' || !originTrusted(req) || req.headers['x-yoru'] !== '1') return sendJson(res, 403, { error: 'forbidden' });
     const sid = cookies(req).yoru_v3_adm;
     if (sid && adminStore.sessions[sid]) { delete adminStore.sessions[sid]; saveAdmin(); }
     return redirect(res, '/admin_panel', { 'Set-Cookie': 'yoru_v3_adm=; Path=/; Max-Age=0' });
@@ -1351,6 +1971,12 @@ function adminState(req) {
   return {
     settings: { access: settings.access, allow: settings.allow, defaultVideo: settings.defaultVideo, dailyCapMB: settings.dailyCapMB },
     requests: settings.requests || [],
+    invites: [],
+    accounts: Object.values(accounts).map((a) => ({
+      id: a.id, login: a.login, nickname: a.nickname, role: a.role, created: a.created, blocked: !!a.blocked,
+      shikimori: a.shikimori ? { id: a.shikimori.id, nickname: a.shikimori.nickname } : null,
+      anime365: !!a.anime365, claim: a.claim || null,
+    })).sort((a, b) => b.created - a.created),
     users: list,
     totals: { today: list.reduce((s, x) => s + x.today, 0), month: list.reduce((s, x) => s + x.month, 0) },
     app: app ? { client_id: app.client_id, name: app.name, fromEnv: !!app.fromEnv, scopes: app.scopes || ['user_rates'] } : null,
@@ -1369,6 +1995,7 @@ async function handleAdmin(req, res, url) {
   const LEVELS = ['direct', 'fallback', 'proxy'];
   if (p === '/admin/settings') {
     if (b.access) settings.access = b.access === 'open' ? 'open' : 'invite';
+
     if (LEVELS.includes(b.defaultVideo)) settings.defaultVideo = b.defaultVideo;
     if ('dailyCapMB' in b) settings.dailyCapMB = Math.max(0, Math.round(+b.dailyCapMB || 0));
     if ('tmdbKey' in b && !ENV_TMDB) {
@@ -1391,20 +2018,29 @@ async function handleAdmin(req, res, url) {
     saveSettings();
   } else if (p === '/admin/user') {
     const u = users[String(b.id)];
-    if (!u) return sendJson(res, 404, { error: 'Нет такого пользователя' });
-    if (b.video && (LEVELS.includes(b.video) || b.video === 'default')) u.video = b.video;
-    if ('blocked' in b) u.blocked = !!b.blocked;
-    if (b.kick || b.blocked) for (const [sid, s] of Object.entries(sessions)) if (s.uid === u.id) delete sessions[sid];
-    if (b.resetTraffic) u.traffic = {};
+    const acc = accounts[String(b.id)];
+    if (!u && !acc) return sendJson(res, 404, { error: 'Нет такого пользователя' });
+    const key = String(b.id);
+    if (u) {
+      if (b.video && (LEVELS.includes(b.video) || b.video === 'default')) u.video = b.video;
+      if ('blocked' in b) u.blocked = !!b.blocked;
+      if (b.resetTraffic) u.traffic = {};
+    }
+    if (acc && 'blocked' in b) acc.blocked = !!b.blocked;
+    if (b.kick || b.blocked) {
+      for (const [sid, s] of Object.entries(sessions)) if (s.uid === key || (acc && s.uid === acc.id)) delete sessions[sid];
+      revokeDevicesFor(key); if (acc) revokeDevicesFor(acc.id);
+    }
     if (b.forget) {
-      delete users[u.id];
-      delete progress[u.id]; saveProgress();
-      delete prefs[u.id]; savePrefs();
-      for (const [sid, s] of Object.entries(sessions)) if (s.uid === u.id) delete sessions[sid];
-      settings.allow = settings.allow.filter((x) => x !== String(u.nickname).toLowerCase() && x !== u.id);
+      delete users[key];
+      delete progress[key]; saveProgress();
+      delete prefs[key]; savePrefs();
+      if (acc) { delete accounts[key]; saveAccounts(); }
+      for (const [sid, s] of Object.entries(sessions)) if (s.uid === key) delete sessions[sid];
+      settings.allow = settings.allow.filter((x) => x !== String(u ? u.nickname : '').toLowerCase() && x !== key);
       saveSettings();
     }
-    saveUsers(); saveSessions();
+    saveUsers(); saveSessions(); saveAccounts();
   } else if (p === '/admin/app') {
     if (app && app.fromEnv) return sendJson(res, 400, { error: 'Приложение задано переменными окружения' });
     const id = String(b.client_id || '').trim();
@@ -1587,28 +2223,143 @@ function handleStatic(req, res, url) {
   if (!file.startsWith(root + path.sep)) return send(res, 403, 'forbidden');
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) return send(res, 404, 'not found');
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
     fs.createReadStream(file).pipe(res);
   });
 }
 
 /* ------------------------------------------------------------- маршруты */
+/* ------------------------------------------------------------- гостевой доступ
+ * Гость видит: главную, каталог, расписание, карточку аниме, публичное описание
+ * серии, публичные картинки/арт и bootstrap. Всё, что раскрывает аккаунт,
+ * провайдерские секреты, sync, личные данные и видео, гостю закрыто. */
+function publicConfig() {
+  return {
+    site: SITE, shiki: SHIKI, proxy: true,
+    version: '4.1.0',
+    // публичный bootstrap: ни аккаунта, ни секретов
+    guest: true,
+    loginProvider: 'shikimori',
+    auth: { configured: !!app, loggedIn: false, expired: true, user: null, scope: '', origin: SHIKI },
+  };
+}
+
+// Короткий список публичных операций чтения (только GET/HEAD).
+const PUBLIC_ANIME365 = /^\/api\/(series|episodes|translations)(?:\/\d+)?$/;
+const PUBLIC_ANIME365_BLOCKED = /^\/api\/translations\/embed\//; // ссылки на видео — не публично
+function isGuestAllowed(req, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+  const p = url.pathname;
+  if (p.startsWith('/api/')) {
+    if (!PUBLIC_ANIME365.test(p)) return false;
+    return [...url.searchParams].every(([k, v]) => (['limit', 'offset', 'seriesId', 'episodeId', 'myAnimeListId'].includes(k) && /^\d{1,8}$/.test(v)) || (k === 'feed' && v === 'recent') || (k === 'fields' && v === 'id,myAnimeListId,title,numberOfEpisodes'));
+  }
+  if (p === '/' || p === '/index.html') return true;
+  if (p === '/public.json') return true;
+  if (p === '/art') return true;
+  if (p === '/img') return true;
+  if (p.startsWith('/shiki/')) {
+    // публичные REST-маршруты Shikimori: календарь, жанры, studios, тайтл и связанное
+    const rest = p.slice('/shiki/'.length);
+    return /^(calendar|genres|studios|animes|characters\/[1-9]\d{0,8}|animes\/\d+(?:\/(similar|related|franchise|roles|screenshots|videos))?)$/.test(rest)
+      && [...url.searchParams].every(([k, v]) => ['limit', 'page', 'search', 'order', 'kind', 'status', 'season', 'genre', 'score'].includes(k) && v.length <= 160);
+  }
+  if (p === '/shiki-gql') return false; // GraphQL публично не открываем гостю
+  if (PUBLIC_ANIME365.test(p) && !PUBLIC_ANIME365_BLOCKED.test(p)) return true;
+  return false;
+}
+
+async function serveGuest(req, res, url) {
+  const p = url.pathname;
+  if (p === '/' || p === '/index.html') return handleStatic(req, res, new URL('/index.html', 'http://local'));
+  if (p === '/art') return await handleArt(req, res, url);
+  if (p === '/img') return await handleImg(req, res, url);
+  if (p.startsWith('/api/') || p.startsWith('/shiki/')) {
+    const target = p.startsWith('/shiki/') ? SHIKI + '/api/' + p.slice(7) + url.search : SITE + p + url.search;
+    const up = await fetch(target, { headers: { Accept: 'application/json', 'User-Agent': UA365 } });
+    if (!up.ok) return sendJson(res, 200, p.startsWith('/api/') ? { data: null } : null);
+    return sendJson(res, 200, publicMetadata(await up.json(), p.startsWith('/shiki/') ? '/api/' + p.slice(7) : p));
+  }
+  return send(res, 404, 'not found');
+}
+
+const PUBLIC_FIELDS = new Set(('data id name russian english japanese title titles kind status score episodes episodes_aired aired_on released_on duration rating description descriptionHtml description_html synopsis episodeInt episodeFull episodeTitle episodeType isActive numberOfEpisodes myAnimeListId seriesId episodeId type typeKind language authors author studio season year next_episode_at anime series episode').split(' '));
+function publicMetadata(value, path) {
+  if (Array.isArray(value)) return value.slice(0, 100).map((item) => publicMetadata(item, path));
+  if (!value || typeof value !== 'object') return value;
+  // Scoped public shapes for character screens: role cards and the character page.
+  // Only these two paths widen the general filter; every other guest response stays on PUBLIC_FIELDS.
+  if (/^\/api\/animes\/\d+\/roles$/.test(path)) return pickRole(value);
+  if (/^\/api\/characters\/\d+$/.test(path)) return pickCharacter(value);
+  return Object.fromEntries(Object.entries(value).filter(([k]) => PUBLIC_FIELDS.has(k)).map(([k, v]) => [k, publicMetadata(v)]));
+}
+// Guest role list for a title: character identity + portrait, no people/seyu links.
+const pickImage = (image) => (image && typeof image === 'object'
+  ? Object.fromEntries(['original', 'preview', 'x96', 'x48'].filter((k) => typeof image[k] === 'string').map((k) => [k, image[k]]))
+  : null);
+function pickCard(value) {
+  const out = {};
+  for (const k of ['id', 'name', 'russian', 'kind', 'status', 'score', 'episodes', 'episodes_aired', 'aired_on', 'released_on', 'description', 'descriptionHtml']) {
+    if (value[k] != null) out[k] = value[k];
+  }
+  const image = pickImage(value.image);
+  if (image) out.image = image;
+  return out;
+}
+function pickRole(value) {
+  const out = { id: value.id };
+  for (const k of ['roles', 'roles_en', 'roles_russian', 'role']) {
+    if (Array.isArray(value[k])) out[k] = value[k].filter((x) => typeof x === 'string').slice(0, 6);
+    else if (typeof value[k] === 'string') out[k] = value[k];
+  }
+  if (value.character && typeof value.character === 'object') {
+    const ch = value.character, c = {};
+    for (const k of ['id', 'name', 'russian']) if (ch[k] != null) c[k] = ch[k];
+    const poster = pickImage(ch.image) || (ch.poster && typeof ch.poster.mainUrl === 'string' ? pickImage({ original: ch.poster.mainUrl }) : null);
+    // Existing renderers read character.poster.mainUrl; expose portrait there and keep image too.
+    if (poster?.original) c.poster = { mainUrl: poster.original };
+    if (poster) c.image = poster;
+    out.character = c;
+  }
+  return out;
+}
+function pickCharacter(value) {
+  const out = {};
+  for (const k of ['id', 'name', 'russian', 'altname', 'japanese', 'description', 'description_html', 'descriptionHtml']) {
+    if (value[k] != null) out[k] = typeof value[k] === 'string' ? value[k] : value[k];
+  }
+  const image = pickImage(value.image);
+  if (image) out.image = image;
+  if (Array.isArray(value.animes)) {
+    out.animes = value.animes.slice(0, 100).map((a) => (a && typeof a === 'object' ? { ...pickCard(a), role: typeof a.role === 'string' ? a.role : undefined } : a));
+  }
+  if (Array.isArray(value.mangas)) out.mangas = value.mangas.slice(0, 100).map((m) => (m && typeof m === 'object' ? pickCard(m) : m));
+  return out;
+}
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://local');
   const p = url.pathname;
   try {
     if (p === '/healthz') return send(res, 200, 'ok');
-    if (p === '/api/tv/pair/start' || p === '/api/tv/pair/status' || p === '/tv/pair') return await handleTvPair(req, res, url);
+    if (p.startsWith('/api/yoru/') || p === '/reset' || p === '/me/password' || p.startsWith('/me/shikimori/') || p === '/api/tv/activation/start' || p === '/api/tv/pair/activate' || p.startsWith('/admin/invites') || p === '/admin/user/reset') return sendJson(res, 410, { error: 'shikimori_oauth_required' });
+    // ---- ТВ-привязка (публичные старт/опрос/страница + защищённые confirm/deny) ----
+    if (p === '/api/tv/pair/start' || p === '/api/tv/pair/status' || p === '/api/tv/pair/peek' || p === '/api/tv/pair/activate' || p === '/tv/pair') return await handleTvPair(req, res, url);
+    // ---- вход Yoru, регистрация, сброс: публичные (политика проверяется сервером) ----
+
     // администрирование — свой вход, без аккаунта Shikimori
     if (p === '/admin_panel' || p.startsWith('/admin_panel/')) return await handleAdminPanel(req, res, url);
     if (p.startsWith('/admin/')) return await handleAdmin(req, res, url);
     if (p === '/admin.html') return send(res, 404, 'not found');
-    if (p === '/auth/shikimori/login' || p === '/oauth/shikimori') return await handleOAuth(req, res, url);
-    // стили и скрипты — общедоступный код без данных (нужны и панели администратора)
-    if (/^\/(logo\.svg|favicon\.ico|manifest\.webmanifest|brand\/[\w-]+\.png|assets\/[\w-]+\.(?:js|css))$/.test(p) && (req.method === 'GET' || req.method === 'HEAD')) return handleStatic(req, res, url);
+    if (p === '/api/mobile/oauth/exchange') return await handleMobileExchange(req, res);
+    if (p === '/api/desktop/oauth/exchange') return await handleDesktopExchange(req, res);
+    if (p === '/auth/mobile/shikimori' || p === '/auth/desktop/shikimori' || p === '/auth/shikimori/login' || p === '/oauth/shikimori') return await handleOAuth(req, res, url);
+    // Статика без данных. Стили, скрипты, иконки и картинки сборки (Vite кладёт их с
+    // content-hash в /assets/), SVG-спрайты и бренд-картинки — нужны и панели
+    // администратора, и гостю; никаких аккаунтов/секретов/медиа здесь нет.
+    if (/^\/(logo\.svg|favicon\.ico|list-status-icons\.svg|title-info-icons\.svg|manifest\.webmanifest|sw\.js|offline\.html|brand\/[\w-]+\.png|assets\/[\w-]+\.(?:js|css|png|svg|ico|woff2?))$/.test(p) && (req.method === 'GET' || req.method === 'HEAD')) return handleStatic(req, res, url);
     // аватары в панели администратора
     if (p === '/img' && req.method === 'GET' && currentAdmin(req)) return await handleImg(req, res, url);
-    req.user = currentUser(req) || deviceUser(req);
+    req.user = req.headers.authorization ? deviceUser(req) : currentUser(req);
     if (!req.user && (p.startsWith('/me/') || p === '/api/sync')) req.user = await userFromBearer(req);
     if (!req.user && p === '/api/sync') return sendJson(res, 401, { error: req.bearerError || (req.headers.authorization ? 'Токен не принят' : 'Нужен вход в Yoru'), module: 'yoru-sync' });
     if (p === '/api/tv/device/revoke' && req.method === 'POST') {
@@ -1616,22 +2367,36 @@ const server = http.createServer(async (req, res) => {
       delete devices[req.deviceHash]; saveDevices();
       return sendJson(res, 200, { ok: true });
     }
+    // подтверждение/отказ конкретной заявки ТВ — нужен вход Yoru
+    if (p === '/api/tv/activation/status' || p === '/api/tv/activation/start' || p === '/api/tv/pair/confirm' || p === '/api/tv/pair/deny' || p === '/api/tv/pair/revoke') return await handleTvPair(req, res, url);
     if (p === '/login') {
-      if (req.user && req.user.token) return redirect(res, '/');
+      if (req.user) return redirect(res, '/');
       return send(res, 200, loginPage(url), HTML, NO_STORE);
     }
     if (p === '/logout') {
+      if (req.method === 'GET' || req.method === 'HEAD') return redirect(res, '/login');
+      if (req.method !== 'POST') return send(res, 405, 'method not allowed');
+      if (!sameOriginWrite(req)) return sendJson(res, 403, { error: 'forbidden' });
       if (req.sid) { delete sessions[req.sid]; saveSessions(); }
       return redirect(res, '/login', { 'Set-Cookie': 'yoru_v3_s=; Path=/; Max-Age=0' });
     }
+    // ---- гостевой доступ: публичный bootstrap и метаданные без аккаунта ----
+    if (p === '/public.json' && (req.method === 'GET' || req.method === 'HEAD')) {
+      return sendJson(res, 200, publicConfig());
+    }
+    if (p === '/auth/shikimori/status') {
+      if (!req.user) return sendJson(res, 200, { configured: !!app, loggedIn: false, expired: true, user: null, scope: '', origin: SHIKI });
+      return sendJson(res, 200, authObject(req.user));
+    }
+    // Публичный каталог/расписание/тайтл/серия: только разрешённые GET/HEAD
+    if (!req.user && isGuestAllowed(req, url)) return await serveGuest(req, res, url);
     if (!req.user || !allowedToEnter(req.user)) {
       if (p === '/' || p === '/index.html') return redirect(res, '/login');
       return sendJson(res, 401, { error: 'Нужен вход в Yoru' });
     }
     if (p === '/config.json') {
-      return sendJson(res, 200, { site: SITE, shiki: SHIKI, proxy: true, me: meObject(req.user), auth: authObject(req.user) });
+      return sendJson(res, 200, { ...publicConfig(), guest: false, me: meObject(req.user), auth: authObject(req.user) });
     }
-    if (p === '/auth/shikimori/status') return sendJson(res, 200, authObject(req.user));
     if (p === '/me' || p.startsWith('/me/')) return await handleMe(req, res, url);
     if (p.startsWith('/shiki/')) return await handleShiki(req, res, url);
     if (p === '/shiki-gql' && req.method === 'POST') return await handleGql(req, res);
@@ -1643,7 +2408,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/art') return await handleArt(req, res, url);
     return handleStatic(req, res, url);
   } catch (e) {
-    console.error('[yoru]', req.method, req.url, e.message);
+    console.error('[yoru]', req.method, p, e.code || 'upstream_error');
     if (!res.headersSent) sendJson(res, e.code === 401 ? 401 : e.code === 500 ? 500 : 502, { error: e.code === 401 || e.code === 500 ? e.message : 'Нет связи с внешним сервисом: ' + e.message });
     else res.destroy();
   }

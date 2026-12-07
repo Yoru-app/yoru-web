@@ -6,6 +6,10 @@ import './admin.css';
 
 const error = ref('');
 let loading = false;
+async function logout() {
+  const r = await fetch('/admin_panel/logout', { method: 'POST', headers: { 'X-Yoru': '1' }, redirect: 'manual' });
+  if (r.ok || r.type === 'opaqueredirect' || r.status === 303) location.href = '/admin_panel';
+}
 async function refresh() {
   if (loading) return;
   loading = true;
@@ -30,7 +34,7 @@ onUnmounted(() => document.removeEventListener('visibilitychange', onVisible));
     <span class="logo"><img class="logo-mark" src="/logo.svg" alt="" width="34" height="37"><span class="logo-t">Yoru</span></span>
     <div class="adm-bar-actions">
       <a class="btn ghost small" href="/" target="_blank" rel="noopener">Открыть Yoru</a>
-      <a class="btn ghost small" href="/admin_panel/logout">Выйти</a>
+      <button class="btn ghost small" type="button" @click="logout">Выйти</button>
     </div>
   </header>
   <div v-if="error" class="adm-error" role="alert"><p>{{ error }}</p><button class="btn ghost small" type="button" @click="refresh">Повторить</button></div>

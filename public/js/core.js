@@ -35,6 +35,8 @@ export const state = {
   shikiOrigin: 'https://shikimori.io',
   // Пользователь Yoru: { id, nickname, avatar, admin, anime365, sharedAnime365, video: 'direct'|'fallback'|'proxy', dailyCapMB, trafficToday }
   me: null,
+  guest: false,
+  accountInfo: null,
   auth: { configured: false, loggedIn: false, user: null },
   cache: new Map(),
   pendingTr: null,

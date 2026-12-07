@@ -79,13 +79,18 @@ export function makePlayer(root, h) {
   const setP = (patch) => store.set('player', { ...P(), ...patch });
   const isTouch = matchMedia('(hover: none)').matches;
 
-  root.className = 'vp';
-  root.tabIndex = 0;
-  root.innerHTML = `
+  let uid = 0;
+  const makeShell = () => {
+    const fsId = `vpFs-${++uid}-${Date.now().toString(36)}`;
+    const shell = document.createElement('div');
+    shell.className = 'vp';
+    shell.tabIndex = 0;
+    shell.dataset.fsId = fsId;
+    shell.innerHTML = `
     <video playsinline preload="metadata"></video>
     <div class="vp-hit"></div>
     <div class="vp-subs" aria-hidden="true"></div>
-    <div class="vp-ripple l"><span>−10 с</span></div><div class="vp-ripple r"><span>+10 с</span></div>
+    <div class="vp-ripple l"><span>-10 с</span></div><div class="vp-ripple r"><span>+10 с</span></div>
     <button class="vp-big" type="button" aria-label="Смотреть"><svg viewBox="0 0 80 80" aria-hidden="true" focusable="false">
       <rect class="vp-big-shape" width="80" height="80"/>
       <path transform="translate(11 11) scale(.725)" d="M25 23a4 4 0 0 1 6-3.5l28 17a4 4 0 0 1 0 7l-28 17a4 4 0 0 1-6-3.5z"/>
@@ -101,28 +106,37 @@ export function makePlayer(root, h) {
         <div class="vp-thumb"></div><div class="vp-tip"><div class="vp-prev"><video muted playsinline preload="none" disablepictureinpicture tabindex="-1"></video></div><span>0:00</span></div>
       </div>
       <div class="vp-row">
-        <button class="vp-b" data-a="play" type="button" aria-label="Пауза (пробел)">${IC.play}</button>
-        <button class="vp-b vp-hide-s" data-a="back" type="button" aria-label="Назад на 10 секунд (J)">${IC.back}</button>
-        <button class="vp-b vp-hide-s" data-a="fwd" type="button" aria-label="Вперёд на 10 секунд (L)">${IC.fwd}</button>
-        <button class="vp-b" data-a="next" type="button" aria-label="Следующая серия (Shift+N)">${IC.next}</button>
+        <div class="vp-transport">
+          <button class="vp-b" data-a="back" type="button" aria-label="Назад на 10 секунд (J)">${IC.back}</button>
+          <button class="vp-b vp-play" data-a="play" type="button" aria-label="Воспроизведение (пробел)">${IC.play}</button>
+          <button class="vp-b" data-a="fwd" type="button" aria-label="Вперёд на 10 секунд (L)">${IC.fwd}</button>
+          <button class="vp-b" data-a="next" type="button" aria-label="Следующая серия (Shift+N)">${IC.next}</button>
+        </div>
         <div class="vp-vol"><button class="vp-b" data-a="mute" type="button" aria-label="Звук (M)">${IC.vol}</button>
-          <input class="vp-volr" type="range" min="0" max="1" step="0.02" aria-label="Громкость"></div>
+          <input class="vp-volr" type="range" min="0" max="1" step="0.02" aria-label="Громкость" aria-controls="${fsId}-video"></div>
         <span class="vp-time">0:00 / 0:00</span>
         <span class="vp-sp"></span>
-        <button class="vp-pill" data-menu="tr" type="button" aria-label="Перевод">${IC.voice}<span class="vp-tr-name">Перевод</span></button>
-        <button class="vp-pill vp-q" data-menu="q" type="button" aria-label="Качество"><span>Авто</span></button>
-        <button class="vp-b" data-a="cc" type="button" aria-label="Субтитры (C)" aria-pressed="false">${IC.cc}</button>
-        <button class="vp-b" data-menu="set" type="button" aria-label="Настройки плеера">${IC.gear}</button>
-        <button class="vp-b vp-hide-s" data-a="pip" type="button" aria-label="Картинка в картинке">${IC.pip}</button>
-        ${h.layout ? `<button class="vp-b vp-layout-control" data-a="episodes" type="button" aria-label="Список серий" aria-controls="watchEpisodes" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h12M9 12h12M9 18h12M3 6h2M3 12h2M3 18h2"/></svg></button>
-        <button class="vp-b vp-layout-control" data-a="wide" type="button" aria-label="Широкий режим" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="1"/><path d="M6 9v6M18 9v6"/></svg></button>` : ''}
-        <button class="vp-b" data-a="fs" type="button" aria-label="Полный экран (F)">${IC.fs}</button>
+        <div class="vp-util">
+          <button class="vp-pill" data-menu="tr" type="button" aria-label="Озвучка">${IC.voice}<span class="vp-tr-name">Озвучка</span></button>
+          <button class="vp-pill vp-q" data-menu="q" type="button" aria-label="Качество"><span>Авто</span></button>
+          <button class="vp-b" data-a="cc" type="button" aria-label="Субтитры (C)" aria-pressed="false">${IC.cc}</button>
+          <button class="vp-b" data-menu="set" type="button" aria-label="Настройки плеера">${IC.gear}</button>
+          <button class="vp-b vp-hide-s" data-a="pip" type="button" aria-label="Картинка в картинке">${IC.pip}</button>
+          ${h.layout ? `<button class="vp-b vp-layout-control" data-a="episodes" type="button" aria-label="Список серий" aria-controls="watchEpisodes" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h12M9 12h12M9 18h12M3 6h2M3 12h2M3 18h2"/></svg></button>
+          <button class="vp-b vp-layout-control vp-wide-control" data-a="wide" type="button" aria-label="Широкий режим" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="1"/><path d="M6 9v6M18 9v6"/></svg></button>` : ''}
+          <button class="vp-b" data-a="fs" type="button" aria-label="Полный экран (F)" aria-pressed="false">${IC.fs}</button>
+        </div>
       </div>
     </div>
     <div class="vp-menu" hidden role="menu"></div>
     <div class="vp-msg" hidden></div>`;
-
-  const q = (s) => root.querySelector(s);
+    const video = shell.querySelector('video');
+    video.id = `${fsId}-video`;
+    return shell;
+  };
+  const shell = makeShell();
+  root.replaceChildren(shell);
+  const q = (s) => shell.querySelector(s);
   const v = q('video'), bar = q('.vp-bar'), played = q('.vp-played'), buf = q('.vp-buf'), thumb = q('.vp-thumb'), tip = q('.vp-tip');
   const subsEl = q('.vp-subs'), menu = q('.vp-menu'), msgEl = q('.vp-msg'), flashEl = q('.vp-flash');
   const btn = (a) => q(`[data-a="${a}"]`);
@@ -130,21 +144,30 @@ export function makePlayer(root, h) {
     if (!h.layout) return;
     const wide = h.layout.isWide();
     btn('wide').setAttribute('aria-pressed', String(wide));
-    btn('wide').setAttribute('aria-label', wide ? 'Обычный режим' : 'Широкий режим');
-    btn('wide').title = wide ? 'Обычный режим' : 'Широкий режим';
-    btn('episodes').hidden = !wide;
-    btn('episodes').setAttribute('aria-expanded', String(h.layout.episodesOpen()));
+    btn('wide').setAttribute('aria-label', wide ? 'Свернуть док' : 'Развернуть док');
+    btn('wide').title = wide ? 'Свернуть док' : 'Развернуть док';
+    syncEpisodesBtn();
   }
-  syncLayout();
   let hls = null, streams = [], stream = null, cand = [], candIdx = 0, subBlob = null, hasSubs = false;
   const speeds = {};
   let idleT = 0, flashT = 0, upT = 0, menuKind = null, scrub = false, lastTap = { t: 0, side: '' }, dead = false, loadSeq = 0;
 
+  // На iOS Safari (и части WebKit) HTMLMediaElement.volume только для чтения: присваивание молча игнорируется,
+  // loudness управляется только кнопками устройства. Проверяем это один раз, чтобы не обещать софт-громкость.
+  const volumeWritable = (() => {
+    const before = v.volume;
+    try { v.volume = before > 0.5 ? 0.4 : 0.9; } catch { /* readonly */ }
+    const ok = Math.abs(v.volume - (before > 0.5 ? 0.4 : 0.9)) < 0.02;
+    try { v.volume = before; } catch { /* ignore */ }
+    return ok;
+  })();
   // начальное состояние из настроек
   const p0 = P();
-  v.volume = p0.vol; v.muted = p0.muted;
-  q('.vp-volr').value = p0.muted ? 0 : p0.vol;
-  root.style.setProperty('--sub-scale', p0.subSize);
+  if (volumeWritable) v.volume = p0.vol;
+  v.muted = p0.muted;
+  q('.vp-volr').value = volumeWritable ? (p0.muted ? 0 : p0.vol) : (p0.muted ? 0 : 1);
+  shell.style.setProperty('--sub-scale', p0.subSize);
+  shell.classList.toggle('vp-no-vol', !volumeWritable);
   if (!document.pictureInPictureEnabled) btn('pip').remove();
 
   const flash = (text) => {
@@ -155,46 +178,52 @@ export function makePlayer(root, h) {
   // Логотип названия по центру вместо текстового заголовка (как на AniScroll). Не загрузился — остаётся текст.
   const setLogo = (url, alt) => {
     const img = q('.vp-logo img');
-    if (!url) { root.classList.remove('has-logo'); return; }
-    img.onload = () => { if (img.naturalWidth > 0) root.classList.add('has-logo'); };
-    img.onerror = () => root.classList.remove('has-logo');
+    if (!url) { shell.classList.remove('has-logo'); return; }
+    img.onload = () => { if (img.naturalWidth > 0) shell.classList.add('has-logo'); };
+    img.onerror = () => shell.classList.remove('has-logo');
     img.alt = alt || '';
     img.src = url;
   };
 
   /* --- видимость контролов --- */
   const wake = () => {
-    root.classList.remove('idle');
+    shell.classList.remove('idle');
     clearTimeout(idleT);
     idleT = setTimeout(() => {
       const f = document.activeElement;
-      if (!v.paused && !menuKind && !scrub && !(f && f.closest && f.closest('.vp-ctrl') && f.matches(':focus-visible'))) root.classList.add('idle');
+      if (!v.paused && !menuKind && !scrub && !(f && f.closest && f.closest('.vp-ctrl') && f.matches(':focus-visible'))) shell.classList.add('idle');
     }, 2600);
   };
-  root.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') wake(); });
-  root.addEventListener('pointerleave', () => { if (!v.paused && !menuKind) root.classList.add('idle'); });
-  root.addEventListener('focusin', wake);
+  shell.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') wake(); });
+  shell.addEventListener('pointerleave', () => { if (!v.paused && !menuKind) shell.classList.add('idle'); });
+  shell.addEventListener('focusin', wake);
 
   /* --- воспроизведение --- */
   const toggle = () => { if (v.paused || v.ended) v.play().catch(() => {}); else v.pause(); };
   const seekBy = (d) => { if (!isFinite(v.duration)) return; v.currentTime = Math.max(0, Math.min(v.duration - 0.3, v.currentTime + d)); wake(); };
   const setVol = (x) => {
+    if (!volumeWritable) { flash('Громкость — кнопками устройства'); return false; }
     x = Math.max(0, Math.min(1, x));
     v.volume = x; v.muted = x === 0;
     setP({ vol: x || P().vol, muted: x === 0 });
+    return true;
   };
+  // Свайп по видео меняет «условную» громкость: на устройствах с софт-громкостью это реальный volume,
+  // на iOS — подсказка о кнопках, потому что WebKit не даёт менять громкость из JS.
   const drawVol = () => {
     const m = btn('mute');
     m.innerHTML = v.muted || v.volume === 0 ? IC.mute : v.volume < 0.5 ? IC.volLow : IC.vol;
-    q('.vp-volr').value = v.muted ? 0 : v.volume;
-    q('.vp-volr').style.setProperty('--p', (v.muted ? 0 : v.volume) * 100 + '%');
+    if (volumeWritable) {
+      q('.vp-volr').value = v.muted ? 0 : v.volume;
+      q('.vp-volr').style.setProperty('--p', (v.muted ? 0 : v.volume) * 100 + '%');
+    }
   };
   const drawPlay = () => {
     const playing = !v.paused && !v.ended;
-    root.classList.toggle('playing', playing);
+    shell.classList.toggle('playing', playing);
     btn('play').innerHTML = playing ? IC.pause : IC.play;
     btn('play').setAttribute('aria-label', playing ? 'Пауза (пробел)' : 'Смотреть (пробел)');
-    if (!playing) root.classList.remove('idle'); else wake();
+    if (!playing) shell.classList.remove('idle'); else wake();
   };
   const drawTime = () => {
     const d = v.duration, t = scrub ? scrub.t : v.currentTime;
@@ -254,7 +283,7 @@ export function makePlayer(root, h) {
     if (pv.hls) { try { pv.hls.destroy(); } catch { /* ignore */ } pv.hls = null; }
     if (pv.src) { pv.v.removeAttribute('src'); try { pv.v.load(); } catch { /* ignore */ } }
     pv.src = ''; pv.want = null; pv.busy = false;
-    root.classList.remove('has-prev');
+    shell.classList.remove('has-prev');
   }
   function previewInit() {
     const src = previewEnabled() ? previewSource() : null;
@@ -282,14 +311,14 @@ export function makePlayer(root, h) {
     if (!previewInit()) return;
     pv.want = t;
     if (pv.busy || pv.v.readyState < 1) return;
-    if (Math.abs(pv.v.currentTime - t) < 1.5 && root.classList.contains('has-prev')) return;
+    if (Math.abs(pv.v.currentTime - t) < 1.5 && shell.classList.contains('has-prev')) return;
     pv.busy = true;
     try { pv.v.currentTime = t; } catch { pv.busy = false; }
   }
   pv.v.addEventListener('loadedmetadata', () => { if (pv.want != null) previewAt(pv.want); });
   pv.v.addEventListener('seeked', () => {
     pv.busy = false;
-    root.classList.add('has-prev');
+    shell.classList.add('has-prev');
     // пока грузился кадр, мышь ушла дальше — догоняем
     if (pv.want != null && Math.abs(pv.v.currentTime - pv.want) > 1.5) previewAt(pv.want);
   });
@@ -298,58 +327,439 @@ export function makePlayer(root, h) {
     if (!isFinite(v.duration)) return;
     bar.setPointerCapture(e.pointerId);
     scrub = { t: posToTime(e.clientX).t };
-    root.classList.add('scrub'); drawTime();
+    shell.classList.add('scrub'); drawTime();
   });
   const endScrub = () => {
     if (!scrub) return;
     v.currentTime = scrub.t; scrub = false;
-    root.classList.remove('scrub'); wake();
+    shell.classList.remove('scrub'); wake();
   };
   bar.addEventListener('pointerup', endScrub);
   bar.addEventListener('pointercancel', endScrub);
 
-  /* --- клики по картинке: мышь — пауза, двойной — полный экран; палец — показать контролы, двойной тап — ±10 с --- */
+  /* --- касания по картинке ---
+   * Палец: одиночное касание всегда показывает контролы сразу; по центру — ещё и пауза/воспроизведение;
+   * двойное касание слева/справа — ±10 с; вертикальный свайп вверх/вниз — громкость;
+   * два пальца, расходящихся по горизонтали (pinch-out), — заполнить экран кадром (cover), обратный — вернуть contain.
+   * Жесты работают только над самим видео (.vp-hit), не над контролами, полосой и панелью серий.
+   * Мышь и клавиатура — как раньше: клик пауза, двойной клик — полный экран. */
   const hit = q('.vp-hit');
-  hit.addEventListener('click', (e) => {
-    if (menuKind) return closeMenu();
-    if (isTouch) {
-      const r = root.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width;
-      const side = x < 0.35 ? 'l' : x > 0.65 ? 'r' : 'c';
-      const now = Date.now();
-      if (now - lastTap.t < 320 && side === lastTap.side && side !== 'c') {
-        seekBy(side === 'l' ? -10 : 10);
-        const rp = q('.vp-ripple.' + side); rp.classList.add('on'); setTimeout(() => rp.classList.remove('on'), 450);
-        lastTap = { t: 0, side: '' };
-        return;
-      }
-      lastTap = { t: now, side };
-      if (root.classList.contains('idle') || v.paused) wake(); else root.classList.add('idle');
+  const TAP_MOVE = 10;      // px: больше — это уже свайп, а не тап
+  const TAP_TIME = 320;     // ms: окно двойного касания
+  const gesture = { id: null, x0: 0, y0: 0, t0: 0, axis: null, vol0: 0, active: false };
+  const pointers = new Map();
+  const PINCH_THRESHOLD = 24;
+  let pinchStart = null;
+  let suppressClickUntil = 0;
+  function pinchDistance() {
+    const [a, b] = pointers.values();
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+  const ripple = (side) => { const rp = q('.vp-ripple.' + side); if (!rp) return; rp.classList.add('on'); setTimeout(() => rp.classList.remove('on'), 450); };
+
+  hit.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { hit.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    if (pointers.size > 1) {
+      gesture.active = false;
+      gesture.id = null;
+      lastTap = { t: 0, side: '' };
+      pinchStart = pointers.size === 2 ? pinchDistance() : null;
       return;
     }
+    gesture.id = e.pointerId;
+    gesture.x0 = e.clientX; gesture.y0 = e.clientY; gesture.t0 = Date.now();
+    gesture.axis = null; gesture.active = true; gesture.vol0 = v.muted ? 0 : v.volume;
+  });
+  hit.addEventListener('pointermove', (e) => {
+    const point = pointers.get(e.pointerId);
+    if (!point) return;
+    point.x = e.clientX;
+    point.y = e.clientY;
+    if (pinchStart !== null) return;
+    if (!gesture.active || e.pointerId !== gesture.id) return;
+    const dx = e.clientX - gesture.x0, dy = e.clientY - gesture.y0;
+    if (!gesture.axis) {
+      if (Math.hypot(dx, dy) < TAP_MOVE) return;
+      gesture.axis = Math.abs(dy) > Math.abs(dx) ? 'y' : 'x';
+    }
+    if (gesture.axis === 'y') {
+      // Вертикальный свайп над видео управляет громкостью; прокрутку страницы здесь не трогаем.
+      e.preventDefault();
+      if (volumeWritable) { setVol(gesture.vol0 + (-dy) / 300); flash(`Громкость ${Math.round(v.volume * 100)}%`); }
+    }
+  });
+  const endGesture = (e, cancelled) => {
+    if (!gesture.active || e.pointerId !== gesture.id) return;
+    const dx = e.clientX - gesture.x0, dy = e.clientY - gesture.y0;
+    const moved = Math.hypot(dx, dy) > TAP_MOVE;
+    const wasAxis = gesture.axis;
+    gesture.active = false; gesture.id = null;
+    if (cancelled) return;
+    if (wasAxis === 'y') { if (!volumeWritable) flash('Громкость — кнопками устройства'); return; }
+    if (wasAxis === 'x' || moved) return;   // горизонтальный свайп/жест — не тап
+    if (Date.now() - gesture.t0 > 600) return;
+    // это тап
+    const r = shell.getBoundingClientRect();
+    const x = (gesture.x0 - r.left) / r.width;
+    const side = x < 0.35 ? 'l' : x > 0.65 ? 'r' : 'c';
+    const now = Date.now();
+    if (side !== 'c' && now - lastTap.t < TAP_TIME && side === lastTap.side) {
+      seekBy(side === 'l' ? -10 : 10);
+      ripple(side);
+      lastTap = { t: 0, side: '' };
+      wake();
+      return;
+    }
+    if (side === 'c') { toggle(); lastTap = { t: 0, side: '' }; wake(); return; }
+    lastTap = { t: now, side };
+    // Касание по краю без пары на двойное: не прячем контролы, а показываем их сразу.
+    wake();
+  };
+  function endPointer(e, cancelled) {
+    const point = pointers.get(e.pointerId);
+    if (!point) return;
+    suppressClickUntil = Date.now() + 400;
+    if (pinchStart !== null) {
+      const change = pinchDistance() - pinchStart;
+      pinchStart = null;
+      if (!cancelled && Math.abs(change) >= PINCH_THRESHOLD) applyPinch(change > 0);
+    }
+    pointers.delete(e.pointerId);
+    endGesture(e, cancelled);
+  }
+  hit.addEventListener('pointerup', (e) => endPointer(e, false));
+  hit.addEventListener('pointercancel', (e) => endPointer(e, true));
+  hit.addEventListener('lostpointercapture', (e) => endPointer(e, true));
+
+  // Мышь: клик — пауза/продолжить, двойной клик — полный экран. Клики, порождённые касанием, игнорируем.
+  hit.addEventListener('click', (e) => {
+    if (Date.now() < suppressClickUntil || e.pointerType === 'touch' || isTouch) return;
+    if (menuKind) { closeMenu(); return; }
     toggle();
   });
   hit.addEventListener('dblclick', () => { if (!isTouch) fullscreen(); });
-  q('.vp-big').onclick = () => { toggle(); root.focus({ preventScroll: true }); };
+  q('.vp-big').onclick = () => { toggle(); shell.focus({ preventScroll: true }); };
 
-  /* --- полный экран и PiP --- */
+  /* --- Полный экран и PiP ---
+   * Owner-элемент — постоянный #vp. При смене серии внутри него заменяется .vp. Панель серий в полноэкранном режиме принадлежит плееру и живёт внутри .vp.
+   * Реальный (нативный) элементарный fullscreen используем, если браузер его реально поддерживает и не отказал.
+   * Иначе — «полноэкранный» оверлей .vp-fs-fallback: #vp растягивается на viewport, контролы, субтитры и панель серий остаются DOM. */
+  let epPanel = null, epPanelOpen = false, fsWasOn = false, fsVisual = false, fsPending = false;
+  let fsFallback = root.dataset.vpFsFallback === '1';  // переживает замену .vp при смене серии того же тайтла
+  let fsWatchdog = 0;
+  let fsPendingEl = null;                 // root, на котором висит незавершённый requestFullscreen
+  let fsRequestedAt = 0;                  // защита от повторных нажатий и гонки request → destroy/rebuild
+  let fsReq = 0;                          // id текущего запроса: старые then/catch/watchdog им инвалидируются
+  let fsUserExited = false;               // пользователь явно закрыл экран: поздний нативный вход надо погасить
+  const supportsElementFs = !!(root.requestFullscreen || root.webkitRequestFullscreen);
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
-  function fullscreen() {
-    if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document).catch?.(() => {}); return; }
-    const req = root.requestFullscreen || root.webkitRequestFullscreen;
-    if (req) {
-      Promise.resolve(req.call(root)).then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch { /* нет */ } }).catch(() => {});
-    } else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+  const fsNative = () => fsEl() === root;
+  const fsIn = () => fsFallback || fsNative();
+  // Заполнение кадра: 'contain' (целиком, по умолчанию) или 'cover' (весь экран с обрезкой).
+  // Состояние живёт на владельце #vp, чтобы переживать смену серии; gesture не трогает fullscreen-сессию.
+  let fillMode = root.dataset.vpFit === 'cover' ? 'cover' : 'contain';
+  function applyFill() {
+    shell.classList.toggle('vp-fill', fillMode === 'cover');
+    root.dataset.vpFit = fillMode;
   }
-  const onFs = () => {
-    const on = fsEl() === root;
-    root.classList.toggle('fs', on);
+  // Pinch-out: инлайн — войти в штатный fullscreen (или fallback) и заполнить кадром; в полноэкранном
+  // только переключаем object-fit. Pinch-in возвращает contain, не выходя из полноэкранного режима.
+  function applyPinch(fill) {
+    if (dead) return;
+    if (fillMode === (fill ? 'cover' : 'contain')) return;
+    fillMode = fill ? 'cover' : 'contain';
+    applyFill();
+    if (fill && !fsIn()) fullscreen();
+    wake();
+    flash(fill ? 'Кадр заполняет экран' : 'Кадр целиком');
+  }
+  applyFill();
+  // Блокируем прокрутку страницы под оверлеем, но НЕ трогаем touch-action: иначе панель серий и меню
+  // перестают прокручиваться пальцем. Прокрутка гасится overflow:hidden на html/body.
+  function lockPage() { [document.documentElement, document.body].forEach((n) => { if (n) n.classList.add('vp-fs-lock'); }); }
+  function unlockPage() { [document.documentElement, document.body].forEach((n) => { if (n) n.classList.remove('vp-fs-lock'); }); }
+  // Ключевая ловушка WebKit/Chromium: любой transform / translate / filter / perspective / contain / backdrop-filter
+  // у предка position:fixed элемента делает его containing block — fixed-оверлей «прилипает» к этому предку,
+  // а не к окну, и не покрывает viewport (частая причина «полный экран не работает» внутри анимированных страниц).
+  // На входе в fallback гасим такие свойства у всех предков #vp, на выходе возвращаем как было.
+  const neutralized = [];
+  const CONTAINING = ['transform', 'translate', 'filter', 'perspective', 'contain', 'backdropFilter', 'willChange'];
+  function neutralizeAncestors() {
+    neutralizeRestore();
+    let el = root.parentElement;
+    while (el && el !== document.body && el !== document.documentElement) {
+      const cs = getComputedStyle(el);
+      const hit = CONTAINING.some((p) => {
+        const val = cs[p];
+        return val && val !== 'none' && val !== 'auto' && !(p === 'contain' && val === 'normal');
+      });
+      if (hit || cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+        neutralized.push([el, el.getAttribute('style')]);
+        el.style.setProperty('transform', 'none', 'important');
+        el.style.setProperty('translate', 'none', 'important');
+        el.style.setProperty('filter', 'none', 'important');
+        el.style.setProperty('perspective', 'none', 'important');
+        el.style.setProperty('contain', 'none', 'important');
+        el.style.setProperty('backdrop-filter', 'none', 'important');
+        el.style.setProperty('-webkit-backdrop-filter', 'none', 'important');
+        el.style.setProperty('will-change', 'auto', 'important');
+        el.style.setProperty('overflow', 'visible', 'important');
+      }
+      el = el.parentElement;
+    }
+  }
+  function neutralizeRestore() {
+    while (neutralized.length) {
+      const [el, prev] = neutralized.pop();
+      if (!el.isConnected) continue;
+      if (prev == null) el.removeAttribute('style'); else el.setAttribute('style', prev);
+    }
+  }
+  // iOS Safari меняет визуальный viewport при появлении/скрытии адресной строки и повороте. Нативный
+  // fullscreen закрывается системно; CSS-оверлей пересчитываем (dvh/vv) и удерживаем фокус на плеере.
+  function onViewportChange() {
+    if (!fsFallback) return;
+    try { shell.focus({ preventScroll: true }); } catch { /* ignore */ }
+  }
+  // Синхронный «полноэкранный» режим: не требует API, работает там, где нативный fullscreen отсутствует или отказал.
+  // Класс режима вешаем на стабильный #vp (owner), а не на заменяемый .vp: он переживает смену серии.
+  function enterFallback() {
+    fsPending = false;
+    clearTimeout(fsWatchdog);
+    if (dead) return;
+    fsFallback = true;
+    fsVisual = true;
+    root.dataset.vpFsFallback = '1';
+    root.classList.add('vp-fs-mode', 'vp-fs-fallback');
+    shell.classList.add('fs');
+    neutralizeAncestors();
+    lockPage();
+    window.addEventListener('resize', onViewportChange);
+    window.addEventListener('orientationchange', onViewportChange);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewportChange);
+    if (h.layout) { try { h.layout.closeEpisodes?.(); } catch { /* нет доки */ } }
+    h.layout?.onPlayerFsChange?.(true);
+    applyFsUi();
+    syncEpisodesBtn();
+    try { shell.focus({ preventScroll: true }); } catch { /* ignore */ }
+  }
+  // Снимает визуальный режим (fallback-классы + блокировку страницы) — общий для выхода и для «позднего» нативного входа.
+  function clearFallbackVisual({ keepFit = false } = {}) {
+    root.classList.remove('vp-fs-mode', 'vp-fs-fallback');
+    shell.classList.remove('fs');
+    neutralizeRestore();
+    closeFsEpisodes(false);
+    unlockPage();
+    window.removeEventListener('resize', onViewportChange);
+    window.removeEventListener('orientationchange', onViewportChange);
+    if (window.visualViewport) window.visualViewport.removeEventListener('resize', onViewportChange);
+    // Выход из полноэкранного режима возвращает кадр целиком, чтобы инлайн-плеер не оставался обрезанным.
+    if (!keepFit && fillMode === 'cover') { fillMode = 'contain'; applyFill(); }
+  }
+  function exitFallback() {
+    clearTimeout(fsWatchdog);
+    // Пользователь явно закрыл полноэкранный режим — инвалидируем висящий запрос, чтобы поздний
+    // отказ/разрешение не открыли его снова.
+    fsReq++;
+    fsPending = false; fsPendingEl = null;
+    fsUserExited = true;
+    if (!fsFallback) return;
+    fsFallback = false;
+    fsVisual = false;
+    delete root.dataset.vpFsFallback;
+    clearFallbackVisual();
+    h.layout?.onPlayerFsChange?.(false);
+    applyFsUi();
+    syncEpisodesBtn();
+  }
+  function fullscreen() {
+    if (fsFallback) { exitFallback(); return; }
+    if (fsNative()) {
+      // Явный выход из нативного режима тоже инвалидирует висящий запрос.
+      fsReq++; fsPending = false; fsPendingEl = null; fsUserExited = true;
+      Promise.resolve((document.exitFullscreen || document.webkitExitFullscreen).call(document)).catch(() => {});
+      return;
+    }
+    if (!supportsElementFs) { enterFallback(); flash('Полный экран — на всё окно'); return; }
+    if (fsPending && fsPendingEl === root && Date.now() - fsRequestedAt < 1500) { flash('Открываем полный экран…'); return; }
+    fsUserExited = false;
+    fsPending = true;
+    fsPendingEl = root;
+    fsRequestedAt = Date.now();
+    const reqId = ++fsReq;
+    const req = root.requestFullscreen || root.webkitRequestFullscreen;
+    let res;
+    try { res = req.call(root); } catch { if (reqId === fsReq) { enterFallback(); flash('Полный экран — на всё окно'); } return; }
+    // Страховка на случай, когда requestFullscreen молчит: промис не приходит, старый WebKit вернул void,
+    // отказ проглочен. Через таймаут без нативного входа включаем fallback (даже если промис ещё «висит»).
+    clearTimeout(fsWatchdog);
+    fsWatchdog = setTimeout(() => {
+      if (dead || reqId !== fsReq || fsPendingEl !== root) return;
+      if (!fsNative()) { fsPending = false; enterFallback(); flash('Полный экран — на всё окно'); }
+    }, 900);
+    Promise.resolve(res).then(() => {
+      if (reqId !== fsReq || fsPendingEl !== root || dead) return;
+      fsPending = false;
+      // Старый WebKit может вернуть void без события — тогда watchdog войдёт в fallback. Нативный вход
+      // подтверждается событием fullscreenchange (он снимет watchdog в onFs).
+      if (fsNative()) {
+        clearTimeout(fsWatchdog);
+        try { screen.orientation.lock('landscape').catch(() => {}); } catch { /* нет */ }
+      }
+    }).catch(() => {
+      // Отказ (жест не принят, запрет политики и т.п.). Игнорируем, если пользователь уже вышел/запрос устарел.
+      if (reqId !== fsReq || fsPendingEl !== root || dead) return;
+      clearTimeout(fsWatchdog);
+      if (fsNative()) { fsPending = false; return; }
+      enterFallback();
+      flash('Полный экран — на всё окно');
+    });
+  }
+  function buildEpPanel() {
+    const panel = document.createElement('div');
+    panel.className = 'vp-ep-panel';
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'false');
+    panel.setAttribute('aria-labelledby', `${shell.dataset.fsId}-eptitle`);
+    panel.innerHTML = `
+      <div class="vp-ep-head"><h2 id="${shell.dataset.fsId}-eptitle">Серии</h2><p class="vp-ep-count"></p>
+        <button class="vp-ep-close" type="button" aria-label="Закрыть список серий"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div>
+      <div class="vp-ep-list" role="list"></div>`;
+    shell.append(panel);
+    panel.querySelector('.vp-ep-close').onclick = () => closeFsEpisodes(true);
+    panel.addEventListener('click', (e) => {
+      const row = e.target.closest('[data-eid]');
+      if (!row) return;
+      e.preventDefault();
+      closeFsEpisodes(true);
+      h.layout?.onEpisodePick(+row.dataset.eid);
+    });
+    panel.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
+      const rows = [...panel.querySelectorAll('[data-eid]')];
+      if (!rows.length) return;
+      const i = rows.indexOf(document.activeElement);
+      let n = i;
+      if (e.key === 'Home') n = 0;
+      else if (e.key === 'End') n = rows.length - 1;
+      else n = Math.max(0, Math.min(rows.length - 1, (i < 0 ? -1 : i) + (e.key === 'ArrowDown' ? 1 : -1)));
+      e.preventDefault();
+      rows[n].focus({ preventScroll: false });
+    });
+    return panel;
+  }
+  function fillEpPanel() {
+    if (!epPanel) return;
+    const data = h.layout && h.layout.episodesData && h.layout.episodesData();
+    const list = epPanel.querySelector('.vp-ep-list');
+    const count = epPanel.querySelector('.vp-ep-count');
+    if (!data) { list.innerHTML = ''; count.textContent = ''; return; }
+    count.textContent = data.countLabel || '';
+    list.innerHTML = data.items.map(({ id, label, title, current, seen, percent }) => `
+      <a class="vp-ep-row${current ? ' is-current' : ''}${seen ? ' seen' : ''}" role="listitem" href="#watch-${data.aid}-${id}"
+        data-eid="${id}" aria-current="${current ? 'true' : 'false'}">
+        <b>${esc(label)}</b>
+        <span>${esc(title || '')}${percent ? `<small>Просмотрено ${percent}%</small>` : ''}</span>
+      </a>`).join('');
+  }
+  function openFsEpisodes(focus) {
+    if (!fsIn()) return false;
+    if (!epPanel) epPanel = buildEpPanel();
+    epPanelOpen = true;
+    shell.classList.add('has-ep-panel');
+    syncEpisodesBtn();
+    fillEpPanel();
+    if (focus) {
+      const cur = epPanel.querySelector('[data-eid][aria-current="true"]') || epPanel.querySelector('[data-eid]');
+      if (cur) { cur.scrollIntoView({ block: 'center' }); cur.focus({ preventScroll: true }); }
+      else epPanel.querySelector('.vp-ep-close')?.focus({ preventScroll: true });
+    }
+    return true;
+  }
+  function closeFsEpisodes(focusBack) {
+    if (!epPanel) return;
+    epPanelOpen = false;
+    shell.classList.remove('has-ep-panel');
+    syncEpisodesBtn();
+    if (focusBack) btn('episodes')?.focus({ preventScroll: true });
+  }
+  function toggleFsEpisodes() {
+    if (epPanelOpen) closeFsEpisodes(true); else openFsEpisodes(true);
+  }
+  function syncEpisodesBtn() {
+    const b = btn('episodes');
+    if (!b) return;
+    if (fsIn()) {
+      b.hidden = false;
+      b.disabled = false;
+      b.setAttribute('aria-label', epPanelOpen ? 'Скрыть список серий' : 'Список серий');
+    } else if (h.layout) {
+      // Встроенно на телефоне кнопка списка серий всегда доступна и открывает обычный док,
+      // на широком экране — как раньше, только когда док развёрнут.
+      b.hidden = !isTouch && !h.layout.isWide();
+      b.disabled = false;
+      b.setAttribute('aria-label', 'Список серий');
+    }
+    b.setAttribute('aria-expanded', String(fsIn() ? epPanelOpen : !!(h.layout && h.layout.episodesOpen())));
+  }
+  // Обновляет иконку/состояние кнопки полного экрана с учётом обоих режимов.
+  function applyFsUi() {
+    const on = fsIn();
     btn('fs').innerHTML = on ? IC.fsExit : IC.fs;
-    if (on) h.layout?.closeEpisodes();
-    syncLayout();
-  };
+    btn('fs').setAttribute('aria-pressed', String(on));
+  }
+  function onFs() {
+    if (dead) return;
+    const nativeOn = fsNative();
+    if (nativeOn && fsUserExited) {
+      // Поздний нативный вход от отменённого запроса после явного выхода пользователя — гасим, не открывая заново.
+      fsUserExited = false;
+      Promise.resolve((document.exitFullscreen || document.webkitExitFullscreen).call(document)).catch(() => {});
+      return;
+    }
+    if (nativeOn) {
+      fsUserExited = false;
+      fsPending = false;
+      clearTimeout(fsWatchdog);
+      // «Поздний» нативный вход после fallback (watchdog успел сработать): снимаем CSS-режим и блокировку,
+      // дальше работает штатный .vp:fullscreen. Логически полноэкранный режим не прерывается.
+      if (fsFallback) { fsFallback = false; delete root.dataset.vpFsFallback; clearFallbackVisual({ keepFit: true }); }
+      shell.classList.add('fs');
+      try { h.layout?.closeEpisodes(); } catch { /* нет доки */ }
+      h.layout?.onPlayerFsChange(true);
+    } else if (!fsFallback) {
+      // Нативный fullscreen закрыт (Escape/жест) — убираем всё, если были в нём.
+      shell.classList.remove('fs');
+      if (fsWasOn) {
+        closeFsEpisodes(false);
+        // Кадр-заполнение относится к полноэкранному режиму: после выхода снова показываем видео целиком.
+        if (fillMode === 'cover') { fillMode = 'contain'; applyFill(); }
+        h.layout?.onPlayerFsChange(false);
+      }
+    }
+    fsVisual = nativeOn || fsFallback;
+    fsWasOn = fsVisual;
+    applyFsUi();
+    syncEpisodesBtn();
+  }
   document.addEventListener('fullscreenchange', onFs);
   document.addEventListener('webkitfullscreenchange', onFs);
+  syncLayout();
+  if (fsNative()) onFs();
+  // Новая серия того же тайтла пересоздаёт плеер внутри того же #vp: возвращаем полноэкранный fallback.
+  if (fsFallback && !fsNative()) {
+    root.classList.add('vp-fs-mode', 'vp-fs-fallback');
+    shell.classList.add('fs');
+    neutralizeAncestors();
+    lockPage();
+    window.addEventListener('resize', onViewportChange);
+    window.addEventListener('orientationchange', onViewportChange);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewportChange);
+    applyFsUi();
+    syncEpisodesBtn();
+  }
 
   /* --- субтитры: рисуем сами, чтобы управлять стилем и размером --- */
   const drawCues = () => {
@@ -412,10 +822,23 @@ export function makePlayer(root, h) {
     const p = P();
     const seg = (name, items, val) => `<div class="vp-seg">${items.map(([x, label]) =>
       `<button type="button" data-${name}="${x}" aria-pressed="${x === val}">${label}</button>`).join('')}</div>`;
-    return `<h4>Скорость</h4>${seg('rate', [[0.75, '0.75×'], [1, '1×'], [1.25, '1.25×'], [1.5, '1.5×'], [2, '2×']], p.rate)}
+    const muted = v.muted || v.volume === 0;
+    const compact = isTouch || shell.clientWidth <= 640;
+    return `${compact ? `<h4>Звук и субтитры</h4>
+        <button class="vp-mi vp-switch" type="button" data-vp="mute"><i></i><span>Звук${muted ? ' выключен' : ' включён'}${volumeWritable ? '' : ' (кнопки устройства)'}</span>
+          <span class="vp-mini-toggle" aria-hidden="true">${muted ? IC.mute : IC.vol}</span></button>
+        <button class="vp-mi vp-switch" type="button" data-vp="cc" ${hasSubs ? '' : 'disabled'}><i></i><span>Субтитры${hasSubs ? (p.subs ? ' включены' : ' выключены') : ' недоступны'}</span>
+          <span class="vp-mini-toggle" aria-hidden="true">${IC.cc}</span></button>` : ''}
+      ${compact ? `<h4>Воспроизведение</h4>
+        <button class="vp-mi" type="button" data-vp="quality"${streams.length ? '' : ' disabled'}><i></i><span>Качество и канал</span>
+          <em>${stream ? `${stream.height}p` : 'Авто'}</em></button>
+        ${btn('next').disabled ? '' : `<button class="vp-mi" type="button" data-vp="next"><i></i><span>Следующая серия</span>${IC.next}</button>`}` : ''}
+      <h4>Скорость</h4>${seg('rate', [[0.75, '0.75×'], [1, '1×'], [1.25, '1.25×'], [1.5, '1.5×'], [2, '2×']], p.rate)}
       <h4>Размер субтитров</h4>${seg('ss', [[0.8, 'Мелкий'], [1, 'Обычный'], [1.25, 'Крупный']], p.subSize)}
-      <label class="vp-mi vp-switch"><i></i><span>Следующая серия автоматически</span><input class="toggle" type="checkbox" id="vpAuto" ${store.get('autoNext', true) ? 'checked' : ''}></label>
-      ${isTouch ? '<p class="vp-keys">Двойное касание слева или справа перематывает на 10 секунд.</p>' : '<p class="vp-keys"><kbd>Пробел</kbd> пауза, <kbd>←</kbd> <kbd>→</kbd> 5 с, <kbd>J</kbd> <kbd>L</kbd> 10 с, <kbd>S</kbd> +85 с, <kbd>C</kbd> субтитры, <kbd>M</kbd> звук, <kbd>F</kbd> полный экран, <kbd>Shift</kbd>+<kbd>N</kbd> следующая серия</p>'}`;
+      <label class="vp-mi vp-switch"><i></i><span>Следующая серия автоматически</span><input class="toggle" type="checkbox" data-vp="auto" ${store.get('autoNext', true) ? 'checked' : ''}></label>
+      ${isTouch ? `<p class="vp-keys">Касание по центру — пауза, двойное касание слева или справа — ±10 с, свайп вверх или вниз${volumeWritable ? ' — громкость' : ' — регулировка громкости кнопками устройства'}.</p>`
+        : '<p class="vp-keys"><kbd>Пробел</kbd> пауза, <kbd>←</kbd> <kbd>→</kbd> 5 с, <kbd>J</kbd> <kbd>L</kbd> 10 с, <kbd>S</kbd> +85 с, <kbd>C</kbd> субтитры, <kbd>M</kbd> звук, <kbd>F</kbd> полный экран, <kbd>Shift</kbd>+<kbd>N</kbd> следующая серия</p>'}
+      ${!volumeWritable ? '<p class="vp-keys">Громкость в этом браузере (iOS) меняют только аппаратные кнопки устройства. Кнопка звука в плеере по-прежнему выключает и включает его.</p>' : ''}`;
   }
   function openMenu(kind) {
     if (menuKind === kind) return closeMenu();
@@ -425,14 +848,14 @@ export function makePlayer(root, h) {
     menu.hidden = false;
     menu.inert = false;
     surfaceMotion(menu, true, { offset: 7 });
-    root.classList.remove('idle');
+    shell.classList.remove('idle');
     $$('[data-menu]', root).forEach((b) => b.setAttribute('aria-expanded', b.dataset.menu === kind));
     const sel = menu.querySelector('[aria-checked="true"]');
     if (sel) sel.scrollIntoView({ block: 'nearest' });
   }
   function closeMenu() {
     if (menuKind) {
-      const trigger = root.querySelector(`[data-menu="${menuKind}"]`);
+      const trigger = shell.querySelector(`[data-menu="${menuKind}"]`);
       if (menu.contains(document.activeElement)) trigger?.focus({ preventScroll: true });
       menuKind = null;
       menu.inert = true;
@@ -443,20 +866,33 @@ export function makePlayer(root, h) {
   }
   menu.addEventListener('click', (e) => {
     if (e.target.closest('[data-speed]')) { runSpeedTest(); return; }
+    if (e.target.closest('[data-vp="quality"]')) { openMenu('q'); return; }
+    if (e.target.closest('[data-vp="next"]')) { closeMenu(); h.next?.(); return; }
+    const vpAction = e.target.closest('[data-vp="mute"],[data-vp="cc"]');
+    if (vpAction) {
+      if (vpAction.dataset.vp === 'cc') { toggleSubs(); }
+      else { if (v.muted || v.volume === 0) { v.muted = false; setP({ muted: false }); if (volumeWritable && v.volume === 0) v.volume = P().vol || 1; } else { v.muted = true; setP({ muted: true }); } drawVol(); flash(v.muted ? 'Без звука' : 'Звук включён'); }
+      menu.innerHTML = menuHTML('set');
+      return;
+    }
     const t = e.target.closest('[data-tr],[data-q],[data-rate],[data-ss],[data-host]');
     if (!t) return;
     if (t.dataset.host) { closeMenu(); pickHost(t.dataset.host); return; }
-    if (t.dataset.tr) { closeMenu(); const tr = h.groups && Object.values(h.groups()).flat().find((x) => x.id === +t.dataset.tr); if (tr) h.pickTr(tr); }
+    if (t.dataset.tr) {
+      closeMenu();
+      const tr = Object.values(h.groups()).flat().find((item) => Number(item.id) === Number(t.dataset.tr));
+      if (tr) h.pickTr(tr);
+    }
     else if (t.dataset.q) { closeMenu(); pickQuality(+t.dataset.q); }
     else if (t.dataset.rate) { v.playbackRate = +t.dataset.rate; setP({ rate: +t.dataset.rate }); menu.innerHTML = menuHTML('set'); flash(`Скорость ${t.dataset.rate}×`); }
-    else if (t.dataset.ss) { setP({ subSize: +t.dataset.ss }); root.style.setProperty('--sub-scale', +t.dataset.ss); menu.innerHTML = menuHTML('set'); }
+    else if (t.dataset.ss) { setP({ subSize: +t.dataset.ss }); shell.style.setProperty('--sub-scale', +t.dataset.ss); menu.innerHTML = menuHTML('set'); }
   });
-  menu.addEventListener('change', (e) => { if (e.target.id === 'vpAuto') store.set('autoNext', e.target.checked); });
+  menu.addEventListener('change', (e) => { if (e.target.closest('[data-vp="auto"]')) store.set('autoNext', e.target.checked); });
   const outside = (e) => { if (menuKind && !e.target.closest('.vp-menu,[data-menu]')) closeMenu(); };
   document.addEventListener('pointerdown', outside, true);
 
   /* --- кнопки панели --- */
-  root.querySelector('.vp-ctrl').addEventListener('click', (e) => {
+  shell.querySelector('.vp-ctrl').addEventListener('click', (e) => {
     const m = e.target.closest('[data-menu]');
     if (m) return openMenu(m.dataset.menu);
     const a = e.target.closest('[data-a]');
@@ -470,7 +906,15 @@ export function makePlayer(root, h) {
     else if (act === 'cc') toggleSubs();
     else if (act === 'fs') fullscreen();
     else if (act === 'wide') { h.layout.toggleWide(); syncLayout(); }
-    else if (act === 'episodes') { h.layout.toggleEpisodes(); syncLayout(); }
+    else if (act === 'episodes') {
+      if (fsIn()) { toggleFsEpisodes(); }
+      else if (h.layout) {
+        // Док не широкий (обычно телефон): раскрываем и прокручиваем к списку серий под плеером.
+        h.layout.toggleEpisodes();
+        syncLayout();
+        if (!h.layout.isWide()) document.getElementById('watchEpisodes')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }
+    }
     else if (act === 'pip') (document.pictureInPictureElement ? document.exitPictureInPicture() : v.requestPictureInPicture()).catch(() => {});
   });
   q('.vp-volr').addEventListener('input', (e) => setVol(+e.target.value));
@@ -573,8 +1017,8 @@ export function makePlayer(root, h) {
     h.onFatal && h.onFatal(reason);
   }
 
-  function showMsg(html) { msgEl.innerHTML = html; msgEl.hidden = false; q('.vp-spin').hidden = true; root.classList.add('has-msg'); }
-  function hideMsg() { msgEl.hidden = true; msgEl.innerHTML = ''; root.classList.remove('has-msg'); }
+  function showMsg(html) { msgEl.innerHTML = html; msgEl.hidden = false; q('.vp-spin').hidden = true; shell.classList.add('has-msg'); }
+  function hideMsg() { msgEl.hidden = true; msgEl.innerHTML = ''; shell.classList.remove('has-msg'); }
 
   /* --- следующая серия --- */
   function upNext(label, auto) {
@@ -600,7 +1044,7 @@ export function makePlayer(root, h) {
   /* --- клавиатура (вызывается со страницы) --- */
   function key(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
-    const inPlayer = root.contains(document.activeElement);
+    const inPlayer = shell.contains(document.activeElement);
     switch (e.code) {
       case 'Space': case 'KeyK': toggle(); flash(v.paused ? 'Пауза' : 'Воспроизведение'); return true;
       case 'ArrowLeft': seekBy(-5); flash('−5 с'); return true;
@@ -615,7 +1059,11 @@ export function makePlayer(root, h) {
       case 'KeyS': if (!e.shiftKey) { seekBy(85); flash('+85 с'); return true; } return false;
       case 'Period': if (e.shiftKey) { v.playbackRate = Math.min(2, v.playbackRate + 0.25); flash(`Скорость ${v.playbackRate}×`); return true; } return false;
       case 'Comma': if (e.shiftKey) { v.playbackRate = Math.max(0.5, v.playbackRate - 0.25); flash(`Скорость ${v.playbackRate}×`); return true; } return false;
-      case 'Escape': if (menuKind) { closeMenu(); return true; } return false;
+      case 'Escape':
+        if (menuKind) { closeMenu(); return true; }
+        if (epPanelOpen) { closeFsEpisodes(true); return true; }
+        if (fsFallback) { exitFallback(); return true; }   // нативный fullscreen Escape гасит сам браузер
+        return false;
       default:
         if (/^Digit\d$/.test(e.code) && isFinite(v.duration)) { v.currentTime = v.duration * (+e.code.slice(5) / 10); return true; }
         return false;
@@ -625,6 +1073,7 @@ export function makePlayer(root, h) {
   drawVol(); drawPlay(); drawCC();
   return {
     video: v, key, setTitle, setLogo, showMsg, hideMsg, setSubs, upNext, flash,
+    el: shell,
     setTrName(name) { q('.vp-tr-name').textContent = name; },
     setNext(has) { btn('next').disabled = !has; },
     load(list, startAt, autoplay) {
@@ -646,14 +1095,38 @@ export function makePlayer(root, h) {
       setSubs(null);
     },
     loading() { hideMsg(); q('.vp-spin').hidden = false; },
-    destroy() {
+    destroy(keepFullscreen = false) {
+      // Отменяем «повисший» запрос: его then/catch увидит чужой fsPendingEl / устаревший fsReq и не тронет новый плеер.
+      fsReq++; fsPending = false; fsPendingEl = null; clearTimeout(fsWatchdog); fsUserExited = false;
+      if (fsFallback) {
+        if (keepFullscreen) {
+          // Смена серии того же тайтла: сохраняем режим/блокировку/data у владельца #vp, чтобы новый плеер
+          // вернул fallback без «мигания» прокрутки. onPlayerFsChange НЕ сигналим — страница остаётся в FS.
+          // Снимаем нейтрализацию предков и слушатели viewport, чтобы их заново выставил новый плеер.
+          fsFallback = false; fsVisual = false;
+          neutralizeRestore();
+          closeFsEpisodes(false);
+          shell.classList.remove('fs');
+          window.removeEventListener('resize', onViewportChange);
+          window.removeEventListener('orientationchange', onViewportChange);
+          if (window.visualViewport) window.visualViewport.removeEventListener('resize', onViewportChange);
+        } else {
+          // Настоящий выход/навигация: убираем всё у владельца и разблокируем страницу.
+          fsFallback = false; fsVisual = false;
+          delete root.dataset.vpFsFallback;
+          clearFallbackVisual();
+          h.layout?.onPlayerFsChange?.(false);
+        }
+      }
       dead = true; this.stop();
+      if (!keepFullscreen && fsNative()) {
+        Promise.resolve((document.exitFullscreen || document.webkitExitFullscreen).call(document)).catch(() => {});
+      }
       cancelSurfaceMotion(menu);
       clearTimeout(idleT); clearTimeout(upT); clearTimeout(flashT);
       document.removeEventListener('fullscreenchange', onFs);
       document.removeEventListener('webkitfullscreenchange', onFs);
       document.removeEventListener('pointerdown', outside, true);
-      if (fsEl() === root) document.exitFullscreen().catch(() => {});
     },
   };
 }

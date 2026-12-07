@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue';
 import { LIST_STATUS, cached, getAnime, loadRates, loggedIn, saveRate } from '../public/js/shiki.js';
-import { toast } from '../public/js/core.js';
+import { state, toast } from '../public/js/core.js';
 import { fullMotion } from '../public/js/motion-prefs.js';
 import { posterRate, refreshPosterRate } from './quick-anime-rate.js';
 
@@ -16,6 +16,8 @@ const feedback = shallowRef('');
 const issue = shallowRef(false);
 const rate = computed(() => card.value && posterRate(card.value.id));
 const disabled = computed(() => loading.value || saving.value || issue.value);
+const isYoruAccount = () => Boolean(state.me?.account?.login);
+const linkHref = () => (isYoruAccount() ? '#settings' : '/login');
 let source;
 let trigger;
 let sequence = 0;
@@ -190,8 +192,14 @@ onBeforeUnmount(() => {
               <p class="quick-status" role="status">{{ loading ? 'Загрузка списка…' : saving ? 'Сохраняем…' : feedback }}</p>
             </div>
             <div v-else class="quick-guest">
-              <p>Подключите Shikimori, чтобы менять список.</p>
-              <a class="btn ghost small" href="/auth/shikimori/login">Войти</a>
+              <template v-if="isYoruAccount()">
+                <p>Shikimori пока не подключён к аккаунту Yoru.</p>
+                <a class="btn ghost small" :href="linkHref()">Подключить в настройках</a>
+              </template>
+              <template v-else>
+                <p>Войдите в Yoru, чтобы менять свой список.</p>
+                <a class="btn ghost small" :href="linkHref()">Войти</a>
+              </template>
             </div>
           </div>
         </div>

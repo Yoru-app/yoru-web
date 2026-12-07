@@ -1,11 +1,8 @@
 <script setup>
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { mobileMenu } from '../public/js/menu.js';
 import { esc, ICON } from '../public/js/core.js';
 import { bindDropdown, closePopover } from '../public/js/ui.js';
-import { studio } from './interface-mode.js';
-
-const StudioSectionPicker = defineAsyncComponent(() => import('./studio/StudioSectionPicker.vue'));
 
 const props = defineProps({
   label: { type: String, required: true },
@@ -51,8 +48,6 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="section-picker">
-    <StudioSectionPicker v-if="studio" :items="items" :label="label" :model-value="modelValue" @update:model-value="select" />
-    <template v-else>
     <button ref="trigger" class="picker-trigger" :class="current?.className" type="button"
       :aria-label="current ? `${label}: ${current.name}` : label">
       <svg v-if="current?.icon" class="st-icon" viewBox="0 0 24 24" aria-hidden="true"><use :href="current.icon" /></svg>
@@ -70,7 +65,6 @@ onBeforeUnmount(() => {
         <small v-if="item.count">{{ item.count }}</small>
       </button>
     </div>
-    </template>
   </div>
 </template>
 

@@ -1,8 +1,9 @@
 <script setup>
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import BrandLogo from './BrandLogo.vue';
 import AppNavigation from './AppNavigation.vue';
 import NavItem from './NavItem.vue';
+import ThemeToggle from './ThemeToggle.vue';
 import ContinuePage from './ContinuePage.vue';
 import SchedulePage from './SchedulePage.vue';
 import CatalogPage from './CatalogPage.vue';
@@ -10,6 +11,7 @@ import HomePage from './HomePage.vue';
 import LibraryPage from './LibraryPage.vue';
 import WatchPage from './WatchPage.vue';
 import TitlePage from './TitlePage.vue';
+import CharacterPage from './CharacterPage.vue';
 import RowPage from './RowPage.vue';
 import SettingsPage from './SettingsPage.vue';
 import NotificationsPage from './NotificationsPage.vue';
@@ -27,9 +29,6 @@ import { animateMotion, reducedMotion } from '../public/js/interface-motion.js';
 import { retireView } from './motion.js';
 import { captureCover, enterWatchPage, unfoldCover } from './cover-motion.js';
 import { applyHoverMode } from '../public/js/motion-prefs.js';
-import { studio } from './interface-mode.js';
-
-const StudioHeader = defineAsyncComponent(() => import('./studio/StudioHeader.vue'));
 
 const route = shallowRef(readRoute());
 const activePage = computed(() => route.value.name);
@@ -45,7 +44,7 @@ const sideNavigation = useTemplateRef('sideNavigation');
 const coverRoute = shallowRef(null);
 const nativePages = {
   home: HomePage, catalog: CatalogPage, schedule: SchedulePage, library: LibraryPage,
-  settings: SettingsPage, notifications: NotificationsPage, watch: WatchPage, anime: TitlePage,
+  settings: SettingsPage, notifications: NotificationsPage, watch: WatchPage, anime: TitlePage, character: CharacterPage,
   row: RowPage, cont: ContinuePage,
 };
 let searchTimer;
@@ -219,6 +218,7 @@ function onProgress() {
 
 async function onVisible() {
   if (!ready.value || document.visibilityState !== 'visible') return;
+  if (state.guest) return; // гостю персональные данные недоступны
   await refreshAuth();
   try {
     const response = await fetch('/me', { cache: 'no-store' });
@@ -240,30 +240,39 @@ onMounted(async () => {
   document.addEventListener('keydown', onKeydown);
   document.addEventListener('visibilitychange', onVisible);
   try {
-    const response = await fetch('/config.json', { cache: 'no-store' });
-    if (response.status === 401) { location.href = '/login'; return; }
-    if (!response.ok) throw new Error('Не удалось загрузить настройки');
-    const config = await response.json();
-    state.me = config.me;
-    store.useUser(config.me.id);
-    applyHoverMode();
-    applyTheme();
+    // Публичный bootstrap грузим всегда. Персональный config — только для вошедших;
+    // гость видит главную/каталог/расписание/карточку и публичное описание серии.
+    const pub = await fetch('/public.json', { cache: 'no-store' });
+    let config = pub.ok ? await pub.json() : {};
+    let authed = false;
+    const personal = await fetch('/config.json', { cache: 'no-store' });
+    if (personal.ok) { config = await personal.json(); authed = true; }
     state.site = config.site || state.site;
     state.shikiOrigin = config.shiki || state.shikiOrigin;
-    state.auth = config.auth || state.auth;
+    state.auth = config.auth || { configured: false, loggedIn: false, expired: true, user: null, scope: '' };
+    state.guest = !authed;
+    if (authed && config.me) {
+      state.me = config.me;
+      store.useUser(config.me.id);
+    }
+    applyHoverMode();
+    applyTheme();
     applyMenu();
     applyBackground();
     applyMetadataIcons();
     applyCardSize();
     updateAccount();
-    if (state.auth.expired) {
-      toast('Shikimori просит войти снова', { label: 'Войти', run: () => { location.href = '/auth/shikimori/login'; } });
-    } else if (!token() && !sessionStorage.getItem('yoru.no365')) {
+    if (authed && state.auth.expired) {
+      const link = state.me?.account?.login ? '#settings' : '/login';
+      toast('Shikimori просит войти снова', { label: 'Войти', run: () => { location.href = link; } });
+    } else if (authed && !token() && !sessionStorage.getItem('yoru.no365')) {
       sessionStorage.setItem('yoru.no365', '1');
       toast('Чтобы смотреть видео, добавьте свой токен Anime365', { label: 'Настройки', run: () => { location.hash = 'settings'; } });
     }
-    if (loggedIn()) loadRates().catch(() => {});
-    await Promise.race([Promise.all([lib.syncProgress(), lib.syncPrefs()]), new Promise((resolve) => setTimeout(resolve, 1500))]);
+    if (authed) {
+      if (loggedIn()) loadRates().catch(() => {});
+      await Promise.race([Promise.all([lib.syncProgress(), lib.syncPrefs()]), new Promise((resolve) => setTimeout(resolve, 1500))]);
+    }
     syncRoute();
     ready.value = true;
   } catch { failed.value = true; }
@@ -287,13 +296,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <AppNavigation v-if="!studio && !horizontal" ref="sideNavigation" :active-page="activePage" :unread="unread" />
+  <AppNavigation v-if="!horizontal" ref="sideNavigation" :active-page="activePage" :unread="unread" :guest="state.guest" />
   <div class="main">
-    <StudioHeader v-if="studio" v-model="query" :active-page="activePage" :account="account" :unread="unread"
-      @search="submitSearch" @input="queueSearch" />
-    <header v-else ref="topbar" class="topbar">
+    <header ref="topbar" class="topbar">
       <BrandLogo v-if="horizontal" />
-      <AppNavigation v-if="horizontal" :active-page="activePage" :unread="unread" horizontal />
+      <AppNavigation v-if="horizontal" :active-page="activePage" :unread="unread" horizontal :guest="state.guest" />
       <form id="searchForm" class="search" role="search" @submit.prevent="submitSearch">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <label class="sr" for="q">Поиск аниме</label>
@@ -301,15 +308,21 @@ onUnmounted(() => {
           :placeholder="horizontal ? 'Поиск аниме' : 'Найти аниме: «Фрирен», «Магическая битва», «Re:Zero»'">
       </form>
       <NavItem v-if="horizontal" name="settings" :active="route.name === 'settings'" horizontal />
-      <a id="me" class="me" :class="{ guest: !account }" :href="account ? '#settings' : '/auth/shikimori/login'"
-        :title="account ? 'Аккаунт' : 'Shikimori просит войти снова'">
+      <ThemeToggle v-if="horizontal" horizontal />
+      <a id="me" class="me" :class="{ guest: !account }" :href="account ? '#settings' : '/login'"
+        :title="account ? 'Аккаунт' : 'Войти в Yoru'">
         <img v-if="account?.avatar" :src="imgSrc(account.avatar, state.shikiOrigin)" alt="">
         <span v-else-if="account" class="me-initial" aria-hidden="true">{{ account.nickname?.trim().charAt(0).toUpperCase() || 'Y' }}</span>
-        <span>{{ account?.nickname || 'Войти снова' }}</span>
+        <span>{{ account?.nickname || 'Войти' }}</span>
       </a>
     </header>
     <Transition name="route-shift" mode="out-in" @before-leave="leaveView" @before-enter="prepareView" @enter="enterView">
-      <component v-if="ready" :is="nativePages[route.name]" :key="pageKey(route)" ref="page" :route="route"
+      <section v-if="ready && state.guest && ['watch', 'library', 'cont', 'notifications', 'settings'].includes(route.name)" id="view" class="section">
+        <h1>Войдите через Shikimori</h1>
+        <p>Гостю доступны главная, каталог и страницы тайтлов. Для видео, списков и синхронизации нужен вход.</p>
+        <a class="btn primary" href="/login">Войти через Shikimori</a>
+      </section>
+      <component v-else-if="ready" :is="nativePages[route.name]" :key="pageKey(route)" ref="page" :route="route"
         v-bind="coverRoute && route.name === 'anime' ? { coverPreview: coverRoute.src }
           : coverRoute?.player && route.name === 'watch' ? { coverOpening: true } : {}" />
       <main v-else id="view" tabindex="-1">

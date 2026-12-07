@@ -1,7 +1,7 @@
 <script setup>
 import BrowseSkeleton from './BrowseSkeleton.vue';
 import { vContentMotion } from './motion.js';
-import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { errorBlock } from '../public/js/core.js';
 import { listAnimes } from '../public/js/shiki.js';
 import { animeFilterParams, catalog, hasAnimeFilters, resetCatalog } from './catalog.js';
@@ -10,10 +10,6 @@ import { vCardEntrance } from './card-entrance.js';
 import AnimeFilters from './AnimeFilters.vue';
 import CardSize from './CardSize.vue';
 import FilterSelect from './FilterSelect.vue';
-import { studio } from './interface-mode.js';
-
-const StudioCatalogToolbar = defineAsyncComponent(() => import('./studio/StudioCatalogToolbar.vue'));
-const catalogLayout = ref('grid');
 
 const orders = [['popularity', 'По популярности'], ['ranked', 'По оценке'], ['aired_on', 'По дате выхода'], ['name', 'По названию']];
 
@@ -74,18 +70,14 @@ defineExpose({ refresh });
       <h1 class="page-title">{{ catalog.search ? `Поиск: ${catalog.search}` : 'Каталог' }}</h1>
       <p class="page-sub">{{ catalog.search ? 'Ищем по названию на русском, английском и японском.' : 'Вся база Shikimori. Отфильтруйте по жанрам, типу и году.' }}</p>
       <AnimeFilters :filters="catalog" prefix="f" @change="Object.assign(catalog, $event)">
-        <StudioCatalogToolbar v-if="studio" v-model:order="catalog.order" v-model:layout="catalogLayout" :orders="orders"
-          :search="catalog.search" :can-reset="Boolean(catalog.search || hasAnimeFilters(catalog))" @reset="resetCatalog" />
-        <template v-else>
-          <FilterSelect v-if="!catalog.search" id="fOrder" v-model="catalog.order" :items="orders" default-value="popularity" :width="240" />
-          <button v-if="hasAnimeFilters(catalog) || catalog.search"
-            class="chips-more" type="button" @click="resetCatalog">Сбросить</button>
-          <span class="filters-sp"></span><CardSize />
-        </template>
+        <FilterSelect v-if="!catalog.search" id="fOrder" v-model="catalog.order" :items="orders" default-value="popularity" :width="240" />
+        <button v-if="hasAnimeFilters(catalog) || catalog.search"
+          class="chips-more" type="button" @click="resetCatalog">Сбросить</button>
+        <span class="filters-sp"></span><CardSize />
       </AnimeFilters>
     </div>
     <section class="section">
-      <div v-card-entrance="'catalog'" class="grid" :class="{ 'studio-result-list': studio && catalogLayout === 'list' }">
+      <div v-card-entrance="'catalog'" class="grid">
         <AnimeCard v-for="(anime, index) in items" :key="`${anime.id}-${index}`" :anime="anime" />
       </div>
       <BrowseSkeleton v-if="loading && !items.length" />

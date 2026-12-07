@@ -10,6 +10,7 @@ FROM node:22-alpine
 RUN apk add --no-cache su-exec
 WORKDIR /app
 COPY server.js ./
+COPY server ./server
 COPY public ./public
 COPY --from=build /app/dist ./dist
 COPY deploy/yoru-entrypoint.sh /usr/local/bin/yoru-entrypoint.sh

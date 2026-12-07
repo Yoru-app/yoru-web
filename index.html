@@ -3,16 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#141020">
+<title>Yoru — аниме-портал</title>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
-<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon-180.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<title>Yoru — аниме онлайн</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Yoru">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;600;700;800&display=swap" rel="stylesheet">
+<script>
+  (function () {
+    var root = document.documentElement;
+    root.dataset.interface = 'classic';
+    var scheme = 'dark';
+    try {
+      var raw = localStorage.getItem('colorScheme');
+      if (raw === 'light' || raw === 'dark') scheme = raw;
+      else if (raw) { var parsed = JSON.parse(raw); if (parsed === 'light' || parsed === 'dark') scheme = parsed; }
+    } catch (e) { /* storage недоступен */ }
+    root.dataset.colorScheme = scheme;
+    var theme = 'web';
+    try {
+      var saved = localStorage.getItem('yoru.theme');
+      var id = saved == null ? null : JSON.parse(saved);
+      if (id === 'db') { theme = 'web'; try { localStorage.setItem('yoru.theme', JSON.stringify('web')); } catch (e) {} }
+      else if (['web', 'mobile', 'tv', 'desktop'].indexOf(id) !== -1) theme = id;
+    } catch (e) { /* ignore */ }
+    root.dataset.theme = theme;
+  })();
+</script>
 </head>
 <body>
 <div id="app"></div>

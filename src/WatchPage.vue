@@ -1,6 +1,6 @@
 <script setup>
 import { vActiveIndicator, vContentMotion } from './motion.js';
-import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { epWord, errorBlock, state, store } from '../public/js/core.js';
 import { renderWatch } from '../public/js/views/watch.js';
 import { KIND } from '../public/js/player.js';
@@ -12,8 +12,86 @@ const screen = shallowRef(null);
 const error = shallowRef(null);
 const wide = shallowRef(store.get('watchWide', false));
 const episodesOpen = shallowRef(false);
+const fullscreen = shallowRef(false);
+const kindsSeg = ref(null);
 let active = true;
 let sequence = 0;
+
+function label(episode) {
+  return epShort(episode) || epLabel(episode);
+}
+function titleOf(episode) {
+  return episode?.episodeTitle || episode?.episodeFull || epLabel(episode) || '';
+}
+
+const KIND_SHORT = { voice: 'Dub', sub: 'Sub', raw: 'Orig' };
+const kindButtons = computed(() => (screen.value?.kinds || []).map((kind) => ({
+  kind,
+  full: KIND[kind] || kind,
+  short: KIND_SHORT[kind] || KIND[kind] || kind,
+  count: screen.value?.groups[kind]?.length || 0,
+})));
+
+watch([kindsSeg, kindButtons], ([seg], _, onCleanup) => {
+  if (!seg) return;
+  const mobile = matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1100px)');
+  let frame = 0;
+  let observing = true;
+  function measure() {
+    frame = 0;
+    if (!mobile.matches) {
+      delete seg.dataset.fit;
+      return;
+    }
+    const buttons = [...seg.querySelectorAll('button[data-kind]')];
+    const style = getComputedStyle(seg);
+    const inset = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    const gaps = Math.max(0, buttons.length - 1) * (parseFloat(style.columnGap) || 0);
+    for (const fit of ['full', 'compact', 'short']) {
+      seg.dataset.fit = fit;
+      const required = buttons.reduce((width, button) => width + button.getBoundingClientRect().width, gaps);
+      if (required <= seg.clientWidth - inset + 0.5) break;
+    }
+  }
+  function schedule() {
+    if (observing && !frame) frame = requestAnimationFrame(measure);
+  }
+  const resize = new ResizeObserver(schedule);
+  resize.observe(seg);
+  resize.observe(seg.parentElement);
+  mobile.addEventListener('change', schedule);
+  document.fonts?.ready.then(schedule);
+  schedule();
+  onCleanup(() => {
+    observing = false;
+    cancelAnimationFrame(frame);
+    resize.disconnect();
+    mobile.removeEventListener('change', schedule);
+  });
+}, { flush: 'post' });
+
+// Данные для панели серий внутри полноэкранного плеера и для обычного дока.
+function episodesData() {
+  const data = screen.value;
+  if (!data) return null;
+  return {
+    aid: props.route.aid,
+    countLabel: epWord(data.episodes.length),
+    items: data.episodes.map(({ episode, percent, seen }) => ({
+      id: episode.id,
+      label: label(episode),
+      title: titleOf(episode),
+      current: episode.id === props.route.eid,
+      seen: !!seen,
+      percent: percent || 0,
+    })),
+  };
+}
+function pickEpisode(eid) {
+  if (!eid || eid === props.route.eid) return;
+  state.forcePlay = true;
+  location.hash = `watch-${props.route.aid}-${eid}`;
+}
 
 function toggleWide() {
   wide.value = !wide.value;
@@ -32,27 +110,27 @@ function closeEpisodes(focusBack = false) {
   if (focusBack) host.value?.querySelector('[data-a="episodes"]')?.focus({ preventScroll: true });
 }
 function onOutside(event) {
+  if (fullscreen.value) return;
   if (episodesOpen.value && !event.target.closest('.side, [data-a="episodes"]')) closeEpisodes();
 }
 function onEscape(event) {
-  if (event.key === 'Escape' && episodesOpen.value) {
+  if (event.key === 'Escape' && episodesOpen.value && !fullscreen.value) {
     event.preventDefault();
     closeEpisodes(true);
   }
 }
 
-function cleanup() {
+function cleanup(keepFullscreen = false) {
   const dispose = state.cleanup;
   state.cleanup = null;
-  if (dispose) dispose();
+  if (dispose) dispose(keepFullscreen);
 }
 
 async function refresh() {
   const request = ++sequence;
   try {
-    cleanup();
+    cleanup(!!screen.value);
     error.value = null;
-    screen.value = null;
     await renderWatch(props.route.aid, props.route.eid, host.value, async (data) => {
       if (!active || request !== sequence) return false;
       screen.value = data;
@@ -64,6 +142,9 @@ async function refresh() {
       toggleWide,
       toggleEpisodes,
       closeEpisodes,
+      episodesData,
+      onEpisodePick: pickEpisode,
+      onPlayerFsChange: (on) => { fullscreen.value = on; },
     });
   } catch (cause) {
     if (active && request === sequence) error.value = cause;
@@ -75,10 +156,12 @@ onMounted(() => {
   window.scrollTo({ top: 0, behavior: 'instant' });
   refresh();
 });
+watch(() => props.route.eid, refresh);
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onOutside);
   document.removeEventListener('keydown', onEscape);
   active = false;
+  // Плеер: сохранение прогресса и выход из fullscreen делает player.destroy() внутри cleanup.
   cleanup();
 });
 </script>
@@ -86,16 +169,14 @@ onBeforeUnmount(() => {
 <template>
   <main v-content-motion id="view" ref="host" data-page="watch" :data-cover-opening="coverOpening ? '' : undefined" tabindex="-1">
     <div v-if="error" v-html="errorBlock(error)" @click="(event) => event.target.closest('[data-retry-route]') && refresh()"></div>
-    <div v-else-if="!screen" class="watch watch-loading" :class="{ 'watch-wide': wide }" role="status">
-      <div>
-        <span class="sr">Загружаем серию</span>
-        <div class="watch-placeholder skel" aria-hidden="true"></div>
-      </div>
-    </div>
-    <div v-else class="watch" :class="{ 'watch-wide': wide }">
+    <div class="watch" :class="{ 'watch-wide': wide, 'watch-loading': !screen }">
       <div>
         <div id="vp"></div>
-        <div class="watch-bar">
+        <div v-if="!screen && !error" role="status">
+          <span class="sr">Загрузка плеера</span>
+          <div class="watch-placeholder skel" aria-hidden="true"></div>
+        </div>
+        <div v-if="screen" class="watch-bar">
           <div>
             <a class="watch-series" :href="`#anime-${route.aid}`">{{ screen.anime.title }}</a>
             <h1 class="watch-ep">{{ epLabel(screen.episode) }}</h1>
@@ -107,20 +188,21 @@ onBeforeUnmount(() => {
               :aria-disabled="!screen.next || undefined">Следующая</a>
           </div>
         </div>
-        <div class="panel">
+        <div v-if="screen" class="panel">
           <template v-if="screen.kinds.length">
-            <div v-active-indicator id="kinds" class="seg" role="group" aria-label="Тип перевода">
-              <button v-for="kind in screen.kinds" :key="kind" type="button" :data-kind="kind" :aria-pressed="kind === screen.kind">
-                {{ KIND[kind] }}<small>{{ screen.groups[kind].length }}</small>
+            <div ref="kindsSeg" v-active-indicator id="kinds" class="seg" role="group" aria-label="Тип озвучки">
+              <button v-for="button in kindButtons" :key="button.kind" type="button" :data-kind="button.kind" :aria-pressed="button.kind === screen.kind"
+                :aria-label="[button.full, button.count].join(', ')">
+                <span class="seg-label-full">{{ button.full }}</span><span class="seg-label-short" aria-hidden="true">{{ button.short }}</span><small>{{ button.count }}</small>
               </button>
             </div>
-            <div id="trList" class="tr-list" role="group" aria-label="Перевод"></div>
+            <div id="trList" class="tr-list" role="group" aria-label="Переводы"></div>
           </template>
-          <p v-else style="margin:0;color:var(--muted)">У этой серии пока нет переводов.</p>
+          <p v-else style="margin:0;color:var(--muted)">У этого эпизода пока нет переводов.</p>
         </div>
       </div>
       <Transition name="drawer-shift">
-      <aside v-show="!wide || episodesOpen" :inert="wide && !episodesOpen" id="watchEpisodes" class="side" aria-label="Список серий">
+      <aside v-if="screen" v-show="!wide || episodesOpen" :inert="wide && !episodesOpen" id="watchEpisodes" class="side" aria-label="Список серий">
         <div class="side-head"><h2>Серии</h2><p>{{ epWord(screen.episodes.length) }}</p>
           <button v-if="wide" class="icon-btn episode-close" type="button" aria-label="Закрыть список серий" @click="closeEpisodes(true)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
@@ -132,7 +214,7 @@ onBeforeUnmount(() => {
             <b>{{ epShort(episode) }}</b>
             <span>
               {{ episode.episodeTitle || episode.episodeFull || epLabel(episode) }}
-              <small>{{ seen ? 'Просмотрено' : percent ? `Остановились на ${percent}%` : '' }}</small>
+              <small>{{ seen ? 'Просмотрено' : percent ? `Остановлено на ${percent}%` : '' }}</small>
               <div v-if="percent && !seen" class="bar"><i :style="{ width: `${percent}%` }"></i></div>
             </span>
           </a>
@@ -144,6 +226,14 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+#kinds .seg-label-short { display: none; }
+@media (max-width: 760px), (pointer: coarse) and (max-width: 1100px) {
+  #kinds { box-sizing: border-box; max-width: 100%; flex-wrap: nowrap; overflow-x: auto; }
+  #kinds button { flex: 0 0 auto; white-space: nowrap; padding-inline: 12px; }
+  #kinds[data-fit="compact"] button, #kinds[data-fit="short"] button { font-size: 12px; }
+  #kinds[data-fit="short"] .seg-label-full { display: none; }
+  #kinds[data-fit="short"] .seg-label-short { display: inline; }
+}
 .ep-nav [aria-disabled="true"] { opacity: .4; pointer-events: none; }
 .watch { position: relative; width: 100%; }
 :global(body.menu-h .watch) { padding-top: 1vw; }

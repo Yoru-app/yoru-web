@@ -25,7 +25,9 @@ export async function renderCont(aid, n) {
 }
 
 export async function renderWatch(aid, eid, host, paint, layout) {
-  const isCurrent = () => view() === host && window.yoruRoute().aid === aid && window.yoruRoute().eid === eid;
+  // Признак хоста: сам узел (живой DOM плеера), а не элемент #view — при seamless-смене серии #view может пересоздаться.
+  const hostId = host.dataset.watchHost || (host.dataset.watchHost = 'watch-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
+  const isCurrent = () => view()?.dataset.watchHost === hostId && window.yoruRoute().aid === aid && window.yoruRoute().eid === eid;
   // что смотрели на других устройствах (позиции и озвучка) — параллельно с загрузкой серии
   const pulledTitle = lib.pullTitle(aid);
   const [anime, s, ep] = await Promise.all([getAnime(aid), seriesByMal(aid), getEpisode365(eid)]);
@@ -104,7 +106,7 @@ export async function renderWatch(aid, eid, host, paint, layout) {
   }
   // переход к следующей серии из плеера запускает её сразу, даже если автозапуск выключен
   const goNext = () => { if (next) { state.forcePlay = true; location.hash = `watch-${aid}-${next.id}`; } };
-  const player = makePlayer($('#vp'), {
+  const player = makePlayer(host.querySelector('#vp'), {
     layout,
     groups: () => groups,
     cur: () => cur,
@@ -140,17 +142,18 @@ export async function renderWatch(aid, eid, host, paint, layout) {
   logoOf(aid).then((url) => { if (url && isCurrent()) player.setLogo(imgSrc(url), anime.title); });
 
   const onKey = (e) => {
-    if (e.target.closest('input,select,textarea')) return;
+    if (e.target.closest('input,select,textarea') || (e.code !== 'Escape' && e.target.closest('.vp-ep-panel'))) return;
     if (e.shiftKey && e.code === 'KeyN' && next) { location.hash = `watch-${aid}-${next.id}`; return; }
     if (e.shiftKey && e.code === 'KeyP' && prev) { location.hash = `watch-${aid}-${prev.id}`; return; }
     if (e.target.closest('a,button') && (e.code === 'Space' || e.code === 'Enter') && !e.target.closest('.vp')) return;
     if (player.key(e)) e.preventDefault();
   };
   document.addEventListener('keydown', onKey);
-  state.cleanup = () => {
+  state.cleanup = (keepFullscreen = false) => {
+    playSeq++;
     const v = player.video;
     if (v.duration && v.currentTime > 5) lib.saveProgress(eid, v.currentTime, v.duration);
-    player.destroy();
+    player.destroy(keepFullscreen);
     document.removeEventListener('keydown', onKey);
   };
 
@@ -247,7 +250,7 @@ export async function renderWatch(aid, eid, host, paint, layout) {
       } catch { player.setSubs(null); }
     }
   }
-  $('#vp').addEventListener('click', (e) => { if (e.target.closest('[data-retry]')) play(player.video.currentTime, true); });
+  player.el.addEventListener('click', (e) => { if (e.target.closest('[data-retry]')) play(player.video.currentTime, true); });
   const autoStart = state.forcePlay || store.get('autoplay', false);
   state.forcePlay = false;
   play(0, autoStart);

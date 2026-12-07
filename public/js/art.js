@@ -102,6 +102,22 @@ function replaceArtwork(img, next, ready) {
 export const bannerOf = (id) => { ensureCache(); return (art.get(+id) || {}).b || null; };
 export const coverOf = (id) => { ensureCache(); return coverSource() === 'anilist' ? (art.get(+id) || {}).c || null : null; };
 
+// Обложка-портрет из AniList для мобильного фона большого блока: нужна, когда у гостя нет
+// собственного постера (REST Shikimori для гостя отдаёт карточку без картинок). Узкий
+// отдельный кэш — не трогает общий art-кэш, coverSource и данные постеров десктопа.
+const heroCovers = new Map();
+export const heroCoverOf = (id) => heroCovers.get(+id) || null;
+export async function loadHeroCovers(ids) {
+  const need = [...new Set(ids.map(Number))].filter((id) => id && !heroCovers.has(id));
+  for (let i = 0; i < need.length; i += 50) {
+    const part = need.slice(i, i + 50);
+    try {
+      const j = await (await fetch(`/art?ids=${part.join(',')}&banner=all&cover=anilist`)).json();
+      part.forEach((id) => heroCovers.set(id, (j[id] && j[id].c) || null));
+    } catch { part.forEach((id) => heroCovers.set(id, null)); }
+  }
+}
+
 // Логотип названия (TMDB) — для плеера и большого блока. null, если TMDB не настроен или логотипа нет.
 const logos = new Map();
 export const logoCached = (id) => logos.get(+id);

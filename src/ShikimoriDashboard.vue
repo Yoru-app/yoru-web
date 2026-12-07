@@ -1,12 +1,14 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, shallowRef, useId } from 'vue';
 import { imgSrc, relTime, state } from '../public/js/core.js';
-import { hasScope, loadRates, loggedIn, rates, rest } from '../public/js/shiki.js';
+import { hasScope, loadRates, loggedIn, logout, rates, rest } from '../public/js/shiki.js';
 import ShikimoriActivity from './ShikimoriActivity.vue';
 import ShikimoriStats from './ShikimoriStats.vue';
 
 const account = state.auth.user || state.me || {};
 const connected = loggedIn();
+const yoruAccount = Boolean(state.me?.account?.login);
+const linkHref = yoruAccount ? '#settings' : '/login';
 const profile = shallowRef(account);
 const avatarFailed = shallowRef(false);
 const entries = shallowRef(connected && rates.owner === `u${account.id}` && rates.list ? [...rates.list] : null);
@@ -109,7 +111,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div class="shiki-ticket">
-        <a class="btn ghost small shiki-logout" href="/logout">Выйти</a>
+        <button class="btn ghost small shiki-logout" type="button" @click="logout">Выйти</button>
         <a v-if="nickname" class="shiki-profile-link" :href="profileUrl" target="_blank" rel="noopener noreferrer">
           Профиль Shikimori
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -155,8 +157,8 @@ onBeforeUnmount(() => {
       <button class="shiki-action" type="button" :disabled="loading || profileLoading" @click="retry">Повторить</button>
     </div>
     <div v-if="!connected" class="shiki-tile shiki-feedback">
-      <p>Войдите через Shikimori, чтобы увидеть статистику списка.</p>
-      <a class="shiki-action" href="/auth/shikimori/login">Войти снова</a>
+      <p>{{ yoruAccount ? 'Подключите Shikimori в настройках аккаунта, чтобы увидеть статистику списка.' : 'Войдите в Yoru, чтобы увидеть статистику списка Shikimori.' }}</p>
+      <a class="shiki-action" :href="linkHref">{{ yoruAccount ? 'Подключить Shikimori' : 'Войти в Yoru' }}</a>
     </div>
 
     <footer class="shiki-footer">

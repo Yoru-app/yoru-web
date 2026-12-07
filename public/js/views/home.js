@@ -1,8 +1,8 @@
 // Главная: хиро (онгоинги / новые серии из списка / досмотреть) и ряды, которые включаются в настройках.
 import { gsap } from 'gsap';
-import { $, $$, esc, store, state, view, untilText, ICON, toast, relTime, parseDate, imgSrc } from '../core.js';
+import { $, $$, esc, hue, store, state, view, untilText, ICON, toast, relTime, parseDate, imgSrc } from '../core.js';
 import { listAnimes, getAnime, loadRates, rates, loggedIn, canEdit, hydratePosters, recommendations, KIND, saveRate, rateOf, listLabel, getAnimesByIds } from '../shiki.js';
-import { loadBanners, bannerOf, posterHTML, logosFor, logoCached } from '../art.js';
+import { loadBanners, bannerOf, posterHTML, posterArtwork, heroCoverOf, loadHeroCovers, logosFor, logoCached } from '../art.js';
 import { freshTranslations, lib } from '../api365.js';
 import { FITS, ALIGNS, watchFit, pendingAttr, bannerLook } from '../fitart.js';
 import { animeCard, wideCard, section, row, statusLine } from '../components.js';
@@ -100,6 +100,7 @@ export const heroLook = () => ({
 let unwatchHero = () => {};
 function layoutHero() {
   unwatchHero();
+  if (isMobileHero()) return;
   const media = $('#hero .hero-media:not(.hero-media-outgoing)');
   unwatchHero = watchFit(media, media && media.querySelector('img.hero-bn:not(.blur)'), heroLook);
 }
@@ -183,6 +184,10 @@ async function heroSourceItems(source) {
 }
 
 /* ---------- хиро ---------- */
+// Мобильный большой блок: фон — постер тайтла, миниатюры выбора — широкие баннеры.
+// Планшет/десктоп сохраняют обычный вид (баннер на фоне, постеры в миниатюрах).
+const heroMobile = matchMedia('(max-width:760px)');
+const isMobileHero = () => heroMobile.matches;
 // Название целиком: уменьшаем шрифт, пока текст не влезет в отведённую высоту блока
 function heroTitle(a) {
   const logo = heroLook().logo ? logoCached(a.id) : null;
@@ -216,7 +221,6 @@ function heroMetaHTML(a) {
 function fitTitle(el) {
   if (!el || el.classList.contains('is-logo')) return;
   el.style.fontSize = '';
-  if (document.documentElement.dataset.interface === 'studio') return;
   const inner = el.firstElementChild || el;
   let size = parseFloat(getComputedStyle(el).fontSize);
   const min = innerWidth < 760 ? 22 : 26;
@@ -278,20 +282,60 @@ function moveHeroHighlight(picker, index, animate) {
     .to(highlight, { x: position.x, scaleX: 1, scaleY: 1, duration: .25, ease: 'back.out(1.25)' }, travel);
 }
 
-function drawHero(i) {
+// Фон большого блока. Десктоп: баннер (без него — размытый постер). Мобильный: сам постер,
+// без баннера — постер размыт, и только если постера нет вовсе — баннер.
+function heroMediaHTML(a, b) {
+  const poster = a.posterBig || a.poster;
+  if (isMobileHero()) {
+    if (poster) { const { src } = posterArtwork(a, true); return `<img class="hero-bn hero-bn-mobile" src="${esc(src)}" alt="">`; }
+    // Своего постера нет (гостевой REST Shikimori без картинок) — портретная обложка AniList.
+    const cover = heroCoverOf(a.id);
+    if (cover) return `<img class="hero-bn hero-bn-mobile" src="${esc(imgSrc(cover))}" alt="">`;
+    // Запасной вариант — баннер, и только потом пусто.
+    if (b) return `<img class="hero-bn" src="/img?u=${encodeURIComponent(b)}" alt="">`;
+    return '';
+  }
+  if (b) return `<img class="hero-bn${pendingAttr(heroLook())}" src="/img?u=${encodeURIComponent(b)}" alt="">`;
+  if (poster) return `<img class="hero-bn blur" src="/img?u=${encodeURIComponent(poster)}" alt="">`;
+  return '';
+}
+
+// Миниатюра выбора. Десктоп: постер (2:3). Мобильный: широкий баннер, без него — постер/заглушка.
+function heroPickHTML(h, j, current) {
+  const header = `<button class="hero-pick" type="button" aria-current="${current}" data-hero="${j}" aria-label="${esc(h.anime.title)}">`;
+  if (isMobileHero()) {
+    const b = bannerOf(h.anime.id);
+    if (b) return `${header}<img class="hero-pick-img" src="${esc(imgSrc(b))}" alt="" loading="lazy" decoding="async"></button>`;
+    // Нет баннера — портретная обложка AniList (для гостя без постера), затем постер и заглушка.
+    const cover = heroCoverOf(h.anime.id);
+    if (cover) return `${header}<img class="hero-pick-img" src="${esc(imgSrc(cover))}" alt="" loading="lazy" decoding="async"></button>`;
+    const poster = h.anime.posterBig || h.anime.poster;
+    if (poster) return `${header}<img class="hero-pick-img blur" src="${esc(imgSrc(poster))}" alt="" loading="lazy" decoding="async"></button>`;
+    return `${header}<div class="ph" style="--h:${hue(h.anime.id)}"></div></button>`;
+  }
+  return `${header}${posterHTML(h.anime)}</button>`;
+}
+
+function drawHero(i, instant = false) {
   const el = $('#hero');
   if (!el || !heroList[i]) return;
   const entry = heroList[i];
   const { anime: a, details, kicker, href, cta } = entry;
   const b = bannerOf(a.id);
+  const poster = a.posterBig || a.poster;
+  const mobile = isMobileHero();
+  // На мобильном фон — портрет: свой постер или (для гостя) обложка AniList.
+  const portraitBg = mobile && !!(poster || heroCoverOf(a.id));
   const r = rateOf(a.id);
   const previous = heroIndex;
-  const sliding = fullMotion();
+  const sliding = fullMotion() && !instant;
   heroIndex = i;
-  el.classList.toggle('has-banner', !!b);
+  // «has-banner» управляет затемнением: на мобильном портрет — усиленный градиент снизу
+  el.classList.toggle('has-banner', mobile ? !!(b && !portraitBg) : !!b);
+  el.classList.toggle('has-poster-bg', portraitBg);
   const content = document.createElement('template');
   content.innerHTML = `
-    <div class="hero-media">${b ? `<img class="hero-bn${pendingAttr(heroLook())}" src="/img?u=${encodeURIComponent(b)}" alt="">` : (a.posterBig || a.poster) ? `<img class="hero-bn blur" src="/img?u=${encodeURIComponent(a.posterBig || a.poster)}" alt="">` : ''}</div>
+    <div class="hero-media">${heroMediaHTML(a, b)}</div>
     <div class="hero-inner hero-swap">
       <div class="hero-text">
         <p class="hero-kicker">${heroKickerHTML(kicker, details || a)}</p>
@@ -299,17 +343,29 @@ function drawHero(i) {
         <p class="hero-meta-line" id="heroMeta">${heroMetaHTML(details || a)}</p>
         <p class="hero-desc" id="heroDesc">${esc(details?.description || a.description || '')}</p>
         <div class="hero-actions">
-          <a class="btn primary" href="${href}">${ICON.play}${esc(cta)}</a>
+          <a class="btn primary hero-play" href="${href}" aria-label="${esc(cta)}">${ICON.play}<span class="hero-play-text">${esc(cta)}</span></a>
           <a class="btn ghost" href="#anime-${a.id}">Подробнее</a>
           ${loggedIn() ? (r ? `<a class="btn ghost" href="#anime-${a.id}">${esc(listLabel(r.status))}</a>` : canEdit() ? `<button class="btn ghost" type="button" id="heroPlan">${ICON.plus}Запланировать</button>` : '') : ''}
         </div>
       </div>
-      ${b ? '' : `<a class="hero-poster" href="#anime-${a.id}" aria-label="${esc(a.title)}" aria-keyshortcuts="Shift+F10" data-poster-id="${+a.id}" data-poster-title="${esc(a.title)}">${posterHTML(a, true)}</a>`}
+      ${!mobile && !b ? `<a class="hero-poster" href="#anime-${a.id}" aria-label="${esc(a.title)}" aria-keyshortcuts="Shift+F10" data-poster-id="${+a.id}" data-poster-title="${esc(a.title)}">${posterHTML(a, true)}</a>` : ''}
     </div>
     ${heroList.length > 1 ? `<div class="hero-picker" role="group" aria-label="Другие тайтлы">${heroList.map((h, j) =>
-      `<button class="hero-pick" type="button" aria-current="${j === i}" data-hero="${j}" aria-label="${esc(h.anime.title)}">${posterHTML(h.anime)}</button>`).join('')}</div>` : ''}`;
+      heroPickHTML(h, j, j === i)).join('')}</div>` : ''}`;
   const picker = $('.hero-picker', el);
-  if (picker) {
+  if (instant) {
+    // Смена брейкпоинта: переодеть фон и миниатюры сразу, без анимации перелистывания.
+    heroSlides.get(el)?.();
+    heroSlides.delete(el);
+    $('.hero-media-outgoing', el)?.remove();
+    el.replaceChildren(content.content);
+    $$('[data-hero]', el).forEach((button) => {
+      button.onclick = () => {
+        const index = +button.dataset.hero;
+        if (index !== heroIndex) drawHero(index);
+      };
+    });
+  } else if (picker) {
     // Меняем только большой баннер и текст. Лента сохраняет DOM, фокус и scrollLeft.
     const incoming = content.content.querySelector('.hero-inner');
     incoming.classList.remove('hero-swap');
@@ -320,7 +376,7 @@ function drawHero(i) {
       $('.hero-media-outgoing', el)?.remove();
       const outgoing = $('.hero-media', el);
       const media = content.content.querySelector('.hero-media');
-      if (reducedMotion.matches) outgoing.replaceWith(media);
+      if (instant || reducedMotion.matches) outgoing.replaceWith(media);
       else {
         outgoing.classList.add('hero-media-outgoing');
         outgoing.before(media);
@@ -555,7 +611,19 @@ export function mountHome(host, prefs, refresh) {
   // хиро
   const heroP = prefs.heroOn ? heroItems(prefs.hero).catch(() => []) : Promise.resolve(null);
   if (prefs.heroOn) heroP.then(async (items) => {
-    await Promise.all([loadBanners(items.map((x) => x.anime.id)), heroLook().logo ? logosFor(items.map((x) => x.anime.id)) : null]);
+    // Постеры нужны и для мобильного фона, и для миниатюр: гостевой список с Shikimori
+    // (REST) приходит без картинок — догружаем их по id.
+    await Promise.all([
+      loadBanners(items.map((x) => x.anime.id)),
+      items.some((x) => !x.anime.poster && !x.anime.posterBig) ? hydratePosters(items).catch(() => {}) : null,
+      heroLook().logo ? logosFor(items.map((x) => x.anime.id)) : null,
+    ]);
+    // На телефоне фон — портрет. Если постер так и не нашёлся (гостевой REST без картинок),
+    // отдельно берём публичную портретную обложку AniList. Только мобильный хиро.
+    if (isMobileHero()) {
+      const noPortrait = items.filter((x) => !x.anime.poster && !x.anime.posterBig).map((x) => x.anime.id);
+      if (noPortrait.length) await loadHeroCovers(noPortrait).catch(() => {});
+    }
     if (!isCurrent()) return;
     heroList = items;
     if (items.length) drawHero(0); else $('#hero', host).hidden = true;
@@ -614,6 +682,20 @@ export function mountHome(host, prefs, refresh) {
   }
   const onRates = () => { if (isCurrent()) { const cur = $('.hero-pick[aria-current="true"]', host); drawHero(cur ? +cur.dataset.hero : 0); } };
   window.addEventListener('yoru:rates', onRates);
+  // Переход через брейкпоинт 760px на живом экране: мобильный и десктопный вид хиро
+  // используют разные картинки, поэтому переодеваем блок на месте.
+  const onHeroBreakpoint = () => {
+    if (!isCurrent() || !heroList.length || !$('#hero', host)) return;
+    const mobile = isMobileHero();
+    const noPortrait = mobile ? heroList.filter((x) => !x.anime.poster && !x.anime.posterBig && !heroCoverOf(x.anime.id)).map((x) => x.anime.id) : [];
+    drawHero(Math.max(0, heroIndex), true);
+    if (noPortrait.length) loadHeroCovers(noPortrait).catch(() => {}).then(() => {
+      // Пока грузились обложки, могли листнуть слайд или вернуться на десктоп:
+      // перерисовываем только текущую страницу/режим и текущий слайд, не откатывая назад.
+      if (isCurrent() && isMobileHero() && heroList.length) drawHero(Math.max(0, heroIndex), true);
+    });
+  };
+  heroMobile.addEventListener('change', onHeroBreakpoint);
   const dispose = () => {
     active = false;
     const hero = $('#hero', host);
@@ -623,6 +705,7 @@ export function mountHome(host, prefs, refresh) {
     entrances.dispose();
     rowCleanups.forEach((cleanup) => cleanup());
     window.removeEventListener('yoru:rates', onRates);
+    heroMobile.removeEventListener('change', onHeroBreakpoint);
     unwatchHero();
   };
   return dispose;

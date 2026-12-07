@@ -4,12 +4,15 @@ export const themes = [
   ['web', 'Yoru Web'],
   ['mobile', 'Yoru Mobile'],
   ['tv', 'Yoru TV'],
-  ['db', 'Yoru DB'],
   ['desktop', 'Yoru Desktop'],
 ];
 
 export function savedTheme() {
   const id = store.get('theme', 'web');
+  if (id === 'db') {
+    store.set('theme', 'web');
+    return 'web';
+  }
   return themes.some(([key]) => key === id) ? id : 'web';
 }
 

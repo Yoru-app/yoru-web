@@ -1,0 +1,97 @@
+/* Мобильный большой блок на главной: фон — постер тайтла, миниатюры выбора — широкие баннеры.
+   Только @media (max-width:760px); десктоп и планшет остаются как в public/app.css.
+   Префикс #hero поднимает специфичность выше базовых правил app.css. */
+
+@media (max-width: 760px) {
+  /* Постер как фон: кроп по центру, без размытия (это не «нет баннера», а осознанный фон) */
+  #hero .hero-media img.hero-bn-mobile {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+    filter: none;
+    transform: none;
+  }
+
+  /* Под постером затемняем сильнее снизу: текст должен читаться */
+  #hero.has-poster-bg::after {
+    background:
+      linear-gradient(180deg,
+        color-mix(in srgb, var(--night) 36%, transparent) 0%,
+        color-mix(in srgb, var(--night) 10%, transparent) 22%,
+        color-mix(in srgb, var(--night) 62%, transparent) 58%,
+        var(--night) 100%),
+      linear-gradient(90deg,
+        color-mix(in srgb, var(--night) 82%, transparent) 0%,
+        color-mix(in srgb, var(--night) 40%, transparent) 55%,
+        transparent 100%);
+  }
+
+  /* Миниатюры выбора — баннерные карточки 16:9, а не вертикальные постеры */
+  #hero .hero-picker {
+    height: auto;
+    gap: 10px;
+    margin-top: 18px;
+    /* внутренний отступ со всех сторон: обводка активной миниатюры (и «плывущий» highlight)
+       не должна обрезаться сверху/снизу/по краям; отрицательные поля гасят сдвиг ленты */
+    margin-inline: -8px;
+    padding: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-padding-inline: 8px;
+  }
+
+  #hero .hero-pick {
+    position: relative;
+    width: clamp(118px, 36vw, 152px);
+    height: auto;
+    aspect-ratio: 16 / 9;
+    flex: none;
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--night-2);
+    outline-offset: 2px;
+  }
+
+  /* Плывущий highlight повторяет геометрию миниатюры и её отступ, чтобы обводка целиком
+     помещалась в padding ленты и не срезалась ни в обычном, ни в sliding-режиме */
+  #hero .hero-picker-sliding .hero-highlight {
+    border-radius: 10px;
+    outline-offset: 2px;
+  }
+
+  /* Кнопки хиро на телефоне компактнее (12px) */
+  #hero .hero-actions .btn {
+    font-size: 12px;
+  }
+
+  /* Играть — только иконка: текстовая подпись скрыта, доступное имя — aria-label на ссылке */
+  #hero .hero-actions .hero-play {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  #hero .hero-actions .hero-play .hero-play-text {
+    display: none;
+  }
+
+  #hero .hero-pick > img,
+  #hero .hero-pick > .ph {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    font-size: 15px;
+  }
+
+  /* Нет баннера — постер как баннерный кроп с лёгким размытием, чтобы читался как миниатюра */
+  #hero .hero-pick > img.blur {
+    filter: blur(8px) saturate(1.1) brightness(.7);
+    transform: scale(1.18);
+  }
+}

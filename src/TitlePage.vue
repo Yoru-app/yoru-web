@@ -209,7 +209,7 @@ onBeforeUnmount(() => {
           <h2 id="main-characters" class="section-title">Главные герои</h2>
           <div class="row title-cast-row" aria-labelledby="main-characters" role="region" tabindex="0">
             <a v-for="character in mainCharacters" :key="character.id" class="person"
-              :href="`${state.shikiOrigin}/characters/${character.id}`" target="_blank" rel="noopener">
+              :href="`#character-${character.id}`">
               <span class="person-img">
                 <img v-if="character.poster?.mainUrl" :src="imgSrc(character.poster.mainUrl)" alt="" loading="lazy">
                 <span v-else class="cast-initial" aria-hidden="true">{{ (character.russian || character.name || '?')[0] }}</span>
