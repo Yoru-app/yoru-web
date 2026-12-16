@@ -424,7 +424,7 @@ function drawHero(i, instant = false, step = 0) {
   if (track) {
     const active = track.children[i];
     const delta = active.getBoundingClientRect().left - track.getBoundingClientRect().left;
-    if (delta < 0 || delta + active.offsetWidth > track.clientWidth) {
+    if (delta < 4 || delta + active.offsetWidth > track.clientWidth - 4) {
       track.scrollBy({ left: delta - (track.clientWidth - active.offsetWidth) / 2,
         behavior: instant || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     }
