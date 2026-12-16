@@ -8,7 +8,7 @@ RUN npm run build
 
 FROM node:22-alpine
 # su-exec для сброса root→node; ttf-dejavu даёт кириллицу sharp/pango для OG-баннера.
-RUN apk add --no-cache su-exec fontconfig ttf-dejavu
+RUN apk add --no-cache su-exec fontconfig ttf-dejavu font-noto-cjk
 WORKDIR /app
 COPY package.json package-lock.json ./
 # Только production-зависимости (включая sharp с musl-prebuilds) во время сборки образа.

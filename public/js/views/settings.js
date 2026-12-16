@@ -184,6 +184,8 @@ const SECTION_HTML = {
       <section class="set-card">
         <h2>Большой блок</h2>
         ${toggle('setHeroOn', 'Показывать большой блок наверху', 'Баннер с тайтлом и кнопками переключения', prefs.heroOn)}
+        <h3>Переключатель слайдов</h3>
+        ${choice('heroPicker', [['dots', 'Индикаторы', 'Точки и стрелки'], ['banners', 'Баннеры', 'Миниатюры с названиями тайтлов']], store.get('heroPicker', 'dots'), 'choice choice-row')}
         <h3>Что в нём показывать</h3>
         ${choice('hero', HERO_SOURCES.map(([key, title, description]) => [key, title, description, !prefs.heroOn]), prefs.hero, 'choice width-choice hero-source-choice')}
         <p class="set-note">Если выбранный ряд пуст, здесь появятся популярные онгоинги.</p>
@@ -370,6 +372,7 @@ const SECTION_BIND = {
       $('#rowsBox').innerHTML = rowsHTML(homePrefs()); bindRows();
       toast(e.target.checked ? 'Большой блок включён' : 'Большой блок скрыт');
     });
+    radios('heroPicker', value => store.set('heroPicker', value));
     radios('rowsMode', (v) => { store.set('rowsMode', v); toast('Вид рядов сохранён'); });
     on('#setPosterTitles', 'onchange', (e) => {
       store.set('home', { ...store.get('home', {}), titlesOnPoster: e.target.checked });

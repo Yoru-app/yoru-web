@@ -296,6 +296,17 @@ function heroDot({ anime }, index, current) {
     aria-label="${esc(anime.title)}" title="${esc(anime.title)}"></button>`;
 }
 
+function heroBanners(current) {
+  return '<div class="hero-track">' + heroList.map(({ anime }, index) => {
+    const banner = bannerOf(anime.id);
+    const src = banner ? imgSrc(banner) : anime.posterBig || anime.poster ? posterArtwork(anime, true).src : '';
+    return `<button class="hero-thumb" type="button" aria-current="${index === current}" data-hero="${index}"
+      tabindex="${index === current ? 0 : -1}" title="${esc(anime.title)}">
+      ${src ? `<img alt="" src="${esc(src)}" loading="lazy">` : ''}
+      <span>${esc(anime.title)}</span></button>`;
+  }).join('') + '</div>';
+}
+
 function bindPagination(el) {
   const bar = $('.hero-pagination', el);
   if (!bar) return;
@@ -323,6 +334,7 @@ function bindPagination(el) {
 function drawHero(i, instant = false, step = 0) {
   const el = $('#hero');
   if (!el || !heroList[i]) return;
+  const banners = store.get('heroPicker', 'dots') === 'banners';
   const entry = heroList[i];
   const { anime: a, details, kicker, href, cta } = entry;
   const b = bannerOf(a.id);
@@ -354,9 +366,9 @@ function drawHero(i, instant = false, step = 0) {
       </div>
       ${!mobile && !b ? `<a class="hero-poster" href="#anime-${a.id}" aria-label="${esc(a.title)}" aria-keyshortcuts="Shift+F10" data-poster-id="${+a.id}" data-poster-title="${esc(a.title)}">${posterHTML(a, true)}</a>` : ''}
     </div>
-    ${heroList.length > 1 ? `<div class="hero-pagination" role="group" aria-label="Другие тайтлы">
+    ${heroList.length > 1 ? `<div class="hero-pagination ${banners ? 'with-banners' : ''}" role="group" aria-label="Другие тайтлы">
       <button class="hero-arrow" type="button" aria-label="Предыдущий тайтл" data-step="-1">${CHEV_D}</button>
-      ${heroList.map((h, j) => heroDot(h, j, j === i)).join('')}
+      ${banners ? heroBanners(i) : heroList.map((h, j) => heroDot(h, j, j === i)).join('')}
       <button class="hero-arrow" type="button" aria-label="Следующий тайтл" data-step="1">${CHEV_D}</button>
     </div>` : ''}`;
   const picker = $('.hero-pagination', el);
@@ -407,6 +419,15 @@ function drawHero(i, instant = false, step = 0) {
   } else {
     el.replaceChildren(content.content);
     bindPagination(el);
+  }
+  const track = $('.hero-track', el);
+  if (track) {
+    const active = track.children[i];
+    const delta = active.getBoundingClientRect().left - track.getBoundingClientRect().left;
+    if (delta < 0 || delta + active.offsetWidth > track.clientWidth) {
+      track.scrollBy({ left: delta - (track.clientWidth - active.offsetWidth) / 2,
+        behavior: instant || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    }
   }
   fitTitle($('.hero-title', el));
   layoutHero();

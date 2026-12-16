@@ -21,6 +21,7 @@ module.exports = function appearance(input = {}) {
     animationMode: choice(input.animationMode, ['full', 'simple']),
     hoverMode: choice(input.hoverMode, ['cards', 'classic']),
     titleLogo: flag(input.titleLogo, true),
+    heroPicker: choice(input.heroPicker, ['dots', 'banners']),
     heroLogo: flag(input.heroLogo, true),
     bannerFit: choice(input.bannerFit, ['blur', 'stretch']),
     bannerAlign: choice(input.bannerAlign, ['right', 'center']),

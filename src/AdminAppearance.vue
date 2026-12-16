@@ -91,6 +91,9 @@ async function submit() {
         <label v-if="draft.home.heroOn">Что показывать в баннере
           <FilterSelect v-model="draft.home.hero" :items="HOME_ROWS" label="Источник баннера" />
         </label>
+        <label v-if="draft.home.heroOn">Переключатель слайдов
+          <FilterSelect v-model="draft.heroPicker" :items="[['dots', 'Индикаторы'], ['banners', 'Баннеры']]" label="Переключатель слайдов" />
+        </label>
         <label>Отображение рядов<FilterSelect v-model="draft.rowsMode" :items="ROW_MODES" label="Отображение рядов" /></label>
         <label>Баннеры на компьютере<FilterSelect v-model="draft.bannerFit" :items="FITS" label="Баннеры на компьютере" /></label>
         <label v-if="draft.bannerFit === 'blur'">Положение картинки<FilterSelect v-model="draft.bannerAlign" :items="ALIGNS" label="Положение картинки" /></label>

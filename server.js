@@ -883,7 +883,7 @@ body{margin:0;background:#0e0d0e;color:#faf3e6;font:16px/1.58 "Segoe UI",system-
             <path d="M126 542H182M418 542H474M151 550H182M418 550H449" fill="none"/>
             <text x="309" y="560" text-anchor="middle" font-family="Georgia,serif" font-size="54" letter-spacing="18" stroke="none">YORU</text>
           </g>
-          <mask id="etched"><use href="#engraving" fill="white" stroke="white"/></mask>
+          <mask id="etched" style="mask-type:alpha"><image href="/logo.svg" x="206" y="252" width="188" height="188"/><use href="#engraving" fill="white" stroke="white"/></mask>
         </defs>
         <rect width="600" height="760" fill="url(#foil)" mask="url(#etched)"/>
         <image href="/logo.svg" x="206" y="252" width="188" height="188"/>
@@ -2241,7 +2241,7 @@ async function ogBannerFor(id, episode) {
     const cards = await episodeMetadata({ mal: id, premiere: Date.parse(meta.premiere || ''), from: n, count: n, cards: true });
     const card = cards[n];
     if (card?.still) art = await ogMeta.fetchImage(card.still).catch(() => null);
-    facts.name = 'Серия ' + n + (card?.title ? ' · ' + card.title : '');
+    facts.episode = 'Серия ' + n + (card?.title ? ' · ' + card.title : '');
   }
   if (!art) art = await ogMeta.bannerArt(meta).catch(() => null);
   let buf = null;
