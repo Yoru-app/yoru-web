@@ -3,7 +3,7 @@ import { $, $$, esc, store, state, toast, imgSrc, ICON, postJson, VIDEO_RU, mb, 
 import { refreshAuth, loggedIn, logout } from '../shiki.js';
 import { api365, token, lib } from '../api365.js';
 import { HOME_ROWS, HERO_SOURCES, ROW_MODES, rowMode, heroLook, homePrefs, dupRow, setRowVisible, orderedHomeRows, moveHomeRow } from './home.js';
-import { openModal } from '../ui.js';
+import { bindSelect, openModal } from '../ui.js';
 import { animationMode, applyHoverMode, hoverMode } from '../motion-prefs.js';
 import { FITS, ALIGNS, bannerLook } from '../fitart.js';
 import { applyBackground, applyMetadataIcons, applyMenu, applyWidth, BACKGROUND_PATTERNS, backgroundPrefs, WIDTHS, WIDTH_MIN, WIDTH_MAX, contentWidth } from '../menu.js';
@@ -265,7 +265,24 @@ const SECTION_BIND = {
       if (!b.dataset.confirm) { b.dataset.confirm = '1'; b.textContent = 'Точно удалить?'; return; }
       state.me = await postJson('/me/anime365', { token: '' }); state.cache.clear(); toast('Токен удалён'); refresh();
     });
-    on('#setCdn', 'onchange', (e) => { store.set('cdnHost', e.target.value); toast(e.target.value ? 'Канал выбран' : 'Канал: автоматически'); });
+    const cdnSelect = $('#setCdn');
+    if (cdnSelect instanceof HTMLSelectElement) {
+      const options = Array.from(cdnSelect.options, item => [item.value, item.text]);
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'dd dd-sel';
+      trigger.id = 'setCdn';
+      cdnSelect.replaceWith(trigger);
+      const render = value => {
+        trigger.textContent = options.find(([id]) => id === value)?.[1] || options[0][1];
+        bindSelect(trigger, options, value, next => {
+          store.set('cdnHost', next);
+          render(next);
+          toast(next ? 'Канал выбран' : 'Канал: автоматически');
+        }, { label: 'Предпочитаемый канал' });
+      };
+      render(cdnSelect.value);
+    }
     const tc = $('#testCdn');
     if (tc) tc.onclick = async () => {
       tc.disabled = true;

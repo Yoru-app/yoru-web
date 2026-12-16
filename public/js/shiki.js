@@ -162,7 +162,7 @@ export async function listAnimes({ search, genre, kind, status, season, order = 
   }
   const q = new URLSearchParams();
   Object.entries({ search, genre: legacy, genre_v2: modern, kind, status, season, order: search ? '' : order, page, limit, ids, exclude_ids: excludeIds, censored })
-    .forEach(([k, v]) => { if (v != null && v !== '' && (!state.guest || ['search', 'genre', 'kind', 'status', 'season', 'order', 'page', 'limit'].includes(k))) q.set(k, v); });
+    .forEach(([k, v]) => { if (v != null && v !== '' && (!state.guest || ['search', 'genre', 'genre_v2', 'kind', 'status', 'season', 'order', 'page', 'limit'].includes(k))) q.set(k, v); });
   const list = await rest('/animes?' + q);
   return remember(list.map(norm));
 }
@@ -314,7 +314,9 @@ export async function similar(id) {
 let genresCache = null;
 export async function genres() {
   if (genresCache) return genresCache;
-  const data = await gql(`{ genres(entryType: Anime) { ${genreFields} } }`).catch(() => null);
+  const data = state.guest
+    ? await fetch('/genre-options').then(async response => response.ok ? { genres: await response.json() } : null).catch(() => null)
+    : await gql(`{ genres(entryType: Anime) { ${genreFields} } }`).catch(() => null);
   const modern = normalizeGenres(data?.genres);
   const sort = (items) => items.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
   if (modern.length) return genresCache = sort(modern);

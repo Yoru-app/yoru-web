@@ -1,3 +1,4 @@
+import { bottomSheet } from './bottom-sheet.js';
 import { cancelSurfaceMotion, surfaceMotion } from './interface-motion.js';
 
 // Всплывающие меню в стиле Yoru вместо системных <select>.
@@ -11,11 +12,18 @@ export function popoverIn(container) {
 
 export function closePopover(focusBack = false) {
   if (!open) return;
-  const { pop, btn, cleanup } = open;
+  const { pop, btn, cleanup, sheet } = open;
   open = null;
   cleanup();
   btn.setAttribute('aria-expanded', 'false');
   btn.classList.remove('dd-open');
+  if (sheet) {
+    sheet(() => {
+      pop.remove();
+      if (focusBack && btn.isConnected) btn.focus({ preventScroll: true });
+    });
+    return;
+  }
   if (focusBack) btn.focus();
   pop.inert = true;
   surfaceMotion(pop, false, { offset: pop.classList.contains('up') ? 4 : -4, done: () => pop.remove() });
@@ -35,7 +43,10 @@ export function popover(btn, { html, onPick, className = '', width, cols, multip
   btn.setAttribute('aria-expanded', 'true');
   btn.classList.add('dd-open');
 
+  const sheet = bottomSheet(pop, btn, label, () => closePopover(true), multiple);
   const place = () => {
+    if (sheet) return;
+    if (matchMedia('(max-width: 760px)').matches) { closePopover(); return; }
     const r = btn.getBoundingClientRect();
     pop.style.minWidth = Math.min(width || r.width, innerWidth - 16) + 'px';
     if (fitViewport) pop.style.removeProperty('max-height');
@@ -50,7 +61,7 @@ export function popover(btn, { html, onPick, className = '', width, cols, multip
     pop.style.transformOrigin = up ? 'left bottom' : 'left top';
   };
   place();
-  surfaceMotion(pop, true, { offset: pop.classList.contains('up') ? 6 : -6, scale: .96, duration: 195 });
+  if (!sheet) surfaceMotion(pop, true, { offset: pop.classList.contains('up') ? 6 : -6, scale: .96, duration: 195 });
 
   const items = () => [...pop.querySelectorAll('[data-v]')];
   const focusAt = (i, preventScroll = false) => {
@@ -63,7 +74,7 @@ export function popover(btn, { html, onPick, className = '', width, cols, multip
     }
   };
   const cur = items().findIndex((x) => x.getAttribute('aria-selected') === 'true');
-  focusAt(cur >= 0 ? cur : 0, fitViewport);
+  focusAt(cur >= 0 ? cur : 0, !!sheet || fitViewport);
 
   const onClick = (e) => {
     const it = e.target.closest('[data-v]');
@@ -89,9 +100,9 @@ export function popover(btn, { html, onPick, className = '', width, cols, multip
     else if (e.key === 'ArrowLeft' && cols > 1) { e.preventDefault(); focusAt(i - 1); }
     else if (e.key === 'Home') { e.preventDefault(); focusAt(0); }
     else if (e.key === 'End') { e.preventDefault(); focusAt(list.length - 1); }
-    else if (e.key === 'Tab') closePopover();
+    else if (!sheet && e.key === 'Tab') closePopover();
   };
-  const onDoc = (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) closePopover(); };
+  const onDoc = (e) => { if (!sheet && !pop.contains(e.target) && !btn.contains(e.target)) closePopover(); };
   const onScroll = (e) => {
     if (!btn.isConnected) closePopover();
     else if (!pop.contains(e.target)) place();
@@ -104,7 +115,7 @@ export function popover(btn, { html, onPick, className = '', width, cols, multip
   addEventListener('scroll', onScroll, true);
   window.addEventListener('hashchange', onRoute);
   open = {
-    pop, btn,
+    pop, btn, sheet,
     cleanup() {
       document.removeEventListener('pointerdown', onDoc, true);
       removeEventListener('resize', place);
@@ -235,17 +246,10 @@ export function bindMultiSelect(btn, options) {
       return `<button class="pop-item pop-opt${value ? '' : ' is-any'}" type="button" role="option"
         data-v="${escH(value)}" aria-selected="${active}"><span class="filter-label">${filterIcon(icons, value)}${escH(title)}</span>${CHECK}</button>`;
     };
-    const grouped = items.some(([, , kind]) => kind);
-    const groups = [['genre', 'Жанры'], ['theme', 'Темы'], ['other', 'Категории']];
-    const optionsHTML = grouped ? groups.map(([kind, heading]) => {
-      const group = items.filter(([, , type]) => (type === 'genre' || type === 'theme' ? type : 'other') === kind);
-      return group.length ? `<div class="pop-genre-group tag-${kind}" role="group" aria-label="${heading}">
-        <div class="pop-genre-heading" aria-hidden="true">${heading}</div>${group.map(renderOption).join('')}</div>` : '';
-    }).join('') : items.map(renderOption).join('');
-    const buttons = renderOption(['', placeholder]) + optionsHTML;
+    const buttons = renderOption(['', placeholder]) + items.map(renderOption).join('');
     return {
       label, width, cols, multiple: true,
-      className: 'pop-sel pop-multi' + (cols > 1 ? ' pop-cols' : '') + (grouped ? ' pop-genres' : ''),
+      className: 'pop-sel pop-multi' + (cols > 1 ? ' pop-cols' : ''),
       html: cols > 1 ? `<div class="pop-grid" style="--cols:${cols}">${buttons}</div>` : buttons,
       onPick(value) {
         const next = !value ? [] : selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value];

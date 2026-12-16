@@ -1,6 +1,6 @@
 <script setup>
-import { computed, onMounted, useTemplateRef } from 'vue';
-import { bindMultiSelect, filterIcon } from '../public/js/ui.js';
+import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
+import { bindMultiSelect, closePopover, filterIcon } from '../public/js/ui.js';
 
 const props = defineProps({
   icons: String,
@@ -24,6 +24,9 @@ onMounted(() => bindMultiSelect(trigger.value, () => ({
   values: props.modelValue,
   onChange: (values) => emit('update:modelValue', values),
 })));
+onBeforeUnmount(() => {
+  if (trigger.value?.getAttribute('aria-expanded') === 'true') closePopover();
+});
 </script>
 
 <template>

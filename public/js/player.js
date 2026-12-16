@@ -1,3 +1,4 @@
+import { bottomSheet } from './bottom-sheet.js';
 // Плеер Yoru: свои контролы поверх <video>, HLS, субтитры, каналы CDN.
 import { $$, esc, store, fmtTime, absUrl } from './core.js';
 import { translationLabel } from './translation-names.js';
@@ -877,6 +878,7 @@ export function makePlayer(root, h) {
         : '<p class="vp-keys"><kbd>Пробел</kbd> пауза, <kbd>←</kbd> <kbd>→</kbd> 5 с, <kbd>J</kbd> <kbd>L</kbd> 10 с, <kbd>S</kbd> +85 с, <kbd>C</kbd> субтитры, <kbd>M</kbd> звук, <kbd>F</kbd> полный экран, <kbd>Shift</kbd>+<kbd>N</kbd> следующая серия</p>'}
       ${!volumeWritable ? '<p class="vp-keys">Громкость в этом браузере (iOS) меняют только аппаратные кнопки устройства. Кнопка звука в плеере по-прежнему выключает и включает его.</p>' : ''}`;
   }
+  let dismissSheet = null;
   function openMenu(kind) {
     if (menuKind === kind) return closeMenu();
     menuKind = kind;
@@ -884,7 +886,11 @@ export function makePlayer(root, h) {
     menu.dataset.kind = kind;
     menu.hidden = false;
     menu.inert = false;
-    surfaceMotion(menu, true, { offset: 7 });
+    const opener = shell.querySelector('[data-menu="' + kind + '"]');
+    const heading = { q: 'Качество', set: 'Настройки плеера', tr: 'Озвучка', sub: 'Субтитры' }[kind] || opener?.title;
+    if (dismissSheet) dismissSheet(() => {}, true);
+    dismissSheet = bottomSheet(menu, opener, heading, closeMenu);
+    if (!dismissSheet) surfaceMotion(menu, true, { offset: 7 });
     shell.classList.remove('idle');
     $$('[data-menu]', root).forEach((b) => b.setAttribute('aria-expanded', b.dataset.menu === kind));
     const sel = menu.querySelector('[aria-checked="true"]');
@@ -896,7 +902,10 @@ export function makePlayer(root, h) {
       if (menu.contains(document.activeElement)) trigger?.focus({ preventScroll: true });
       menuKind = null;
       menu.inert = true;
-      surfaceMotion(menu, false, { done: () => { menu.hidden = true; } });
+      if (dismissSheet) {
+        dismissSheet(() => { menu.hidden = true; }, true);
+        dismissSheet = null;
+      } else surfaceMotion(menu, false, { done: () => { menu.hidden = true; } });
     }
     $$('[data-menu]', root).forEach((b) => b.setAttribute('aria-expanded', 'false'));
     wake();
@@ -925,7 +934,7 @@ export function makePlayer(root, h) {
     else if (t.dataset.ss) { setP({ subSize: +t.dataset.ss }); shell.style.setProperty('--sub-scale', +t.dataset.ss); menu.innerHTML = menuHTML('set'); }
   });
   menu.addEventListener('change', (e) => { if (e.target.closest('[data-vp="auto"]')) store.set('autoNext', e.target.checked); });
-  const outside = (e) => { if (menuKind && !e.target.closest('.vp-menu,[data-menu]')) closeMenu(); };
+  const outside = (e) => { if (menuKind && !dismissSheet && !e.target.closest('.vp-menu,[data-menu]')) closeMenu(); };
   document.addEventListener('pointerdown', outside, true);
 
   /* --- кнопки панели --- */
@@ -1158,6 +1167,8 @@ export function makePlayer(root, h) {
       if (!keepFullscreen && fsNative()) {
         Promise.resolve((document.exitFullscreen || document.webkitExitFullscreen).call(document)).catch(() => {});
       }
+      dismissSheet?.(() => {}, true);
+      dismissSheet = null;
       cancelSurfaceMotion(menu);
       endKeySeek();
       clearTimeout(idleT); clearTimeout(upT); clearTimeout(flashT);

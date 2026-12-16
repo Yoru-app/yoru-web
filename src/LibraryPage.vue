@@ -182,6 +182,7 @@ defineExpose({ refresh });
       @update:model-value="selectTab" /><hr class="library-divider"></div>
     <div v-if="account && tab !== 'history'" class="section library-filters">
       <AnimeFilters :filters="filters" prefix="lib" @change="Object.assign(filters, $event)">
+        <FilterSelect id="libSortMobile" v-model="sort" label="Сортировка" :items="sorts" default-value="updated" :width="240" />
         <button v-if="hasFilters" class="chips-more" type="button" @click="Object.assign(filters, animeFilterDefaults())">Сбросить</button>
       </AnimeFilters>
     </div>

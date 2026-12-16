@@ -2359,7 +2359,7 @@ function isGuestAllowed(req, url) {
     // публичные REST-маршруты Shikimori: календарь, жанры, studios, тайтл и связанное
     const rest = p.slice('/shiki/'.length);
     return /^(calendar|genres|studios|animes|characters\/[1-9]\d{0,8}|animes\/\d+(?:\/(similar|related|franchise|roles|screenshots|videos))?)$/.test(rest)
-      && [...url.searchParams].every(([k, v]) => ['limit', 'page', 'search', 'order', 'kind', 'status', 'season', 'genre', 'score'].includes(k) && v.length <= 160);
+      && [...url.searchParams].every(([k, v]) => (['limit', 'page', 'search', 'order', 'kind', 'status', 'season', 'genre', 'score'].includes(k) || (rest === 'animes' && k === 'genre_v2' && /^\d+(,\d+)*$/.test(v))) && v.length <= 160);
   }
   if (p === '/shiki-gql') return false; // GraphQL публично не открываем гостю
   if (PUBLIC_ANIME365.test(p) && !PUBLIC_ANIME365_BLOCKED.test(p)) return true;
@@ -2484,6 +2484,19 @@ const server = http.createServer(async (req, res) => {
       return redirect(res, '/login', { 'Set-Cookie': 'yoru_v3_s=; Path=/; Max-Age=0' });
     }
     // ---- гостевой доступ: публичный bootstrap и метаданные без аккаунта ----
+    // Гостю доступен только фиксированный запрос справочника без пользовательских данных.
+    if (p === '/genre-options' && (req.method === 'GET' || req.method === 'HEAD')) {
+      const key = 'anime-genre-options';
+      const cached = cacheGet(key);
+      if (cached) return send(res, cached.status, cached.text, cached.type);
+      const body = JSON.stringify({ query: '{ genres(entryType: Anime) { id name russian kind } }' });
+      const up = await shikiFetch(SHIKI + '/api/graphql', { method: 'POST', body });
+      const list = up.ok ? (await up.json()).data?.genres : null;
+      if (!Array.isArray(list) || !list.length) return sendJson(res, 200, []);
+      const text = JSON.stringify(list.map(({ id, name, russian, kind }) => ({ id, name, russian, kind })));
+      cacheSet(key, 200, 'application/json', text, 3600e3);
+      return send(res, 200, text, 'application/json');
+    }
     if (p === '/public.json' && (req.method === 'GET' || req.method === 'HEAD')) {
       return sendJson(res, 200, publicConfig());
     }

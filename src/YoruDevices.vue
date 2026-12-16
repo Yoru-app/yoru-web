@@ -193,9 +193,9 @@ defineExpose({
       <p v-if="status" class="status" role="status" aria-live="polite">{{ status }}</p>
 
       <h3>Код с экрана телевизора</h3>
-      <form class="app-form device-code-form" id="tvCodeForm" novalidate>
+      <form class="app-form device-code-form" id="tvCodeForm" method="get" action="/tv/pair">
         <label class="field"><span>Код</span>
-          <input class="input code-input" id="tvCodeInput" name="code" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="12" placeholder="НАПРИМЕР, ABCD2345" aria-describedby="tvCodeHelp" :disabled="!loggedIn" :required="loggedIn">
+          <input class="input code-input" id="tvCodeInput" name="code" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="12" placeholder="ABCD2345" aria-describedby="tvCodeHelp" :disabled="!loggedIn" :required="loggedIn">
           <small id="tvCodeHelp">Код состоит из букв и цифр и действует, пока телевизор показывает экран подключения.</small>
         </label>
         <p class="status" id="tvCodeStatus" role="status"></p>
