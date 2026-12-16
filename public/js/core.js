@@ -7,12 +7,22 @@ export const view = () => document.getElementById('view');
 
 // Настройки в браузере — отдельно для каждого пользователя Yoru: «yoru.<id>.ключ»
 let ns = 'yoru.';
+let defaults = {};
 export const store = {
-  get(k, d) { try { const v = localStorage.getItem(ns + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  get(k, d) {
+    // Копируем объект при чтении, чтобы правки главной не меняли исходный профиль.
+    try {
+      const value = localStorage.getItem(ns + k);
+      if (value != null) return JSON.parse(value);
+    } catch { /* Используем настройки аккаунта, если хранилище недоступно. */ }
+    if (!Object.hasOwn(defaults, k)) return d;
+    return typeof defaults[k] === 'object' ? structuredClone(defaults[k]) : defaults[k];
+  },
   set(k, v) { try { localStorage.setItem(ns + k, JSON.stringify(v)); } catch { /* storage недоступен */ } },
   del(k) { try { localStorage.removeItem(ns + k); } catch { /* ignore */ } },
   // Первый вход в этом браузере забирает настройки прошлой версии (без разделения по людям)
-  useUser(id) {
+  useUser(id, appearance) {
+    defaults = appearance || {};
     ns = `yoru.${id}.`;
     try {
       if (localStorage.getItem('yoru.migrated')) return;

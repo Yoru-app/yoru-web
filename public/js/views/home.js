@@ -1,3 +1,5 @@
+import { DISCOVERY_ROWS, HOME_ROWS, ROW_MODES } from '../home-options.js';
+export { HOME_ROWS, ROW_MODES };
 // Главная: хиро (онгоинги / новые серии из списка / досмотреть) и ряды, которые включаются в настройках.
 import { gsap } from 'gsap';
 import { $, $$, esc, hue, store, state, view, untilText, ICON, toast, relTime, parseDate, imgSrc } from '../core.js';
@@ -13,12 +15,7 @@ import { animateMotion, reducedMotion } from '../interface-motion.js';
 import { fullMotion } from '../motion-prefs.js';
 
 const RECENT_RELEASE_DAYS = 90;
-const DISCOVERY_ROWS = [
-  ['missedTv', 'Могли пропустить: Сериалы', 'tv', true],
-  ['missedMovies', 'Могли пропустить: Фильмы', 'movie', true],
-  ['catchUpTv', 'Наверстать Сериалы', 'tv', false],
-  ['catchUpMovies', 'Наверстать Фильмы', 'movie', false],
-];
+
 
 // Куда ведёт карточка «Продолжить просмотр» и что на ней написано.
 // Важно: цель считаем по реальному списку серий (seriesByMal), а не по href.
@@ -69,15 +66,7 @@ async function continueCards(entries, limit) {
   return resolved.filter(({ plan }) => plan.action !== 'finished');
 }
 
-export const HOME_ROWS = [
-  ['continue', 'Продолжить просмотр'],
-  ['newEps', 'Новые серии в моём списке'],
-  ['ongoing', 'Сейчас на экранах'],
-  ['recs', 'Рекомендации для вас'],
-  ['fresh', 'Свежие переводы на Anime365'],
-  ['anons', 'Скоро выйдут'],
-  ...DISCOVERY_ROWS.map(([key, title]) => [key, title]),
-];
+
 export const HERO_SOURCES = [
   ['ongoing', 'Сейчас на экранах', 'Популярные онгоинги сезона с Shikimori'],
   ['continue', 'Продолжить просмотр', 'Последние тайтлы из вашей истории просмотра'],
@@ -112,11 +101,7 @@ export function moveHomeRow(key, direction) {
 // Какой ряд дублирует большой блок (если блок включён)
 export const dupRow = (prefs) => (prefs.heroOn ? HERO_DUP[prefs.hero] : null);
 // Как показывать ряды: прокрутка вбок / по ширине экрана со страницей ряда / по ширине с кнопкой «Развернуть»
-export const ROW_MODES = [
-  ['scroll', 'Прокрутка вбок', 'Ряд листается горизонтально'],
-  ['page', 'По ширине экрана', 'Сколько помещается; нажатие на название ряда открывает все тайтлы'],
-  ['expand', 'По ширине с кнопкой «Развернуть»', 'Сколько помещается; кнопка раскрывает ряд на несколько строк'],
-];
+
 export const rowMode = () => { const m = store.get('rowsMode', 'scroll'); return ROW_MODES.some(([k]) => k === m) ? m : 'scroll'; };
 const ARROW = '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-right"/></svg>';
 const CHEV_D = '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-down"/></svg>';

@@ -2,7 +2,6 @@
 import { vContentMotion } from './motion.js';
 import { onMounted, onUnmounted, ref } from 'vue';
 import { renderAdmin } from '../public/js/views/admin.js';
-import './admin.css';
 
 const error = ref('');
 let loading = false;
@@ -19,7 +18,7 @@ async function refresh() {
   finally { loading = false; }
 }
 function onVisible() {
-  if (document.visibilityState === 'visible' && !document.querySelector('.pop:not([inert])') &&
+  if (document.visibilityState === 'visible' && !document.querySelector('.pop:not([inert]), .adm-appearance[data-dirty="true"]') &&
       !document.activeElement?.matches('input, textarea, select')) refresh();
 }
 onMounted(() => {

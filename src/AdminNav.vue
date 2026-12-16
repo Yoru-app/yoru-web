@@ -32,6 +32,7 @@ onBeforeUnmount(() => animation?.cancel());
 const ADM_IC = {
   users: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#users-round"/></svg>',
   access: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#shield"/></svg>',
+  appearance: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#paintbrush"/></svg>',
   video: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#video"/></svg>',
   app: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#file-text"/></svg>',
   tmdb: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#film"/></svg>',

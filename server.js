@@ -139,8 +139,9 @@ const saveClaims = () => writeJson('claims.json', claims);
 const tvPairings = new account.TvPairings();
 const tvPairStarts = new Map();
 // Правила сервера
+const appearance = require('./server/appearance.js');
 const DEFAULT_SETTINGS = {
-  access: 'invite',          // 'invite' — только ники из списка; 'open' — любой аккаунт Shikimori
+  access: 'open',          // 'invite' — только ники из списка; 'open' — любой аккаунт Shikimori
   allow: [],                 // ники (в нижнем регистре) или Shikimori id
   defaultVideo: 'direct',    // уровень видео для новых пользователей
   dailyCapMB: 3072,          // лимит видео через сервер на человека в день, 0 — без лимита
@@ -751,21 +752,21 @@ const NO_STORE = { 'Cache-Control': 'no-store' };
 function page(title, body) {
   return `<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title>${HEAD_META}
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;background:#141020;color:#ece7f7;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;background:radial-gradient(ellipse at top,#231e17,transparent 65%),#0e0d0e;color:#faf3e6;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px}
 main{width:min(440px,100%);display:flex;flex-direction:column;gap:16px}
-main:has(form){padding:clamp(18px,5vw,30px);border:1px solid #322a52;border-radius:16px;background:#1b1630}
-.logo{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;font-weight:800;font-size:24px}.logo b{color:#f2b544;font-weight:inherit;margin-left:.08em}.mark{width:36px;height:auto;filter:drop-shadow(0 0 2px rgba(255,214,140,.85)) drop-shadow(0 0 8px rgba(242,181,68,.6)) drop-shadow(0 0 20px rgba(242,181,68,.3))}
-.logo small{font-size:13px;font-weight:600;color:#a59cc2;border:1px solid #322a52;border-radius:999px;padding:2px 10px;margin-left:4px}
-h1{font-size:clamp(1.25rem,5vw,1.6rem);line-height:1.25;margin:6px 0 0}p{margin:0;color:#a59cc2;font-size:15px}
+main:has(form){padding:clamp(18px,5vw,30px);border:1px solid #42372b;border-radius:16px;background:#191718}
+.logo{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;font-weight:800;font-size:24px}.logo b{color:#e3ba76;font-weight:inherit;margin-left:.08em}.mark{width:36px;height:auto;filter:drop-shadow(0 0 2px rgba(255,214,140,.85)) drop-shadow(0 0 8px rgba(242,181,68,.6)) drop-shadow(0 0 20px rgba(242,181,68,.3))}
+.logo small{font-size:13px;font-weight:600;color:#bcafa0;border:1px solid #42372b;border-radius:999px;padding:2px 10px;margin-left:4px}
+h1{font-size:clamp(1.25rem,5vw,1.6rem);line-height:1.25;margin:6px 0 0}p{margin:0;color:#bcafa0;font-size:15px}
 form{display:flex;flex-direction:column;gap:12px}
-.btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:8px 14px;border:0;border-radius:999px;background:#f2b544;color:#2a1a00;font-weight:700;font-size:16px;text-decoration:none;cursor:pointer}
-.btn:hover{background:#ffc75e}
-label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:#a59cc2}
-input{min-width:0;height:46px;border-radius:10px;border:1px solid #4c4268;background:#141020;color:#ece7f7;padding:0 14px;font-size:16px}
-:focus-visible{outline:2px solid #f2b544;outline-offset:3px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:8px 14px;border:0;border-radius:999px;background:linear-gradient(112deg,#cfa05f,#f2d69b 35%,#dbb06b 65%,#ebca8b);color:#241708;font-weight:700;font-size:16px;text-decoration:none;cursor:pointer}
+.btn:hover{background:#f2d69b}
+label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:#bcafa0}
+input{min-width:0;height:46px;border-radius:10px;border:1px solid #675239;background:#0e0d0e;color:#faf3e6;padding:0 14px;font-size:16px}
+:focus-visible{outline:2px solid #e3ba76;outline-offset:3px}
 .err{color:#ec7f9d;font-size:14px;border:1px solid rgba(236,127,157,.4);border-radius:12px;padding:10px 14px}
-.note{font-size:13px;color:#a59cc2}code{background:#141020;border:1px solid #322a52;border-radius:6px;padding:2px 6px;font-size:13px;overflow-wrap:anywhere;color:#ece7f7}
-a{color:#f2b544}
+.note{font-size:13px;color:#bcafa0}code{background:#0e0d0e;border:1px solid #42372b;border-radius:6px;padding:2px 6px;font-size:13px;overflow-wrap:anywhere;color:#faf3e6}
+a{color:#e3ba76}
 </style><body><main>${body}</main></body></html>`;
 }
 const MESSAGES = {
@@ -1008,7 +1009,7 @@ async function handleOAuth(req, res, url) {
   if (!id) return redirect(res, '/login?e=token');
   const prev = users[id];
   if (prev && prev.blocked) return redirect(res, '/login?e=blocked');
-  const u = prev || { id, created: Date.now(), anime365: '', video: 'default', traffic: {} };
+  const u = prev || { id, appearance: appearance(settings.appearance), created: Date.now(), anime365: '', video: 'default', traffic: {} };
   Object.assign(u, { id, nickname: me.nickname, avatar: me.avatar || (me.image && me.image.x80) || '' });
   if (!allowedToEnter(u)) {
     settings.requests = [{ id, nickname: u.nickname, avatar: u.avatar, at: Date.now() }, ...(settings.requests || []).filter((x) => x.id !== id)].slice(0, 30);
@@ -1281,7 +1282,7 @@ async function userFromBearer(req) {
   let u = users[hit.uid];
   // зашёл с телевизора раньше, чем на сайт: заводим пользователя, если ник в списке доступа
   if (!u) {
-    const draft = { id: hit.uid, nickname: hit.nickname, avatar: hit.avatar, created: Date.now(), anime365: '', video: 'default', traffic: {} };
+    const draft = { id: hit.uid, appearance: appearance(settings.appearance), nickname: hit.nickname, avatar: hit.avatar, created: Date.now(), anime365: '', video: 'default', traffic: {} };
     if (!allowedToEnter(draft)) { req.bearerError = `Ника ${hit.nickname} нет в списке доступа Yoru`; return null; }
     u = users[hit.uid] = draft; saveUsers();
   }
@@ -1308,6 +1309,7 @@ function meObject(u) {
     id: u.id, nickname: u.nickname, avatar: u.avatar,
     anime365: !!(u.anime365 && (typeof u.anime365 !== 'string' ? true : u.anime365)), sharedAnime365: !!SHARED_365,
     video: videoLevel(u), dailyCapMB: settings.dailyCapMB, trafficToday: t.today || 0,
+    appearance: u.appearance,
     tmdb: !!tmdbKey(),
     // Аккаунт по ключу Shikimori ID; провайдеры без секретов.
     account: {
@@ -1825,7 +1827,7 @@ function adminState(req) {
     };
   }).sort((a, b) => b.lastSeen - a.lastSeen);
   return {
-    settings: { access: settings.access, allow: settings.allow, defaultVideo: settings.defaultVideo, dailyCapMB: settings.dailyCapMB },
+    settings: { appearance: appearance(settings.appearance), access: settings.access, allow: settings.allow, defaultVideo: settings.defaultVideo, dailyCapMB: settings.dailyCapMB },
     requests: settings.requests || [],
     invites: [],
     accounts: Object.values(accounts).map((a) => ({
@@ -1850,6 +1852,11 @@ async function handleAdmin(req, res, url) {
   const p = url.pathname;
   const LEVELS = ['direct', 'fallback', 'proxy'];
   if (p === '/admin/settings') {
+    if ('appearance' in b) {
+      if (!b.appearance || typeof b.appearance !== 'object' || Array.isArray(b.appearance))
+        return sendJson(res, 400, { error: 'Неверный формат настроек оформления' });
+      settings.appearance = appearance(b.appearance);
+    }
     if (b.access) settings.access = b.access === 'open' ? 'open' : 'invite';
 
     if (LEVELS.includes(b.defaultVideo)) settings.defaultVideo = b.defaultVideo;

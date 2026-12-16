@@ -24,6 +24,7 @@ import { refreshAuth, loadRates, loggedIn, unreadCount, hasScope } from '../publ
 import { syncFeed } from '../public/js/notify.js';
 import { token, lib } from '../public/js/api365.js';
 import { applyBackground, applyMetadataIcons, applyMenu, menuMode, mobileMenu } from '../public/js/menu.js';
+import { useInitialScheme } from './color-scheme.js';
 import { applyTheme } from './theme.js';
 import { applyCardSize } from '../public/js/components.js';
 import { animateMotion, reducedMotion } from '../public/js/interface-motion.js';
@@ -273,7 +274,8 @@ onMounted(async () => {
     state.guest = !authed;
     if (authed && config.me) {
       state.me = config.me;
-      store.useUser(config.me.id);
+      store.useUser(config.me.id, config.me.appearance);
+      useInitialScheme(config.me.appearance?.colorScheme);
     }
     applyHoverMode();
     applyTheme();
@@ -317,7 +319,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <AppNavigation v-if="!horizontal" ref="sideNavigation" :compact="compactMenu" :active-page="activePage" :unread="unread" :guest="state.guest" />
+  <AppNavigation v-if="!horizontal" ref="sideNavigation" :account="account" :compact="compactMenu" :active-page="activePage" :unread="unread" :guest="state.guest" />
   <div class="main">
     <header ref="topbar" class="topbar">
       <BrandLogo v-if="horizontal" />
@@ -332,7 +334,7 @@ onUnmounted(() => {
       <NavItem v-if="horizontal" name="settings" :active="route.name === 'settings'" horizontal />
       <NavItem v-if="compactMenu" name="notifications" :active="activePage === 'notifications'" :unread="unread" />
       <ThemeToggle v-if="horizontal || compactMenu" horizontal />
-      <a id="me" class="me" :class="{ guest: !account }" :href="account ? '#settings' : '/login'"
+      <a v-if="!compactMenu" id="me" class="me" :class="{ guest: !account }" :href="account ? '#settings' : '/login'"
         :aria-label="account?.nickname || 'Войти в Yoru'" :title="account ? 'Аккаунт' : 'Войти в Yoru'">
         <img v-if="account?.avatar" :src="imgSrc(account.avatar, state.shikiOrigin)" alt="">
         <span v-else-if="account" class="me-initial" aria-hidden="true">{{ account.nickname?.trim().charAt(0).toUpperCase() || 'Y' }}</span>

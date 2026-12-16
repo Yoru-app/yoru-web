@@ -3,6 +3,13 @@ import { ref, computed } from 'vue';
 export const schemeKey = 'colorScheme';
 export const colorSchemes = [['dark', 'Тёмная'], ['light', 'Светлая']];
 
+let initialScheme = 'dark';
+export function useInitialScheme(scheme) {
+  initialScheme = scheme === 'light' ? 'light' : 'dark';
+  current.value = read();
+  applyColorScheme();
+}
+
 function read() {
   try {
     const value = localStorage.getItem(schemeKey);
@@ -12,7 +19,7 @@ function read() {
       if (parsed === 'light' || parsed === 'dark') return parsed;
     }
   } catch { /* storage недоступен */ }
-  return 'dark';
+  return initialScheme;
 }
 
 const current = ref(read());

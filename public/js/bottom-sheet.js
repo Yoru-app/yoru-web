@@ -18,15 +18,36 @@ export function bottomSheet(content, trigger, title, dismiss, multiple = false) 
   header.append(name, done);
   content.before(dialog);
   dialog.append(header, content);
-  const anchor = trigger?.getBoundingClientRect();
   dialog.showModal();
-  const box = dialog.getBoundingClientRect();
-  const from = anchor?.width ? {
-    transform: 'translate(' + (anchor.left - box.left) + 'px,' + (anchor.top - box.top) + 'px) scale(' +
-      anchor.width / box.width + ',' + anchor.height / box.height + ')', opacity: .25,
-  } : { transform: 'translateY(100%)', opacity: .3 };
-  const rest = { transform: 'none', opacity: 1 };
-  const opening = animateMotion(dialog, [from, rest], 255);
+  const hidden = { transform: 'translate3d(0, 100%, 0)' };
+  const rest = { transform: 'translate3d(0, 0, 0)' };
+  const opening = animateMotion(dialog, [hidden, rest], 340, {
+    easing: 'cubic-bezier(.25, .75, .3, 1)',
+  });
+  let drag;
+  header.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0 || done.contains(event.target)) return;
+    header.setPointerCapture(event.pointerId);
+    drag = { id: event.pointerId, start: event.clientY, distance: 0 };
+  };
+  header.onpointermove = event => {
+    if (drag?.id !== event.pointerId) return;
+    drag.distance = Math.max(0, event.clientY - drag.start);
+    if (drag.distance) opening?.cancel();
+    dialog.style.transform = 'translateY(' + drag.distance + 'px)';
+  };
+  header.onpointerup = header.onpointercancel = event => {
+    if (drag?.id !== event.pointerId) return;
+    const { distance } = drag;
+    drag = null;
+    if (event.type === 'pointerup' && distance > Math.min(96, dialog.offsetHeight * .25)) {
+      dismiss();
+    } else if (distance) {
+      const displaced = { transform: dialog.style.transform };
+      dialog.style.transform = '';
+      animateMotion(dialog, [displaced, rest], 180);
+    }
+  };
   done.onclick = dismiss;
   dialog.oncancel = event => { event.preventDefault(); dismiss(); };
   dialog.onclick = event => {
@@ -35,7 +56,10 @@ export function bottomSheet(content, trigger, title, dismiss, multiple = false) 
   mobile.addEventListener('change', dismiss);
   return (after, immediate = false) => {
     mobile.removeEventListener('change', dismiss);
+    // Быстрое закрытие продолжает движение с фактической позиции панели.
+    const current = { transform: getComputedStyle(dialog).transform };
     opening?.cancel();
+    dialog.classList.add('closing');
     dialog.inert = true;
     const finish = () => {
       dialog.close();
@@ -43,6 +67,8 @@ export function bottomSheet(content, trigger, title, dismiss, multiple = false) 
       after();
     };
     if (immediate) finish();
-    else animateMotion(dialog, [rest, { transform: 'translateY(100%)' }], 165, { done: finish });
+    else animateMotion(dialog, [current, hidden], 230, {
+      easing: 'cubic-bezier(.4, 0, .8, .5)', done: finish,
+    });
   };
 }

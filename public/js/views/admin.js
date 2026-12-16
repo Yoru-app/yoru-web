@@ -1,6 +1,7 @@
 // Панель администратора (/admin_panel): кто может входить, кому можно видео через сервер, трафик,
 // приложение Shikimori, ключ TMDB, свой логин и пароль. Вход отдельный, не через Shikimori.
 import { createApp } from 'vue';
+import AdminAppearance from '../../../src/AdminAppearance.vue';
 import AdminNav from '../../../src/AdminNav.vue';
 import { $, $$, esc, state, view, toast, imgSrc, loadingBlock, postJson, relTime, ICON, VIDEO_RU, mb } from '../core.js';
 import { popover } from '../ui.js';
@@ -31,13 +32,14 @@ async function act(url, body, msg) {
 }
 
 function draw() {
+  appearanceApp?.unmount();
   navApp?.unmount();
   navApp = null;
   const { settings: st, users, totals, requests, app, tmdb, admin, invites = [], accounts = [] } = S;
   const proxyUsers = users.filter((u) => u.effective !== 'direct' && !u.blocked).length;
   view().innerHTML = `
     <div class="page-head adm-heading"><h1 class="page-title">Администрирование</h1>
-      <p class="page-sub">Управление доступом, подключениями и трафиком сервера.</p></div>
+      <p class="page-sub">Доступ, оформление, подключения и трафик сервера.</p></div>
     ${app ? '' : `<div class="adm-alert"><b>Сначала укажите приложение Shikimori</b><span>Без него никто не сможет войти в Yoru. Откройте раздел «Приложение Shikimori».</span></div>`}
 
     <dl class="adm-stats" aria-label="Сводка сервера">
@@ -57,8 +59,8 @@ function draw() {
       <section class="set-card">
         <h2>Доступ</h2>
         <div class="choice" role="radiogroup" aria-label="Кто может войти">
-          ${[['invite', 'По списку', 'Войти могут только ники из списка ниже'],
-             ['open', 'Любой аккаунт Shikimori', 'Кто знает адрес, тот и войдёт. Видео через сервер новичкам — по правилу ниже']].map(([v, t, d]) =>
+          ${[['invite', 'По списку', 'Войти могут только пользователи из списка ниже'],
+             ['open', 'Любой аккаунт Shikimori', 'Вход открыт всем, кроме заблокированных пользователей']].map(([v, t, d]) =>
             `<label class="choice-item"><input type="radio" name="admAccess" value="${v}" ${st.access === v ? 'checked' : ''}><span><b>${t}</b><small>${d}</small></span></label>`).join('')}
         </div>
         ${requests.length ? `<h3>Пытались войти</h3><ul class="adm-req">${requests.map((r) => `<li>
@@ -66,12 +68,16 @@ function draw() {
             <span><b>${esc(r.nickname)}</b><small>${esc(ago(r.at))}</small></span>
             <button class="btn primary small" type="button" data-allow="${esc(r.nickname)}">Пустить</button></li>`).join('')}</ul>` : ''}
         <h3>Список доступа</h3>
-        <form class="inline-form" id="admAllowForm"><input class="input" id="admNick" aria-label="Ник на Shikimori" placeholder="Ник на Shikimori" autocomplete="off" spellcheck="false">
+        <form class="inline-form" id="admAllowForm"><input class="input" id="admNick" aria-label="Ник на Shikimori" placeholder="Ник или ID Shikimori" autocomplete="off" spellcheck="false">
           <button class="btn primary small" type="submit">Добавить</button></form>
         <div class="adm-chips">${st.allow.length ? st.allow.map((n) => `<span class="adm-chip">${esc(n)}<button type="button" data-unallow="${esc(n)}" aria-label="Убрать ${esc(n)}">×</button></span>`).join('') : '<p class="set-note">Список пуст.</p>'}</div>
-        <p class="set-note">Пришлите другу адрес Yoru. Если его нет в списке, он увидит «нет доступа», а здесь появится кнопка «Пустить».</p>
+        <p class="set-note">Список действует только в режиме «По списку». Когда кто-то без доступа попытается войти, здесь появится заявка.</p>
       </section>
 
+      <section class="set-card">
+        <h2>Оформление</h2>
+        <div id="admAppearance"></div>
+      </section>
       <section class="set-card">
         <h2>Видео через сервер</h2>
         <h3>Для новых пользователей</h3>
@@ -130,15 +136,22 @@ function draw() {
   adminNav([
     ['users', `${users.length} ${users.length === 1 ? 'пользователь' : 'пользователей'}${requests.length ? ` · ${requests.length} ждут доступа` : ''}`],
     ['access', `${st.access === 'open' ? 'Любой аккаунт Shikimori' : 'По списку'} · в списке ${st.allow.length}${requests.length ? ` · заявок ${requests.length}` : ''}`],
+    ['appearance', 'Для новых пользователей'],
     ['video', `Новым — ${LEVEL_SHORT[st.defaultVideo].toLowerCase()} · лимит ${st.dailyCapMB ? mb(st.dailyCapMB * 1048576) + ' в день' : 'не задан'}`],
     ['app', app ? `${app.name}, права ${app.scopes.join(', ')}` : 'Не задано — войти никто не сможет'],
     ['tmdb', tmdb.configured ? `Ключ задан${tmdb.fromEnv ? ' в переменных окружения' : ''}` : 'Ключ не задан'],
     ['admin', `Логин ${admin.login || ''}`],
   ]);
+  appearanceApp = createApp(AdminAppearance, {
+    initial: st.appearance,
+    save: appearance => act('/admin/settings', { appearance }, 'Оформление для новых пользователей сохранено'),
+  });
+  appearanceApp.mount('#admAppearance');
   bind();
 }
 
 let navApp = null;
+let appearanceApp = null;
 
 function adminNav(meta) {
   const settings = $('.settings');

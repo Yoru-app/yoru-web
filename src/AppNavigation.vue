@@ -1,11 +1,12 @@
 <script setup>
 import { vActiveIndicator } from './motion.js';
+import { imgSrc, state } from '../public/js/core.js';
 import BrandLogo from './BrandLogo.vue';
 import NavItem from './NavItem.vue';
 import PwaInstall from './PwaInstall.vue';
 import ThemeToggle from './ThemeToggle.vue';
 
-defineProps({ activePage: String, horizontal: Boolean, compact: Boolean, unread: Number, guest: Boolean });
+defineProps({ account: Object, activePage: String, horizontal: Boolean, compact: Boolean, unread: Number, guest: Boolean });
 const pages = ['home', 'catalog', 'schedule', 'library'];
 </script>
 
@@ -17,6 +18,12 @@ const pages = ['home', 'catalog', 'schedule', 'library'];
     <PwaInstall v-if="guest" />
     <span v-if="!horizontal" class="spacer"></span>
     <ThemeToggle v-if="!horizontal && !compact" />
-    <NavItem v-if="!horizontal" name="settings" :active="activePage === 'settings'" />
+    <a v-if="compact" class="nav-a mobile-profile" data-nav="profile" :href="account ? '#settings' : '/login'"
+      :aria-current="activePage === 'settings' ? 'page' : undefined" :aria-label="account ? 'Профиль' : 'Войти'">
+      <img v-if="account?.avatar" :src="imgSrc(account.avatar, state.shikiOrigin)" alt="">
+      <svg v-else class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#user-round"/></svg>
+      <span class="nav-l">{{ account ? 'Профиль' : 'Войти' }}</span>
+    </a>
+    <NavItem v-else-if="!horizontal" name="settings" :active="activePage === 'settings'" />
   </nav>
 </template>
