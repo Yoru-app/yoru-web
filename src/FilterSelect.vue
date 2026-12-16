@@ -23,7 +23,6 @@ onBeforeUnmount(() => {
   <button :id="id" ref="trigger" class="dd dd-sel" :class="{ 'is-set': modelValue && modelValue !== defaultValue }"
     type="button" :disabled="disabled" :aria-label="label ? `${label}: ${selected}` : undefined">
     <span>{{ selected }}</span>
-    <svg class="dd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    <svg class="yl dd-chev" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-down"/></svg>
   </button>
 </template>

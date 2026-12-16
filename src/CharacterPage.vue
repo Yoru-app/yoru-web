@@ -1,4 +1,5 @@
 <script setup>
+import NotFound from './NotFound.vue';
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue';
 import { ApiError, errorBlock, hue, imgSrc, state, stripHtml } from '../public/js/core.js';
 import { KIND, rest } from '../public/js/shiki.js';
@@ -24,9 +25,7 @@ const mainName = computed(() => {
 const alternateName = computed(() => {
   const c = screen.value;
   if (!c) return [];
-  return [c.name !== c.russian ? c.name : '', c.altname && c.altname !== c.name && c.altname !== c.russian ? c.altname : '', c.japanese]
-    .map((s) => (s || '').trim())
-    .filter(Boolean);
+  return [...new Set([c.name, c.altname, c.japanese].map(s => s?.trim()).filter(s => s && s !== mainName.value))];
 });
 const description = computed(() => {
   const raw = screen.value?.description_html || screen.value?.descriptionHtml || screen.value?.description;
@@ -66,7 +65,7 @@ async function refresh(id) {
 }
 
 watch(() => [screen.value, missing.value], ([data]) => {
-  if (typeof document !== 'undefined') document.title = data ? `${mainName.value} — Yoru` : 'Персонаж — Yoru';
+  if (!missing.value && typeof document !== 'undefined') document.title = data ? `${mainName.value} — Yoru` : 'Персонаж — Yoru';
 }, { flush: 'post' });
 watch(() => props.route.id, (id) => refresh(id), { immediate: true });
 
@@ -79,13 +78,7 @@ onBeforeUnmount(() => { active = false; });
 <template>
   <main id="view" data-page="character" tabindex="-1">
     <div v-if="error" v-html="errorBlock(error)" @click="(event) => event.target.closest('[data-retry-route]') && refresh(route.id)"></div>
-    <section v-else-if="missing" class="section">
-      <div class="empty">
-        <h3>Персонаж не найден</h3>
-        <p>Возможно, ссылка устарела или персонаж удалён из Shikimori.</p>
-        <a class="btn primary" href="#catalog">К каталогу</a>
-      </div>
-    </section>
+    <NotFound v-else-if="missing" title="Персонаж не найден" />
     <section v-else-if="!screen" class="section character-head character-loading" role="status">
       <span class="sr">Загружаем персонажа</span>
       <div class="character-grid" aria-hidden="true">
@@ -105,25 +98,29 @@ onBeforeUnmount(() => { active = false; });
           <div class="character-copy">
             <h1 class="t-name">{{ mainName }}</h1>
             <p v-if="alternateName.length" class="t-alt">{{ alternateName.join(' / ') }}</p>
-            <ol v-if="animes.length" class="character-animes" aria-label="Аниме с персонажем">
-              <li v-for="anime in animes" :key="anime.id">
-                <a class="character-anime" :href="`#anime-${anime.id}`">
-                  <span class="character-anime-poster">
-                    <img v-if="anime.poster" :src="imgSrc(anime.poster, state.shikiOrigin)" alt="" loading="lazy">
-                  </span>
-                  <span class="character-anime-name">{{ anime.title }}</span>
-                  <span v-if="anime.meta" class="character-anime-meta">{{ anime.meta }}</span>
-                </a>
-              </li>
-            </ol>
+
           </div>
         </div>
       </section>
       <section v-if="description.length" class="section">
-        <h2 class="section-title">Описание</h2>
+
         <div class="t-desc character-desc">
           <template v-for="(line, index) in description" :key="index"><template v-if="index"><br><br></template>{{ line }}</template>
         </div>
+      </section>
+      <section v-if="animes.length" class="section">
+        <h2 class="section-title">Аниме с персонажем</h2>
+        <ol class="character-animes" aria-label="Аниме с персонажем">
+          <li v-for="anime in animes" :key="anime.id">
+            <a class="character-anime" :href="`#anime-${anime.id}`">
+              <span class="character-anime-poster">
+                <img v-if="anime.poster" :src="imgSrc(anime.poster, state.shikiOrigin)" alt="" loading="lazy">
+              </span>
+              <span class="character-anime-name">{{ anime.title }}</span>
+              <span v-if="anime.meta" class="character-anime-meta">{{ anime.meta }}</span>
+            </a>
+          </li>
+        </ol>
       </section>
     </template>
   </main>
@@ -131,8 +128,8 @@ onBeforeUnmount(() => { active = false; });
 
 <style scoped>
 .character-head { padding-top: 24px; }
-.character-grid { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: clamp(18px, 3vw, 36px); align-items: start; }
-.character-portrait { aspect-ratio: 3 / 4; border-radius: var(--r-lg); overflow: hidden; background: var(--night-2); outline: 1px solid rgba(255, 255, 255, .08); }
+.character-grid { display: grid; justify-items: center; gap: 20px; text-align: center; }
+.character-portrait { width: clamp(144px, 20vw, 222px); box-shadow: 0 12px 35px #0003; aspect-ratio: 3 / 4; border-radius: var(--r-lg); overflow: hidden; background: var(--night-2); outline: 1px solid rgba(255, 255, 255, .08); }
 .character-portrait img { width: 100%; height: 100%; object-fit: cover; }
 .character-initial { display: grid; place-items: center; width: 100%; height: 100%; font-family: var(--display); font-size: 4rem; color: #f7f4ff; background: hsl(var(--h) 32% 24%); }
 .character-copy { min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 10px; }
@@ -141,17 +138,19 @@ onBeforeUnmount(() => { active = false; });
 .character-loading .skel:first-child { height: 34px; width: 60%; }
 .character-loading .skel:nth-child(2) { width: 40%; }
 .character-loading .skel:nth-child(3) { width: 80%; }
-.character-animes { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; max-width: 560px; }
+.character-animes { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 295px), 1fr)); }
 .character-anime { display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 6px; border-radius: var(--r-md); }
-.character-anime:hover { background: var(--night-2); }
+.character-anime:is(:hover,:focus-visible) { background: var(--night-2); }
 .character-anime-poster { grid-row: 1 / 3; width: 44px; aspect-ratio: 2 / 3; border-radius: var(--r-sm); overflow: hidden; background: var(--night-3); }
 .character-anime-poster img { width: 100%; height: 100%; object-fit: cover; }
 .character-anime-name { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
-.character-anime:hover .character-anime-name { color: var(--accent-text); }
+.character-anime:is(:hover,:focus-visible) .character-anime-name { color: var(--accent-text); }
 .character-anime-meta { color: var(--faint); font-size: 13px; }
-.character-desc { margin-top: 12px; }
+.character-desc { max-width: 760px; margin: auto; text-align: center; text-wrap: pretty; }
+.character-copy .t-name { font-size: clamp(26px,4vw,42px); line-height: 1.2; }
+.character-copy .t-alt { font-size: 15px; color: var(--muted); }
 @media (max-width: 760px) {
-  .character-grid { grid-template-columns: minmax(0, 128px) minmax(0, 1fr); }
+
   .character-initial { font-size: 2.2rem; }
   .character-animes { grid-template-columns: minmax(0, 1fr); }
 }

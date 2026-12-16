@@ -7,8 +7,8 @@ import { popover } from '../ui.js';
 
 const LEVELS = ['direct', 'fallback', 'proxy'];
 const LEVEL_SHORT = { direct: 'Напрямую', fallback: 'Запасной через сервер', proxy: 'Через сервер' };
-const chev = '<svg class="dd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
-const dots = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
+const chev = '<svg class="yl dd-chev" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-down"/></svg>';
+const dots = '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#more-horizontal"/></svg>';
 const ago = (ms) => (ms ? relTime(new Date(ms).toISOString()) : 'ещё не заходил');
 
 let S = null;

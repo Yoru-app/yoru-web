@@ -21,14 +21,12 @@ const { visible, sheet, manualHint, install } = useInstall();
       title="Установить Yoru как приложение" aria-label="Установить Yoru как приложение"
       @click="install">
       <span class="nav-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 3v11"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/><path d="M5 20h14a1 1 0 0 0 1-1v-3"/>
-        </svg>
+        <svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#download"/></svg>
       </span>
       <span class="nav-l">Установить</span>
     </button>
     <div v-if="sheet" class="install-sheet" role="dialog" aria-label="Как установить Yoru">
-      <button type="button" class="install-close" aria-label="Закрыть" @click="sheet = false">×</button>
+      <button type="button" class="install-close" aria-label="Закрыть" @click="sheet = false"><svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#x"/></svg></button>
       <b>Установить Yoru</b>
       <p>{{ manualHint }}</p>
     </div>

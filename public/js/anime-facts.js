@@ -1,9 +1,6 @@
 import { esc, untilText } from './core.js';
 import { KIND, STATUS, seasonLabel } from './shiki.js';
 
-const kindIcons = new Map([
-  ['tv', 'tv'], ['movie', 'movie'], ['ona', 'ona'], ['ova', 'ova'], ['special', 'special'], ['tv_special', 'special'],
-]);
 const statusTones = new Map([['ongoing', 'airing-ongoing'], ['released', 'airing-released']]);
 const ratings = { g: 'G', pg: 'PG', pg_13: 'PG-13', r: 'R-17', r_plus: 'R+', rx: 'Rx' };
 
@@ -41,7 +38,7 @@ export function animeFacts(a, { yearOnly = false } = {}) {
     ['rating', 'Возрастной рейтинг', ratings[a.rating]],
     ['next', 'Следующая серия', next ? `${next.episode}-я ${next.schedule}` : ''],
   ].filter(([, , value]) => value).map(([key, label, value, tone]) => {
-    const iconId = key === 'kind' ? kindIcons.get(a.kind) || 'tv' : key === 'year' ? 'season' : key;
+    const iconId = key === 'kind' ? (Object.hasOwn(KIND, a.kind) ? a.kind : 'tv') : key === 'year' ? 'season' : key;
     let iconTone = '';
     if (key === 'kind' && Object.hasOwn(KIND, a.kind)) iconTone = `kind-${a.kind}`;
     if (key === 'status') iconTone = statusTones.get(a.status) || '';

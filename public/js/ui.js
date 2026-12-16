@@ -128,7 +128,6 @@ export function bindDropdown(btn, opts) {
   btn.setAttribute('aria-haspopup', 'listbox');
   btn.setAttribute('aria-expanded', 'false');
   btn.addEventListener('click', () => popover(btn, binding.options()));
-  btn.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' && !open) { e.preventDefault(); popover(btn, binding.options()); } });
 }
 
 // Модальное окно: openModal({ title, html, onOpen, wide }) → { el, close }. Esc, клик по фону и «×» закрывают.
@@ -146,7 +145,7 @@ export function openModal({ title, html, onOpen, onClose, wide = false }) {
   back.className = 'ymodal-back';
   back.innerHTML = `<div class="ymodal${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="ymodal-head"><h2 id="modalTitle">${title}</h2>
-      <button class="ymodal-x" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <button class="ymodal-x" type="button" aria-label="Закрыть"><svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#x"/></svg></button></div>
     <div class="ymodal-body">${html}</div></div>`;
   const dialog = back.querySelector('.ymodal');
   const prevFocus = document.activeElement;
@@ -195,8 +194,8 @@ export function openModal({ title, html, onOpen, onClose, wide = false }) {
 // Выпадающий список в стиле Yoru вместо <select>:
 // selectHTML(id, items, value, placeholder) → кнопка; bindSelect(id, items, value, onPick, { cols, placeholder })
 // items: [[значение, подпись], ...]; значение '' — «любой».
-const CHEV = '<svg class="dd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
-const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+const CHEV = '<svg class="yl dd-chev" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-down"/></svg>';
+const CHECK = '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#check"/></svg>';
 const escH = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export function selectHTML(id, items, value, placeholder = '', def = '') {
   const cur = items.find(([v]) => v === value);
@@ -217,14 +216,24 @@ export function bindSelect(id, items, value, onPick, { cols = 1, placeholder = '
   }));
 }
 
+export function filterIcon(group, value) {
+  if (!value || !/^[a-z_]+$/.test(value)) return '';
+  const status = { ongoing: 'play', released: 'check', anons: 'calendar' };
+  const kind = group === 'kind';
+  if (!kind && (group !== 'status' || !Object.hasOwn(status, value))) return '';
+  const href = kind ? '/title-info-icons.svg#' + value : '/yoru-icons.svg#' + status[value];
+  return '<svg class="filter-icon ' + (kind ? 'kind-' : 'airing-') + value +
+    '" viewBox="0 0 24 24" aria-hidden="true"><use href="' + href + '"/></svg>';
+}
+
 export function bindMultiSelect(btn, options) {
   bindDropdown(btn, () => {
-    const { items, values, label, placeholder, width, cols, onChange } = options();
+    const { items, values, label, placeholder, width, cols, icons, onChange } = options();
     let selected = [...values];
     const renderOption = ([value, title]) => {
       const active = value ? selected.includes(value) : !selected.length;
       return `<button class="pop-item pop-opt${value ? '' : ' is-any'}" type="button" role="option"
-        data-v="${escH(value)}" aria-selected="${active}"><span>${escH(title)}</span>${CHECK}</button>`;
+        data-v="${escH(value)}" aria-selected="${active}"><span class="filter-label">${filterIcon(icons, value)}${escH(title)}</span>${CHECK}</button>`;
     };
     const grouped = items.some(([, , kind]) => kind);
     const groups = [['genre', 'Жанры'], ['theme', 'Темы'], ['other', 'Категории']];

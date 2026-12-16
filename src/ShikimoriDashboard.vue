@@ -114,17 +114,13 @@ onBeforeUnmount(() => {
         <button class="btn ghost small shiki-logout" type="button" @click="logout">Выйти</button>
         <a v-if="nickname" class="shiki-profile-link" :href="profileUrl" target="_blank" rel="noopener noreferrer">
           Профиль Shikimori
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-            <path d="M4 12 12 4M5 4h7v7" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
+          <svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#square-arrow-up-right"/></svg>
         </a>
       </div>
       <button class="btn ghost small shiki-disclosure" type="button" :aria-expanded="expanded"
         :aria-controls="detailsId" @click="toggleStatistics">
         {{ expanded ? 'Свернуть статистику' : 'Статистика Shikimori' }}
-        <svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" fill="none" aria-hidden="true">
-          <path d="m4 6 4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
+        <svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-down"/></svg>
       </button>
     </header>
 

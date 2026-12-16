@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#141020">
+<meta name="theme-color" content="#0e0d0e">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
@@ -12,22 +12,25 @@
 <title>Yoru — нет подключения</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:#141020;color:#ece7f7;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px}
-main{width:min(420px,100%);display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:clamp(20px,6vw,30px);border:1px solid #322a52;border-radius:16px;background:#1b1630}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0e0d0e;color:#fff8ec;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px}
+main{width:min(420px,100%);display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:clamp(20px,6vw,30px);border:1px solid #463a29;border-radius:16px;background:#191717}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px}
-.logo b{color:#f2b544;margin-left:.06em}
+.logo b{color:#efbc69;margin-left:.06em}
 .mark{width:34px;height:auto;filter:drop-shadow(0 0 8px rgba(242,181,68,.5))}
 h1{margin:4px 0 0;font-size:1.35rem;line-height:1.25}
-p{margin:0;color:#a59cc2;font-size:15px}
-.btn{margin-top:6px;display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border:0;border-radius:999px;background:#f2b544;color:#2a1a00;font-weight:700;font-size:16px;text-decoration:none;cursor:pointer}
+p{margin:0;color:#c6b8a9;font-size:15px}
+.btn{margin-top:6px;display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border:0;border-radius:999px;background:#efbc69;color:#2a1a00;font-weight:700;font-size:16px;text-decoration:none;cursor:pointer}
 .btn:hover{background:#ffc75e}
-:focus-visible{outline:2px solid #f2b544;outline-offset:3px}
-a{color:#f2b544}
+:focus-visible{outline:2px solid #efbc69;outline-offset:3px}
+a{color:#efbc69}
 </style>
 </head>
 <body>
 <main>
-  <div class="logo"><svg class="mark" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M12 8l12 20L36 8h-5L24 20 17 8z" fill="#f2b544"/><circle cx="24" cy="37" r="4" fill="#f2b544"/></svg>Yoru<b>.</b></div>
+  <div class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" class="mark" aria-hidden="true">
+<path d="M 46,131 C 37,103 35,62 46,38 Q 50,29 60,35 Q 83,50 111,79 Q 128,74 145,79 Q 173,50 196,35 Q 206,29 210,38 C 221,62 219,103 210,131 C 225,174 192,207 128,210 C 64,207 31,174 46,131 Z M 128,91 Q 131,105 145,108 Q 131,111 128,125 Q 125,111 111,108 Q 125,105 128,91 Z M 63,137 Q 83,145 114,159 C 101,183 70,179 64,156 Q 61,146 63,137 Z M 193,137 Q 173,145 142,159 C 155,183 186,179 192,156 Q 195,146 193,137 Z" fill="#f0bc68" fill-rule="evenodd"/><path d="M 15,146 L 49,154 M 15,175 L 49,165 M 241,146 L 207,154 M 241,175 L 207,165" fill="none" stroke="#f0bc68" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+Yoru<b>.</b></div>
   <h1>Нет подключения к сети</h1>
   <p>Похоже, интернет пропал. Проверьте соединение и попробуйте снова — Yoru откроется как обычно.</p>
   <button class="btn" type="button" onclick="location.reload()">Обновить</button>

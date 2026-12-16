@@ -54,8 +54,7 @@ function choose(id) {
   background: color-mix(in srgb, var(--lantern) 9%, var(--night-2));
 }
 .theme-option:has(:focus-visible) {
-  outline: 2px solid var(--lantern);
-  outline-offset: 2px;
+  background: var(--night-3);
 }
 .theme-preview {
   display: grid;

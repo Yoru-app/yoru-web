@@ -1,4 +1,5 @@
 <script setup>
+import NotFound from './NotFound.vue';
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import BrandLogo from './BrandLogo.vue';
 import AppNavigation from './AppNavigation.vue';
@@ -17,7 +18,7 @@ import SettingsPage from './SettingsPage.vue';
 import NotificationsPage from './NotificationsPage.vue';
 import PosterQuickActions from './PosterQuickActions.vue';
 import { catalog } from './catalog.js';
-import { readRoute, routeKey, pageKey } from './routes.js';
+import { readRoute, normalizeLocation, routeKey, pageKey } from './routes.js';
 import { state, store, imgSrc, toast } from '../public/js/core.js';
 import { refreshAuth, loadRates, loggedIn, unreadCount, hasScope } from '../public/js/shiki.js';
 import { syncFeed } from '../public/js/notify.js';
@@ -29,6 +30,7 @@ import { animateMotion, reducedMotion } from '../public/js/interface-motion.js';
 import { retireView } from './motion.js';
 import { captureCover, enterWatchPage, unfoldCover } from './cover-motion.js';
 import { applyHoverMode } from '../public/js/motion-prefs.js';
+import { moveFocus } from './directional-focus.js';
 
 const route = shallowRef(readRoute());
 const activePage = computed(() => route.value.name);
@@ -52,7 +54,7 @@ let bellTimer;
 let bellRun = 0;
 let menuTarget = false;
 let menuSwitch = null;
-let compactMenu = mobileMenu.matches;
+const compactMenu = ref(mobileMenu.matches);
 let pendingCover;
 let resolvingCover;
 let cancelCover;
@@ -108,10 +110,10 @@ async function switchMenu() {
 }
 
 function updateMenu() {
-  const wasCompact = compactMenu;
-  compactMenu = mobileMenu.matches;
-  menuTarget = !compactMenu && menuMode() === 'h';
-  if (!ready.value || compactMenu || wasCompact || reducedMotion.matches) {
+  const wasCompact = compactMenu.value;
+  compactMenu.value = mobileMenu.matches;
+  menuTarget = !compactMenu.value && menuMode() === 'h';
+  if (!ready.value || compactMenu.value || wasCompact || reducedMotion.matches) {
     cancelMenuSwitch();
     setMenuLayout(menuTarget);
   } else if (!menuSwitch && menuTarget !== horizontal.value) {
@@ -121,7 +123,7 @@ function updateMenu() {
 
 function syncRoute() {
   const next = readRoute();
-  if (routeKey(next) === routeKey(route.value)) return;
+  if (routeKey(next) === routeKey(route.value)) { normalizeLocation(next); return; }
   const picked = pendingCover;
   pendingCover = null;
   clearCover();
@@ -138,6 +140,9 @@ function syncRoute() {
   if (next.name === 'catalog') query.value = catalog.search;
   else if (document.activeElement?.id !== 'q') query.value = '';
   if (!['anime', 'watch'].includes(next.name)) document.title = 'Yoru — аниме онлайн';
+  // Канонический публичный адрес тайтла в адресной строке; Back работает,
+  // лишних записей истории не создаём (replaceState).
+  normalizeLocation(next);
 }
 
 function prepareView(element) {
@@ -188,10 +193,24 @@ watch(() => catalog.search, (value) => {
 });
 
 function onKeydown(event) {
-  if (event.key === '/' && !event.target.closest?.('input, textarea, select, [contenteditable]')) {
+  if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const target = event.target;
+  if (target.closest?.('.pop, [contenteditable], textarea, select, [role="slider"]')) return;
+  if (target.id === 'q' && event.key === 'Escape') {
+    event.preventDefault();
+    target.blur();
+    return;
+  }
+  const leaveSearch = target.id === 'q' && event.key === 'ArrowDown';
+  if (!leaveSearch && target.matches?.('input:not([type="checkbox"])')) return;
+  const dialog = target.closest?.('[role="dialog"], .poster-quick');
+  if (event.key === '/' && !dialog) {
     event.preventDefault();
     document.getElementById('q')?.focus();
+    return;
   }
+  if (route.value.name === 'watch' || !event.key.startsWith('Arrow')) return;
+  if (moveFocus(target, event.key, dialog || document)) event.preventDefault();
 }
 
 async function updateBell() {
@@ -232,6 +251,7 @@ async function onVisible() {
 
 onMounted(async () => {
   window.addEventListener('hashchange', syncRoute);
+  window.addEventListener('popstate', syncRoute);
   window.addEventListener('click', rememberCover);
   window.addEventListener('yoru:menu', updateMenu);
   window.addEventListener('yoru:bell', updateBell);
@@ -285,6 +305,7 @@ onUnmounted(() => {
   clearTimeout(bellTimer);
   bellRun++;
   window.removeEventListener('hashchange', syncRoute);
+  window.removeEventListener('popstate', syncRoute);
   window.removeEventListener('click', rememberCover);
   window.removeEventListener('yoru:menu', updateMenu);
   window.removeEventListener('yoru:bell', updateBell);
@@ -296,21 +317,23 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <AppNavigation v-if="!horizontal" ref="sideNavigation" :active-page="activePage" :unread="unread" :guest="state.guest" />
+  <AppNavigation v-if="!horizontal" ref="sideNavigation" :compact="compactMenu" :active-page="activePage" :unread="unread" :guest="state.guest" />
   <div class="main">
     <header ref="topbar" class="topbar">
       <BrandLogo v-if="horizontal" />
       <AppNavigation v-if="horizontal" :active-page="activePage" :unread="unread" horizontal :guest="state.guest" />
       <form id="searchForm" class="search" role="search" @submit.prevent="submitSearch">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#search"/></svg>
         <label class="sr" for="q">Поиск аниме</label>
-        <input id="q" v-model="query" type="search" autocomplete="off" @input="queueSearch"
-          :placeholder="horizontal ? 'Поиск аниме' : 'Найти аниме: «Фрирен», «Магическая битва», «Re:Zero»'">
+        <kbd v-if="!compactMenu" class="search-key" aria-hidden="true">/</kbd>
+        <input id="q" aria-keyshortcuts="/" v-model="query" type="search" autocomplete="off" @input="queueSearch"
+          :placeholder="compactMenu ? 'Поиск' : horizontal ? 'Поиск аниме' : 'Найти аниме: «Фрирен», «Магическая битва», «Re:Zero»'">
       </form>
       <NavItem v-if="horizontal" name="settings" :active="route.name === 'settings'" horizontal />
-      <ThemeToggle v-if="horizontal" horizontal />
+      <NavItem v-if="compactMenu" name="notifications" :active="activePage === 'notifications'" :unread="unread" />
+      <ThemeToggle v-if="horizontal || compactMenu" horizontal />
       <a id="me" class="me" :class="{ guest: !account }" :href="account ? '#settings' : '/login'"
-        :title="account ? 'Аккаунт' : 'Войти в Yoru'">
+        :aria-label="account?.nickname || 'Войти в Yoru'" :title="account ? 'Аккаунт' : 'Войти в Yoru'">
         <img v-if="account?.avatar" :src="imgSrc(account.avatar, state.shikiOrigin)" alt="">
         <span v-else-if="account" class="me-initial" aria-hidden="true">{{ account.nickname?.trim().charAt(0).toUpperCase() || 'Y' }}</span>
         <span>{{ account?.nickname || 'Войти' }}</span>
@@ -322,6 +345,9 @@ onUnmounted(() => {
         <p>Гостю доступны главная, каталог и страницы тайтлов. Для видео, списков и синхронизации нужен вход.</p>
         <a class="btn primary" href="/login">Войти через Shikimori</a>
       </section>
+      <main v-else-if="ready && route.name === 'missing'" id="view" data-page="missing" tabindex="-1">
+        <NotFound />
+      </main>
       <component v-else-if="ready" :is="nativePages[route.name]" :key="pageKey(route)" ref="page" :route="route"
         v-bind="coverRoute && route.name === 'anime' ? { coverPreview: coverRoute.src }
           : coverRoute?.player && route.name === 'watch' ? { coverOpening: true } : {}" />

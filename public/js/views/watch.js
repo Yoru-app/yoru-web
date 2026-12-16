@@ -6,11 +6,13 @@ import { getAnime, rateOf, markWatched, loggedIn, canEdit } from '../shiki.js';
 // 'direct' — только напрямую с CDN, 'fallback' — напрямую, а при ошибке через сервер, 'proxy' — всегда через сервер
 export const videoLevel = () => (state.me && state.me.video) || 'direct';
 import { seriesByMal, getEpisode365, getEmbed, sortEpisodes, epLabel, epNum, lib, token, normAuthor, isTrailer } from '../api365.js';
+import { nextAvailableEpisode } from '../progress-target.js';
 import { makePlayer, KIND, kindOf, trMeta, assToVtt } from '../player.js';
 import { logoOf } from '../art.js';
 import { authorGroup, translationLabel } from '../translation-names.js';
 
-// #cont-ID-N: открыть первую серию после N-й (N — сколько просмотрено)
+// #cont-ID-N: открыть ближайшую реально доступную серию после N-й, пропуская
+// уже досмотренные. Не угадываем eid: берём из списка Anime365.
 export async function renderCont(aid, n) {
   const host = view();
   host.innerHTML = loadingBlock();
@@ -20,7 +22,13 @@ export async function renderCont(aid, n) {
   if (!s) { toast('Этого тайтла нет на Anime365'); location.replace(`#anime-${aid}`); return; }
   const eps = sortEpisodes(s.episodes);
   if (!eps.length) { toast('На Anime365 ещё нет серий'); location.replace(`#anime-${aid}`); return; }
-  const target = eps.find((e) => epNum(e) > n) || eps[eps.length - 1];
+  const progress = lib.progress();
+  const isSeen = (eid) => { const p = progress[eid]; return !!(p && p.d > 0 && p.t / p.d >= 0.85); };
+  // Первая серия после N, которую ещё не досмотрели (пропускаем уже виденные).
+  const forward = eps.filter((e) => epNum(e) > n);
+  const target = forward.find((e) => !isSeen(e.id))
+    || nextAvailableEpisode(eps, n)
+    || eps[eps.length - 1];
   location.replace(`#watch-${aid}-${target.id}`);
 }
 
@@ -32,6 +40,7 @@ export async function renderWatch(aid, eid, host, paint, layout) {
   const pulledTitle = lib.pullTitle(aid);
   const [anime, s, ep] = await Promise.all([getAnime(aid), seriesByMal(aid), getEpisode365(eid)]);
   if (!isCurrent()) return;
+  if (!ep) throw new ApiError(404, 'Серия не найдена.');
   if (!s) throw new ApiError(404, 'Этого тайтла нет на Anime365, видео недоступно.');
   document.title = `${epLabel(ep)}, ${anime.title} — Yoru`;
   const eps = sortEpisodes(s.episodes);
@@ -92,7 +101,11 @@ export async function renderWatch(aid, eid, host, paint, layout) {
   // позиция с других устройств — подтягиваем, пока грузится видео
   const pulled = lib.pullEpisode(eid);
 
-  let lastSave = 0, playSeq = 0, marked = false, learned = false;
+  let lastSave = 0, playSeq = 0, marked = false, learned = false, seenSaved = false;
+  // Позиция всегда сохраняется со своей серией: поздняя запись старого видео
+  // не подхватит eid/название серии, на которую уже перешли.
+  const saveMeta = { aid: anime.id, ep: epLabel(ep), n: epNum(ep), title: anime.title, name: anime.name, poster: anime.poster };
+  const savePos = (t, d) => lib.saveProgress(eid, t, d, saveMeta);
   // досмотренная серия засчитывается переводу: так Yoru узнаёт ваши любимые озвучки
   const learnOnce = () => { if (!learned && cur) { learned = true; lib.learnTr(cur, 1); } };
   // Серия досмотрена (85%) — отмечаем на Shikimori
@@ -117,12 +130,20 @@ export async function renderWatch(aid, eid, host, paint, layout) {
     direct: () => videoLevel() !== 'proxy',
     allowProxy: () => videoLevel() !== 'direct',
     onProgress(t, d) {
-      if (Date.now() - lastSave > 5000 && d && t > 3) { lastSave = Date.now(); lib.saveProgress(eid, t, d); }
-      if (d > 60 && t / d >= 0.85) { autoMark(); learnOnce(); }
+      // Уже сменили серию/маршрут — поздние события старого видео не пишут новый cat.
+      // Реальную позицию старой серии фиксирует синхронный cleanup при смене.
+      if (!isCurrent()) return;
+      if (Date.now() - lastSave > 5000 && d && t > 3) { lastSave = Date.now(); savePos(t, d); }
+      if (d > 60 && t / d >= 0.85) {
+        // Первое пересечение порога «просмотрено» фиксируем сразу, не дожидаясь
+        // троттлинга в 5 секунд: иначе карточка осталась бы на этой серии.
+        if (!seenSaved) { seenSaved = true; lastSave = Date.now(); savePos(t, d); }
+        autoMark(); learnOnce();
+      }
     },
     onEnded() {
       const v = player.video;
-      if (v.duration) lib.saveProgress(eid, v.duration, v.duration);
+      if (isCurrent() && v.duration) savePos(v.duration, v.duration);
       autoMark(); learnOnce();
       if (next) player.upNext(epLabel(next), store.get('autoNext', true));
     },
@@ -152,7 +173,7 @@ export async function renderWatch(aid, eid, host, paint, layout) {
   state.cleanup = (keepFullscreen = false) => {
     playSeq++;
     const v = player.video;
-    if (v.duration && v.currentTime > 5) lib.saveProgress(eid, v.currentTime, v.duration);
+    if (v.duration && v.currentTime > 5) savePos(v.currentTime, v.duration);
     player.destroy(keepFullscreen);
     document.removeEventListener('keydown', onKey);
   };

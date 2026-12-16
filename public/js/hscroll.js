@@ -1,9 +1,9 @@
 // Горизонтальные полосы, которые шире экрана (ряды, полоска тайтлов в большом блоке, вкладки):
 // мышью их можно зажать и потянуть вбок, по краям появляются стрелки.
 // Работает для всего, что дорисовывается позже: полосы находятся при наведении.
-const SCROLLERS = '.row, .hero-picker, .tabs, .set-nav, [data-hscroll]';
-const ARROW_L = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>';
-const ARROW_R = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
+const SCROLLERS = '.row, .tabs, .set-nav, [data-hscroll]';
+const ARROW_L = '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-left"/></svg>';
+const ARROW_R = '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-right"/></svg>';
 
 const overflows = (el) => el.scrollWidth > el.clientWidth + 4;
 const scrollerAt = (t) => {
@@ -77,18 +77,9 @@ function attach(el) {
     const top = er.top - hr.top + er.height / 2;
     const arrowSize = 40;
     const edgeInset = 6;
-    const leftGutter = er.left - hr.left;
-    const rightGutter = hr.right - er.right;
-    const useHeroGutters = el.classList.contains('hero-picker');
     prev.style.top = next.style.top = top + 'px';
-    // На широком экране у большого блока есть свободные боковые поля. Выносим
-    // стрелки туда, чтобы они не закрывали баннеры в полосе выбора тайтла.
-    prev.style.left = useHeroGutters && leftGutter >= arrowSize
-      ? ((leftGutter - arrowSize) / 2) + 'px'
-      : (er.left - hr.left + edgeInset) + 'px';
-    next.style.left = useHeroGutters && rightGutter >= arrowSize
-      ? (er.right - hr.left + (rightGutter - arrowSize) / 2) + 'px'
-      : (er.right - hr.left - edgeInset - arrowSize) + 'px';
+    prev.style.left = (er.left - hr.left + edgeInset) + 'px';
+    next.style.left = (er.right - hr.left - edgeInset - arrowSize) + 'px';
   };
   el._hs.place = place;
   el.addEventListener('scroll', () => syncArrows(el), { passive: true });

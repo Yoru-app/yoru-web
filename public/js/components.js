@@ -9,7 +9,7 @@ export function animeCard(a, opts = {}) {
   const r = rateOf(a.id);
   const href = opts.href || `#anime-${a.id}`;
   const meta = opts.meta ?? metaLine(a);
-  return `<a class="card" href="${esc(href)}" aria-keyshortcuts="Shift+F10"${opts.ext ? ' target="_blank" rel="noopener"' : ''}>
+  return `<a class="card" href="${esc(href)}"${opts.ext ? ' target="_blank" rel="noopener"' : ''}>
     <div class="poster" data-poster-id="${+a.id}" data-poster-title="${esc(a.title)}"${opts.noList || opts.badge ? '' : ' data-quick-list'}>${posterHTML(a)}
       ${a.score ? `<span class="badge top ${scoreClass(a.score)}">${a.score.toFixed(1)}</span>` : ''}
       ${opts.badge ? `<span class="badge">${esc(opts.badge)}</span>` : r && !opts.noList ? `<span class="badge list st-${r.status}">${esc(listLabel(r.status))}</span>` : ''}
@@ -21,7 +21,9 @@ export function animeCard(a, opts = {}) {
 
 // Широкая карточка с баннером. opts: href, kicker, sub, progress, action
 export function wideCard(a, opts = {}) {
-  return `<a class="wcard" href="${esc(opts.href || `#anime-${a.id}`)}" aria-keyshortcuts="Shift+F10" data-poster-id="${+a.id}" data-poster-title="${esc(a.title)}">
+  const still = opts.episode && a.kind !== 'movie'
+    ? ` data-mal="${+a.id}" data-episode="${+opts.episode}" data-aired="${esc(a.airedOn || '')}"` : '';
+  return `<a class="wcard" href="${esc(opts.href || `#anime-${a.id}`)}"${still}>
     ${bannerHTML(a, 'bn', true)}
     <div class="wide-shade"></div>
     <div class="wide-body">
@@ -53,9 +55,9 @@ export { KIND };
 
 // Размер обложек в сетках «Каталог», «Моё», «Расписание»: s — как раньше, m и l — крупнее, в ряд помещается меньше
 const SIZE_IC = {
-  s: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="5" height="7" rx="1"/><rect x="9.5" y="3" width="5" height="7" rx="1"/><rect x="16" y="3" width="5" height="7" rx="1"/><rect x="3" y="13" width="5" height="7" rx="1"/><rect x="9.5" y="13" width="5" height="7" rx="1"/><rect x="16" y="13" width="5" height="7" rx="1"/></svg>',
-  m: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>',
-  l: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="18" height="18" rx="2.5"/></svg>',
+  s: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#grid-3x3"/></svg>',
+  m: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#grid"/></svg>',
+  l: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#square"/></svg>',
 };
 export const cardSize = () => (['s', 'm', 'l'].includes(store.get('cardSize', 's')) ? store.get('cardSize', 's') : 's');
 export const applyCardSize = () => { document.body.dataset.cards = cardSize(); };

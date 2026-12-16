@@ -157,7 +157,7 @@ defineExpose({
         <b>Мои устройства</b>
         <small>{{ countLabel }}</small>
       </span>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      <svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-down"/></svg>
     </summary>
     <div class="yoru-devices-body">
       <p class="set-lead">Подключите телевизор к аккаунту Yoru: введите код с экрана ТВ, сверьте устройство и подтвердите вход.</p>

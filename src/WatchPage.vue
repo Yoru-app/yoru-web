@@ -1,4 +1,5 @@
 <script setup>
+import NotFound from './NotFound.vue';
 import { vActiveIndicator, vContentMotion } from './motion.js';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { epWord, errorBlock, state, store } from '../public/js/core.js';
@@ -20,9 +21,52 @@ let sequence = 0;
 function label(episode) {
   return epShort(episode) || epLabel(episode);
 }
+const episodeTitles = shallowRef({});
+function localizedTitle(episode) {
+  const n = Number(episode?.episodeInt);
+  if (!Number.isInteger(n) || !/^(tv|episode|ona|ova)?$/i.test(episode?.episodeType || '')) return '';
+  return episodeTitles.value[n] || '';
+}
 function titleOf(episode) {
+  if (localizedTitle(episode)) return localizedTitle(episode);
   return episode?.episodeTitle || episode?.episodeFull || epLabel(episode) || '';
 }
+
+const titlesUrl = computed(() => {
+  const data = screen.value;
+  if (!data || !state.me?.tmdb || data.anime.kind === 'movie') return '';
+  const count = data.episodes.reduce((max, { episode }) => {
+    const n = Number(episode.episodeInt);
+    return Number.isInteger(n) && n <= 10000 ? Math.max(n, max) : max;
+  }, 0);
+  if (!count) return '';
+  return '/episode-titles?' + new URLSearchParams({
+    mal: data.anime.id, aired: data.anime.airedOn || '', count,
+  });
+});
+watch(titlesUrl, async (url, _, onCleanup) => {
+  episodeTitles.value = {};
+  if (!url) return;
+  const controller = new AbortController();
+  onCleanup(() => controller.abort());
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) return;
+    const titles = await response.json();
+    if (controller.signal.aborted || !titles || typeof titles !== 'object') return;
+    episodeTitles.value = titles;
+    // Уже открытая панель принадлежит плееру. Сохраняем её фокус и прокрутку.
+    const rows = host.value?.querySelectorAll('.vp-ep-row[data-eid]');
+    if (rows?.length) {
+      const byId = new Map(episodesData().items.map(item => [String(item.id), item.title]));
+      for (const row of rows) {
+        const name = row.querySelector('.vp-ep-name');
+        name.textContent = row.title = byId.get(row.dataset.eid) || '';
+        name.classList.toggle('long-name', name.textContent.length > 32);
+      }
+    }
+  } catch { /* Оставляем подписи Anime365. */ }
+});
 
 const KIND_SHORT = { voice: 'Dub', sub: 'Sub', raw: 'Orig' };
 const kindButtons = computed(() => (screen.value?.kinds || []).map((kind) => ({
@@ -134,6 +178,12 @@ async function refresh() {
     await renderWatch(props.route.aid, props.route.eid, host.value, async (data) => {
       if (!active || request !== sequence) return false;
       screen.value = data;
+      // ID Anime365 открывает плеер, порядковый номер нужен для кадра TMDB.
+      const number = Number(data.episode.episodeInt);
+      if (Number.isInteger(number) && number > 0 && number <= 9999 &&
+          /^(tv|episode|ona|ova)?$/i.test(data.episode.episodeType || '')) {
+        history.replaceState(history.state, '', '/anime/' + props.route.aid + '/watch/' + props.route.eid + '/' + number);
+      }
       await nextTick();
       return active && request === sequence;
     }, {
@@ -168,8 +218,9 @@ onBeforeUnmount(() => {
 
 <template>
   <main v-content-motion id="view" ref="host" data-page="watch" :data-cover-opening="coverOpening ? '' : undefined" tabindex="-1">
-    <div v-if="error" v-html="errorBlock(error)" @click="(event) => event.target.closest('[data-retry-route]') && refresh()"></div>
-    <div class="watch" :class="{ 'watch-wide': wide, 'watch-loading': !screen }">
+    <NotFound v-if="error?.code === 404" title="Серия не найдена" />
+    <div v-else-if="error" v-html="errorBlock(error)" @click="(event) => event.target.closest('[data-retry-route]') && refresh()"></div>
+    <div v-show="!error" class="watch" :class="{ 'watch-wide': wide, 'watch-loading': !screen }">
       <div>
         <div id="vp"></div>
         <div v-if="!screen && !error" role="status">
@@ -179,7 +230,7 @@ onBeforeUnmount(() => {
         <div v-if="screen" class="watch-bar">
           <div>
             <a class="watch-series" :href="`#anime-${route.aid}`">{{ screen.anime.title }}</a>
-            <h1 class="watch-ep">{{ epLabel(screen.episode) }}</h1>
+            <h1 class="watch-ep">{{ localizedTitle(screen.episode) || epLabel(screen.episode) }}</h1>
           </div>
           <div class="ep-nav">
             <a class="btn ghost small" :href="screen.prev ? `#watch-${route.aid}-${screen.prev.id}` : undefined"
@@ -205,15 +256,15 @@ onBeforeUnmount(() => {
       <aside v-if="screen" v-show="!wide || episodesOpen" :inert="wide && !episodesOpen" id="watchEpisodes" class="side" aria-label="Список серий">
         <div class="side-head"><h2>Серии</h2><p>{{ epWord(screen.episodes.length) }}</p>
           <button v-if="wide" class="icon-btn episode-close" type="button" aria-label="Закрыть список серий" @click="closeEpisodes(true)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
+            <svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#x"/></svg>
           </button>
         </div>
         <div id="sideList" class="side-list">
           <a v-for="{ episode, percent, seen } in screen.episodes" :key="episode.id" class="side-ep" :class="{ seen }"
-            :href="`#watch-${route.aid}-${episode.id}`" :aria-current="episode.id === route.eid ? 'true' : 'false'">
+            :href="`#watch-${route.aid}-${episode.id}`" :aria-current="episode.id === route.eid ? 'true' : 'false'" :title="titleOf(episode)">
             <b>{{ epShort(episode) }}</b>
             <span>
-              {{ episode.episodeTitle || episode.episodeFull || epLabel(episode) }}
+              <span class="vp-ep-name" :class="{ 'long-name': titleOf(episode).length > 32 }">{{ titleOf(episode) }}</span>
               <small>{{ seen ? 'Просмотрено' : percent ? `Остановлено на ${percent}%` : '' }}</small>
               <div v-if="percent && !seen" class="bar"><i :style="{ width: `${percent}%` }"></i></div>
             </span>
@@ -240,9 +291,9 @@ onBeforeUnmount(() => {
 .watch-loading .sr { position: absolute; }
 .watch-placeholder { aspect-ratio: 16 / 9; min-width: 0; border-radius: var(--r-lg); }
 .watch:not(.watch-wide) {
-  max-width: calc(min(960px, max(480px, (100svh - 180px) * 16 / 9)) + 304px + 2 * var(--pad));
+  max-width: calc(min(960px, max(480px, (100svh - 180px) * 16 / 9)) + 352px + 2 * var(--pad));
   margin-inline: auto;
-  grid-template-columns: minmax(0, 1fr) 280px;
+  grid-template-columns: minmax(0, 1fr) 328px;
 }
 .watch-wide { grid-template-columns: minmax(0, 1fr); }
 .watch-wide .side {
@@ -250,7 +301,7 @@ onBeforeUnmount(() => {
   top: 20px;
   right: calc(var(--pad) + 16px);
   z-index: 12;
-  width: min(320px, calc(100% - 2 * var(--pad) - 32px));
+  width: min(360px, calc(100% - 2 * var(--pad) - 32px));
   max-height: min(460px, 60svh);
   box-shadow: 0 18px 50px #0009;
 }

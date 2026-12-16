@@ -144,7 +144,8 @@ export async function logoOf(id) {
   return logos.get(id);
 }
 
-const coverPlaceholder = new URL('../brand/cover-placeholder.png', import.meta.url).href;
+// Прозрачный src сохраняет место для отложенной обложки. Рамку рисует CSS.
+const coverPlaceholder = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%221%22 height=%221%22/%3E';
 export function posterArtwork(a, big = false) {
   const own = big ? (a.posterBig || a.poster) : (a.poster || a.posterBig);
   let url = own, pending;
@@ -165,7 +166,7 @@ export function bannerHTML(a, cls = 'bn', live = false) {
   const b = bannerOf(a.id);
   if (live && !b && a.id && !art.has(+a.id)) loadArt([a.id]);
   const p = coverOf(a.id) || a.posterBig || a.poster;
-  if (live) return `<img class="${cls}${!b && p ? ' blur' : ''}" src="${esc(b || p ? imgSrc(b || p) : coverPlaceholder)}" alt="" loading="lazy" decoding="async" data-cover${!b && a.id ? ` data-live-banner="${+a.id}"` : ''}>`;
+  if (live) return `<img class="${cls}" src="${esc(b ? imgSrc(b) : coverPlaceholder)}" alt="" loading="lazy" decoding="async" data-cover${!b && a.id ? ` data-live-banner="${+a.id}"` : ''}>`;
   if (b) return `<img class="${cls}" src="${esc(imgSrc(b))}" alt="" loading="lazy" decoding="async">`;
   if (p) return `<img class="${cls} blur" src="${esc(imgSrc(p))}" alt="" loading="lazy" decoding="async">`;
   return `<div class="${cls} ph" style="--h:${hue(a.id)}"></div>`;

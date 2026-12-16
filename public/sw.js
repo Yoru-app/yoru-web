@@ -4,7 +4,7 @@
  * routes and every other navigation go straight to the network, uncached. */
 'use strict';
 
-const VERSION = 'yoru-v1';
+const VERSION = 'yoru-v2';
 const CACHE = 'yoru-static-' + VERSION;
 const OFFLINE_URL = '/offline.html';
 const PRECACHE = [OFFLINE_URL, '/manifest.webmanifest'];

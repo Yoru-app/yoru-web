@@ -6,7 +6,6 @@ import { fullMotion } from '../public/js/motion-prefs.js';
 import { posterRate, refreshPosterRate } from './quick-anime-rate.js';
 
 const panel = useTemplateRef('panel');
-const closeButton = useTemplateRef('close-button');
 const card = shallowRef(null);
 const shown = shallowRef(false);
 const permission = shallowRef(false);
@@ -47,20 +46,28 @@ async function prepareRate() {
     feedback.value = 'Не удалось загрузить список.';
     issue.value = true;
   } finally {
-    if (opening === sequence) loading.value = false;
+    if (opening === sequence) {
+      loading.value = false;
+      await nextTick();
+      if (panel.value && document.activeElement === panel.value) {
+        const first = panel.value.querySelector('[aria-pressed="true"]:enabled') || panel.value.querySelector('button:enabled');
+        first?.focus({ preventScroll: true });
+      }
+    }
   }
 }
 
 function open(poster, opener) {
+  if (!poster.matches(':is([data-page="home"], [data-page="catalog"]) .card > .poster, [data-page="home"] .hero-poster')) return false;
   const id = Number(poster.dataset.posterId);
   if (!Number.isSafeInteger(id) || id <= 0 || poster.closest('[inert]')) return false;
   if (shown.value && source === poster) { close(true); return true; }
   window.dispatchEvent(new Event('yoru:poster-quick'));
   const rect = poster.getBoundingClientRect();
-  if (!rect.width || !rect.height) return false;
+  if (!rect.width || rect.height <= rect.width) return false;
 
-  const width = Math.min(Math.max(rect.width, 204), document.documentElement.clientWidth - 24);
-  const height = Math.min(Math.max(rect.height, 310), window.innerHeight - 24);
+  const width = Math.min(Math.max(rect.width, 252), document.documentElement.clientWidth - 24);
+  const height = Math.min(Math.max(rect.height, width * 1.52), window.innerHeight - 24);
   const left = Math.max(12, Math.min(rect.left + (rect.width - width) / 2, document.documentElement.clientWidth - width - 12));
   const top = Math.max(12, Math.min(rect.top + (rect.height - height) / 2, innerHeight - height - 12));
   const image = poster.querySelector('img');
@@ -76,7 +83,7 @@ function open(poster, opener) {
   loading.value = false;
   card.value = {
     id, title: poster.dataset.posterTitle || 'Аниме',
-    image: image?.naturalWidth ? image.currentSrc || image.src : '',
+    image: image?.naturalWidth && image.hasAttribute('data-art-ready') ? image.currentSrc || image.src : '',
     blurred: image?.classList.contains('blur'),
     style: {
       left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`,
@@ -87,7 +94,12 @@ function open(poster, opener) {
   };
   shown.value = true;
   if (permission.value) prepareRate();
-  nextTick(() => { if (opening === sequence) closeButton.value?.focus({ preventScroll: true }); });
+  nextTick(() => {
+    if (opening !== sequence) return;
+    const first = panel.value?.querySelector('.quick-choice[aria-pressed="true"]:enabled, a[href]')
+      || panel.value?.querySelector('.quick-choice:enabled');
+    (first || panel.value)?.focus({ preventScroll: true });
+  });
   return true;
 }
 
@@ -163,21 +175,14 @@ onBeforeUnmount(() => {
 <template>
   <Teleport to="body">
     <Transition name="poster-turn" @after-leave="!shown && releaseSource()">
-      <section v-if="shown && card" ref="panel" class="poster-quick" :class="{ 'quick-motion': fullMotion() }"
-        :aria-label="`Быстрые действия: ${card.title}`" :style="card.style" @contextmenu.prevent>
+      <section v-if="shown && card" ref="panel" tabindex="-1" class="poster-quick" :class="{ 'quick-motion': fullMotion() }"
+        :aria-label="`Быстрые действия: ${card.title}`" :style="card.style" @contextmenu.prevent
+        @pointerleave="$event.pointerType === 'mouse' && close()">
         <div class="quick-flip">
-          <div class="quick-front" aria-hidden="true">
+          <div :class="{ 'yoru-card': !card.image }" class="quick-front" aria-hidden="true">
             <img v-if="card.image" :src="card.image" :class="{ 'is-blurred': card.blurred }" alt="">
           </div>
           <div class="quick-back">
-            <header class="quick-head">
-              <h2 :title="card.title">{{ card.title }}</h2>
-              <button ref="close-button" type="button" class="quick-close icon-btn" aria-label="Повернуть обложку обратно" @click="close(true)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path d="m7 7 10 10M17 7 7 17" stroke-linecap="round" />
-                </svg>
-              </button>
-            </header>
             <div v-if="permission" class="quick-fields">
               <div class="quick-choices" role="group" :aria-label="rate ? 'Статус списка' : 'Добавить в список'">
                 <button v-for="[status, label] in LIST_STATUS" :key="status" type="button"
@@ -185,7 +190,7 @@ onBeforeUnmount(() => {
                   :disabled="disabled" @click="changeStatus(status)">
                   <svg class="st-icon" viewBox="0 0 24 24" aria-hidden="true"><use :href="`/list-status-icons.svg#${status}`" /></svg>
                   <span>{{ label }}</span>
-                  <svg v-if="rate?.status === status" class="quick-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4 10-10" /></svg>
+                  <svg v-if="rate?.status === status" class="yl quick-check" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#check"/></svg>
                 </button>
               </div>
               <button v-if="issue" type="button" class="btn ghost small" @click="prepareRate">Повторить</button>
@@ -218,53 +223,68 @@ onBeforeUnmount(() => {
   backface-visibility: hidden;
   overflow: hidden;
 }
-.quick-front { background: var(--night-2) url('../public/brand/cover-placeholder.png') center/cover no-repeat; }
+.quick-front:not(.yoru-card) { background: var(--night-2); }
 .quick-front img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .quick-front .is-blurred { filter: blur(14px) saturate(1.2) brightness(.65); transform: scale(1.25); }
 .quick-back {
+  transform: rotateY(180deg);
+  container-type: size;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 2px solid #f0bf70;
+  background: url('../public/brand/frame-portrait.svg') center / 100% 100% no-repeat,
+    linear-gradient(130deg, #171310, #0c0b0c 46%, #120f0e);
+  color: #fff7eb;
+  --text: #fff7eb;
+  --accent-text: #eabe77;
+  --rose: #ff829c;
+  --muted: #c3b6e6;
+  --score-high: #8fd9a8;
+  border-radius: 6% / 4%;
+}
+.quick-fields, .quick-guest {
+  position: relative;
+  width: 78%;
+  height: 62%;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  transform: rotateY(180deg);
-  padding: 10px;
-  background: linear-gradient(180deg, var(--night) 4%, color-mix(in srgb, var(--night) 68%, transparent) 66%, var(--night)),
-    url('../public/brand/cover-placeholder.png') center/cover no-repeat;
-  border: 1px solid var(--line);
-  color: var(--text);
+  justify-content: safe center;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
-.quick-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; }
-.quick-head h2 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; font-weight: 700; }
-.quick-close { width: 32px; height: 32px; }
-.quick-close svg { width: 17px; height: 17px; }
-.quick-fields { display: grid; gap: 7px; }
 .quick-choices {
   display: grid;
-  gap: 2px;
-  padding: 4px;
-  background: var(--night-2);
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  grid-template-rows: repeat(6, minmax(30px, 1fr));
+  height: 100%;
+  gap: 1cqh;
 }
 .quick-choice {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) 14px;
+  grid-template-columns: 8cqw minmax(0, 1fr) 6cqw;
   align-items: center;
-  gap: 7px;
-  min-height: 34px;
-  padding: 4px 6px;
-  border-radius: 7px;
+  gap: 2.4cqw;
+  padding: 0 3cqw;
+  border-radius: 3.5cqw;
   text-align: start;
-  font-size: .8125rem;
-  font-weight: 600;
+  font-size: clamp(12px, 5.65cqw, 18px);
+  font-weight: 500;
+  color: inherit;
+  transition: background-color .16s, color .16s;
 }
-.quick-choice[aria-pressed="true"], .quick-choice:hover:not(:disabled) { background: var(--night-3); }
-.quick-choice:focus-visible { outline-offset: -2px; }
+.quick-choice .st-icon { width: 8cqw; height: 8cqw; }
+.quick-back .quick-choice.st-planned .st-icon { color: #a9b8ff; }
 .quick-choice span { overflow-wrap: anywhere; }
-.quick-check { width: 14px; height: 14px; color: var(--lantern); }
-.quick-status, .quick-guest p { margin: 0; min-height: 1em; font-size: .75rem; line-height: 1.25; }
-.quick-guest .btn { margin-top: 9px; }
+.quick-choice[aria-pressed="true"] { background: #eabe7726; color: #ffda92; }
+.quick-choice:is(:hover,:focus-visible):not(:disabled) { background: #ffdc992e; color: white; }
+.quick-check { width: 6cqw; height: 6cqw; color: #ffcf77; --icon-ink: currentColor; }
+.quick-status, .quick-guest p { margin: 0; font-size: .75rem; line-height: 1.25; text-align: center; }
+.quick-status:empty { display: none; }
+.quick-guest .btn { margin-top: 9px; white-space: normal; text-align: center; }
+@media (forced-colors: active) {
+  .quick-choice:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .poster-turn-enter-active.quick-motion, .poster-turn-leave-active.quick-motion { transition: transform .3s var(--motion-ease); }
   .poster-turn-enter-active.quick-motion .quick-flip, .poster-turn-leave-active.quick-motion .quick-flip {

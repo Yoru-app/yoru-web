@@ -1,8 +1,9 @@
 <script setup>
 import { computed, onMounted, useTemplateRef } from 'vue';
-import { bindMultiSelect } from '../public/js/ui.js';
+import { bindMultiSelect, filterIcon } from '../public/js/ui.js';
 
 const props = defineProps({
+  icons: String,
   items: { type: Array, required: true },
   modelValue: { type: Array, required: true },
   label: { type: String, required: true },
@@ -27,9 +28,8 @@ onMounted(() => bindMultiSelect(trigger.value, () => ({
 
 <template>
   <button ref="trigger" class="dd dd-sel" :class="{ 'is-set': modelValue.length }" type="button" :aria-label="`${label}: ${summary}`">
+    <span v-if="icons && modelValue.length === 1" v-html="filterIcon(icons, modelValue[0])"></span>
     <span>{{ summary }}</span>
-    <svg class="dd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="m6 9 6 6 6-6" />
-    </svg>
+    <svg class="yl dd-chev" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-down"/></svg>
   </button>
 </template>

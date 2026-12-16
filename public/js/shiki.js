@@ -218,6 +218,7 @@ export async function getAnime(id) {
   if (!a) {
     try { a = norm(await rest(`/animes/${id}`)); }
     catch (e) { if (e.code === 404) throw new ApiError(404, 'Такого тайтла нет на Shikimori.'); throw e; }
+    if (!a) throw new ApiError(404, 'Такого тайтла нет на Shikimori.');
     if (cardCache.get(id) && cardCache.get(id).poster && !a.poster) { a.poster = cardCache.get(id).poster; a.posterBig = cardCache.get(id).posterBig; }
   }
   detailCache.set(id, { a, at: Date.now() });

@@ -9,5 +9,5 @@ export const animeFilterParams = (filters) => ({
 });
 export const hasAnimeFilters = (filters) => Object.values(animeFilterParams(filters)).some(Boolean);
 const defaults = () => ({ ...animeFilterDefaults(), search: '', order: 'popularity' });
-export const catalog = reactive({ ...defaults(), showAll: false });
+export const catalog = reactive(defaults());
 export function resetCatalog() { Object.assign(catalog, defaults()); }

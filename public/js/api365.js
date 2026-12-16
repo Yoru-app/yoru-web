@@ -1,6 +1,7 @@
 // Anime365: серии, переводы, видео. Тайтл ищем по MyAnimeList id (у Shikimori тот же id).
 import { state, store, ApiError } from './core.js';
 import { authorGroup, normAuthor } from './translation-names.js';
+import { isFinishedHistoryEntry, viewTime, shouldAcceptView, historyEntryBeats } from './progress-target.js';
 export { authorGroup, normAuthor } from './translation-names.js';
 
 // Токен Anime365 хранится на сервере у каждого пользователя; здесь — только «задан ли он»
@@ -95,10 +96,13 @@ export async function freshTranslations() {
 const pending = new Map();
 let syncT = 0;
 function queueSync(eid, x) {
-  const h = lib.history().find((e) => e.eid === +eid) || {};
-  const a = h.anime || {};
+  // Метаданные берём у самой записи позиции (её же eid), а не из «текущей» истории:
+  // иначе поздняя запись старой серии подхватила бы серию, на которую уже ушли.
+  const own = { ...(lib.progress()[+eid] || {}), ...(x || {}) };
   const c = lib.curTr && lib.curTr.eid === +eid ? lib.curTr : null;
-  pending.set(+eid, { eid: +eid, t: x.t, d: x.d, aid: h.aid, n: h.n, ep: h.ep, title: a.title, name: a.name, poster: a.poster,
+  // cat — время просмотра на устройстве (own.at). Сервер по нему решает конфликты
+  // и cursor since (at) отличает от него, как syncMerge. Не «сейчас», а момент просмотра.
+  pending.set(+eid, { eid: +eid, t: own.t, d: own.d, cat: own.at, aid: own.aid, n: own.n, ep: own.ep, title: own.title, name: own.name, poster: own.poster,
     ...(c ? { tr: c.id, trAuthor: c.author, trKind: c.kind, trLang: c.lang } : {}) });
   clearTimeout(syncT);
   syncT = setTimeout(flushSync, 8000);
@@ -148,20 +152,36 @@ function mergeRemote(items) {
   const p = lib.progress();
   const prefs = store.get('trpref', {});
   let h = lib.history(), changed = false, prefChanged = false;
+  // cat — время просмотра (для конфликтов), at сервера — лишь cursor since.
+  // Легаси-записи без cat трактуем по at.
   for (const x of items) {
+    const xcat = viewTime(x);
     const local = p[x.eid];
-    if (!local || (x.at || 0) > (local.at || 0)) { p[x.eid] = { t: x.t, d: x.d, at: x.at, ...(x.tr ? { tr: x.tr } : {}) }; changed = true; }
+    if (shouldAcceptView(local, x)) {
+      // Метаданные серии (номер, подпись, тайтл) держим в самой записи позиции —
+      // их использует синхронизация и решение «что открыть дальше».
+      const meta = {};
+      for (const k of ['aid', 'n', 'ep', 'title', 'name', 'poster']) {
+        const v = x[k] != null ? x[k] : (local && local[k]);
+        if (v != null && v !== '') meta[k] = v;
+      }
+      p[x.eid] = { ...meta, t: x.t, d: x.d, at: xcat, ...(x.tr || (local && local.tr) ? { tr: x.tr || (local && local.tr) } : {}) };
+      changed = true;
+    }
     // озвучка, с которой смотрели тайтл последней, — она же выберется на любом устройстве
-    if (x.aid && x.trAuthor && (x.at || 0) > ((prefs[x.aid] && prefs[x.aid].at) || 0)) {
-      prefs[x.aid] = { kind: x.trKind || 'voice', lang: x.trLang || '', author: x.trAuthor, at: x.at };
+    if (x.aid && x.trAuthor && xcat > ((prefs[x.aid] && prefs[x.aid].at) || 0)) {
+      prefs[x.aid] = { kind: x.trKind || 'voice', lang: x.trLang || '', author: x.trAuthor, at: xcat };
       prefChanged = true;
     }
     if (!x.aid) continue;
     const old = h.find((e) => e.aid === x.aid);
-    if (!old || (x.at || 0) > (old.at || 0)) {
-      const anime = { ...(old && old.anime), id: x.aid, title: x.title || (old && old.anime.title) || '', name: x.name || (old && old.anime.name) || '' };
+    // Историю тайтла ведёт время просмотра (cat): см. historyEntryBeats.
+    if (historyEntryBeats(old, { eid: x.eid, n: x.n, cat: xcat, at: xcat })) {
+      const prevAnime = (old && old.anime) || {};
+      const anime = { ...prevAnime, id: x.aid, title: x.title || prevAnime.title || '', name: x.name || prevAnime.name || '' };
       if (x.poster) anime.poster = x.poster;
-      h = [{ aid: x.aid, eid: x.eid, ep: x.ep || (old && old.ep) || '', n: x.n || 0, anime, at: x.at }, ...h.filter((e) => e.aid !== x.aid)];
+      if (!anime.status && old && old.anime && old.anime.status) anime.status = old.anime.status;
+      h = [{ aid: x.aid, eid: x.eid, ep: x.ep || (old && old.ep) || '', n: x.n || (old && old.n) || 0, anime, at: xcat }, ...h.filter((e) => e.aid !== x.aid)];
       changed = true;
     }
   }
@@ -211,20 +231,54 @@ export const lib = {
   history: () => store.get('history2', []),
   continueHistory() {
     const progress = lib.progress();
-    return lib.history().filter(({ eid }) => progress[eid]?.t >= 120);
+    // Начатое (тот же порог, что и раньше) и ещё не досмотренное до конца тайтла.
+    // Полностью завершённый released-тайтл уходит из «Продолжить», но остаётся в истории.
+    return lib.history().filter(({ eid }) => progress[eid]?.t >= 120)
+      .filter((entry) => !isFinishedHistoryEntry(entry, progress));
   },
   pushHistory(anime, ep) {
     const h = lib.history().filter((x) => x.aid !== anime.id);
-    h.unshift({ aid: anime.id, eid: ep.id, ep: epLabel(ep), n: epNum(ep), anime: { id: anime.id, title: anime.title, name: anime.name, poster: anime.poster, posterBig: anime.posterBig, kind: anime.kind, episodes: anime.episodes, year: anime.year }, at: Date.now() });
+    h.unshift({ aid: anime.id, eid: ep.id, ep: epLabel(ep), n: epNum(ep), anime: { id: anime.id, title: anime.title, name: anime.name, poster: anime.poster, posterBig: anime.posterBig, kind: anime.kind, episodes: anime.episodes, year: anime.year, airedOn: anime.airedOn, status: anime.status }, at: Date.now() });
     store.set('history2', h.slice(0, 40));
+  },
+  // Освежить данные тайтла в истории (например, онгоинг стал released), не трогая
+  // выбранную серию и время. Нужно, чтобы просроченный status не держал карточку вечно.
+  setHistoryMeta(aid, patch = {}) {
+    aid = +aid;
+    const h = lib.history();
+    const i = h.findIndex((x) => x.aid === aid);
+    if (i < 0) return false;
+    const anime = { ...(h[i].anime || {}) };
+    let changed = false;
+    for (const k of ['status', 'episodes', 'poster']) {
+      if (patch[k] != null && patch[k] !== '' && anime[k] !== patch[k]) { anime[k] = patch[k]; changed = true; }
+    }
+    if (!changed) return false;
+    h[i] = { ...h[i], anime };
+    store.set('history2', h);
+    return true;
   },
   progress: () => store.get('progress', {}),
   curTr: null,
   // Текущий перевод на странице просмотра — уходит на сервер вместе с позицией
   setCurTr(eid, tr) { lib.curTr = tr ? { eid: +eid, id: tr.id, author: tr.authorsSummary || '', kind: trKind(tr), lang: tr.typeLang || '' } : null; },
-  saveProgress(eid, t, d) {
+  // meta: { aid, ep, n, title, name, poster } — серия, к которой относится позиция.
+  // Хранится вместе с позицией, чтобы поздняя запись старого видео не подхватила
+  // чужой eid/название, и чтобы сервер получал метаданные именно этой серии.
+  saveProgress(eid, t, d, meta) {
     const p = lib.progress();
-    p[eid] = { t: Math.round(t), d: Math.round(d), at: Date.now(), ...(lib.curTr && lib.curTr.eid === +eid ? { tr: lib.curTr.id } : {}) };
+    const prev = p[eid] || {};
+    const info = meta || {};
+    p[eid] = {
+      t: Math.round(t), d: Math.round(d), at: Date.now(),
+      ...(info.aid ? { aid: Number(info.aid) } : (prev.aid ? { aid: prev.aid } : {})),
+      ...(info.n != null && info.n !== '' ? { n: Number(info.n) } : (prev.n != null ? { n: prev.n } : {})),
+      ...(info.ep ? { ep: info.ep } : (prev.ep ? { ep: prev.ep } : {})),
+      ...(info.title ? { title: info.title } : (prev.title ? { title: prev.title } : {})),
+      ...(info.name ? { name: info.name } : (prev.name ? { name: prev.name } : {})),
+      ...(info.poster ? { poster: info.poster } : (prev.poster ? { poster: prev.poster } : {})),
+      ...(lib.curTr && lib.curTr.eid === +eid ? { tr: lib.curTr.id } : (prev.tr ? { tr: prev.tr } : {})),
+    };
     const keys = Object.keys(p);
     if (keys.length > 3000) keys.sort((a, b) => p[a].at - p[b].at).slice(0, 500).forEach((k) => delete p[k]);
     store.set('progress', p);

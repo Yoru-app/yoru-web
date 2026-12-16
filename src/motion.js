@@ -99,10 +99,12 @@ export const vActiveIndicator = {
     let viewportWidth = 0;
     let animation;
 
+    const activeSelector = root.matches('nav') ? '[aria-current="page"]'
+      : '[aria-current="page"], [aria-selected="true"], [aria-pressed="true"]';
     function position() {
       frame = 0;
       const selected = [...root.children].find((element) =>
-        element.matches('[aria-current="page"], [aria-selected="true"], [aria-pressed="true"]') && !element.hidden);
+        element.matches(activeSelector) && !element.hidden);
       const switched = selected !== current;
       const previous = switched && current && !marker.hidden && !reducedMotion.matches
         ? marker.getBoundingClientRect()

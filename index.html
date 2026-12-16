@@ -4,8 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#141020">
+<meta name="theme-color" content="#0e0d0e">
 <title>Yoru — аниме-портал</title>
+<meta name="description" content="Yoru — аниме онлайн: каталог, страницы тайтлов, оценки и серии.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Yoru">
+<meta property="og:title" content="Yoru — аниме онлайн">
+<meta property="og:description" content="Yoru — аниме онлайн: каталог, страницы тайтлов, оценки и серии.">
+<meta property="og:image" content="/brand/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Yoru — аниме онлайн">
+<meta name="twitter:description" content="Yoru — аниме онлайн: каталог, страницы тайтлов, оценки и серии.">
+<meta name="twitter:image" content="/brand/og-image.png">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/brand/apple-touch-icon-180.png">
@@ -28,12 +40,12 @@
       else if (raw) { var parsed = JSON.parse(raw); if (parsed === 'light' || parsed === 'dark') scheme = parsed; }
     } catch (e) { /* storage недоступен */ }
     root.dataset.colorScheme = scheme;
-    var theme = 'web';
+    var theme = 'yoru-web-new';
     try {
       var saved = localStorage.getItem('yoru.theme');
       var id = saved == null ? null : JSON.parse(saved);
-      if (id === 'db') { theme = 'web'; try { localStorage.setItem('yoru.theme', JSON.stringify('web')); } catch (e) {} }
-      else if (['web', 'mobile', 'tv', 'desktop'].indexOf(id) !== -1) theme = id;
+      if (id != null && ['web', 'yoru-web-new'].indexOf(id) === -1) { try { localStorage.setItem('yoru.theme', JSON.stringify(theme)); } catch (e) {} }
+      else if (['web', 'yoru-web-new'].indexOf(id) !== -1) theme = id;
     } catch (e) { /* ignore */ }
     root.dataset.theme = theme;
   })();

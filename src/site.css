@@ -1,17 +1,13 @@
-.me .me-initial {
+.main .me .me-initial, body.menu-h .me .me-initial {
   display: grid; place-items: center;
   flex: none; width: 32px; height: 32px;
   border-radius: 50%; background: var(--night-3);
-  color: var(--lantern); font-size: .875rem; font-weight: 700;
+  color: var(--accent-text); font-size: .875rem; font-weight: 700;
 }
 .page-sub { max-width: 68ch; }
 .page-head .lib-tools { align-items: center; }
 #view:is([data-page="catalog"],[data-page="library"]) .filters {
   gap: 8px;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--night-2);
 }
 #view[data-page="library"] .library-filters { padding-top: 16px; }
 #view[data-page="library"] .library-filters .filters { margin-top: 0; }
@@ -68,4 +64,47 @@ footer.foot { color: var(--muted); }
     min-height: min(310px, 80svh);
     padding: 24px 16px;
   }
+}
+
+/* Внутренние страницы следуют ширине шапки. Фон обложки остаётся во всю ширину. */
+.main { --inner-pad: max(var(--pad), (100% - 1480px) / 2); }
+.main > #view[data-page]:not([data-page="home"],[data-page="settings"],[data-page="notifications"]),
+.main > .foot { --pad: var(--inner-pad); }
+@media (min-width:761px) {
+  body:not(.menu-h) .main .topbar {
+    padding-inline: var(--inner-pad);
+  }
+}
+@media (max-width:760px) {
+  .main .topbar { gap: 4px; padding: 10px 12px; }
+  .topbar .search { min-width: 0; max-width: none; }
+  .topbar .search input { padding-inline: 36px 10px; text-overflow: ellipsis; }
+  .topbar .search svg { left: 10px; }
+  .main .topbar :is(.theme-toggle,.nav-bell,.me) {
+    display: flex; flex: 0 0 44px; height: 44px; padding: 0;
+    align-items: center; justify-content: center; position: relative; margin: 0;
+  }
+  .topbar .nav-bell .nav-l { display: none; }
+  .topbar .nav-bell .dot { right: 0; top: 0; padding: 0 4px; }
+  .topbar .me.guest { flex-basis: auto; padding-inline: 10px; }
+  .topbar .me.guest span { display: inline; }
+  .main .topbar .theme-toggle svg { width: 22px; height: 22px; }
+  .rail .nav-a { min-width: 0; min-height: 44px; justify-content: center; }
+  .rail .nav-a[data-nav="settings"] .nav-l { display: inline; }
+  .rail .nav-l { font-size: clamp(10px, 2.8vw, 12px); }
+  body.nav-nolabels .rail .nav-a .nav-l { display: none; }
+  .filters .dd-sel { padding-inline: 8px; gap: 4px; font-size: 13px; }
+  .filters .dd-sel > span { white-space: normal; line-height: 1.2; text-align: left; overflow-wrap: anywhere; }
+  .filters .size-seg { display: flex; flex-wrap: nowrap; }
+  .filters .size-seg button { flex: 1; min-width: 0; }
+  .filters:not(:has(.chips-more)) .size-seg { grid-column: 1 / -1; }
+  .wide-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,300px),1fr)); }
+  .t-head { padding-top: clamp(252px, 75vw, 352px); }
+  .t-head .t-media, .t-head::after { height: clamp(352px, 110vw, 500px); }
+  .t-head .t-media img { object-position: center 38%; }
+  .t-head::after {
+    background: linear-gradient(var(--night), transparent 22%, transparent 42%,
+      color-mix(in srgb, var(--night) 86%, transparent) 68%, var(--night) 94%);
+  }
+  .title-actions #tActions .btn { max-width: 100%; padding-inline: 16px; }
 }

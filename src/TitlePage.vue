@@ -1,4 +1,5 @@
 <script setup>
+import NotFound from './NotFound.vue';
 import { vActiveIndicator, vContentMotion } from './motion.js';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { ICON, errorBlock, hue, imgSrc, state, store } from '../public/js/core.js';
@@ -142,7 +143,8 @@ onBeforeUnmount(() => {
 
 <template>
   <main v-content-motion id="view" ref="host" data-page="anime" :data-cover-opening="coverPreview !== undefined ? '' : undefined" tabindex="-1">
-    <div v-if="error" v-html="errorBlock(error)" @click="(event) => event.target.closest('[data-retry-route]') && refresh()"></div>
+    <NotFound v-if="error?.code === 404" title="Тайтл не найден" />
+    <div v-else-if="error" v-html="errorBlock(error)" @click="(event) => event.target.closest('[data-retry-route]') && refresh()"></div>
     <section v-else-if="!screen" class="t-head title-loading" role="status">
       <span class="sr">Загружаем тайтл</span>
       <div v-if="mobile" class="t-media title-loading-media" data-title-cover aria-hidden="true">
@@ -166,8 +168,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="t-grid">
           <div class="t-poster-wrap">
-            <div v-if="!mobile" class="poster t-poster" data-title-cover :data-poster-id="anime.id"
-              :data-poster-title="anime.title" tabindex="0" aria-keyshortcuts="Shift+F10" v-html="posterHTML(anime, true)"></div>
+            <div v-if="!mobile" class="poster t-poster" data-title-cover v-html="posterHTML(anime, true)"></div>
             <button id="chronoBadge" class="chrono-badge" type="button" hidden></button>
           </div>
           <div class="t-info">

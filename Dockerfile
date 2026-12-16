@@ -1,14 +1,18 @@
 FROM node:22-alpine AS build
 WORKDIR /app
-COPY package.json vite.config.mjs index.html admin.html ./
-RUN npm install --no-audit --no-fund
+COPY package.json package-lock.json vite.config.mjs index.html admin.html ./
+RUN npm ci --no-audit --no-fund
 COPY src ./src
 COPY public ./public
 RUN npm run build
 
 FROM node:22-alpine
-RUN apk add --no-cache su-exec
+# su-exec для сброса root→node; ttf-dejavu даёт кириллицу sharp/pango для OG-баннера.
+RUN apk add --no-cache su-exec fontconfig ttf-dejavu
 WORKDIR /app
+COPY package.json package-lock.json ./
+# Только production-зависимости (включая sharp с musl-prebuilds) во время сборки образа.
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY server.js ./
 COPY server ./server
 COPY public ./public

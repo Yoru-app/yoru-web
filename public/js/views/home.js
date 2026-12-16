@@ -3,7 +3,8 @@ import { gsap } from 'gsap';
 import { $, $$, esc, hue, store, state, view, untilText, ICON, toast, relTime, parseDate, imgSrc } from '../core.js';
 import { listAnimes, getAnime, loadRates, rates, loggedIn, canEdit, hydratePosters, recommendations, KIND, saveRate, rateOf, listLabel, getAnimesByIds } from '../shiki.js';
 import { loadBanners, bannerOf, posterHTML, posterArtwork, heroCoverOf, loadHeroCovers, logosFor, logoCached } from '../art.js';
-import { freshTranslations, lib } from '../api365.js';
+import { freshTranslations, lib, seriesByMal, sortEpisodes, epLabel, epNum } from '../api365.js';
+import { isWatchedProgress, planContinue } from '../progress-target.js';
 import { FITS, ALIGNS, watchFit, pendingAttr, bannerLook } from '../fitart.js';
 import { animeCard, wideCard, section, row, statusLine } from '../components.js';
 import { animeFacts, nextEpisodeFact } from '../anime-facts.js';
@@ -18,6 +19,55 @@ const DISCOVERY_ROWS = [
   ['catchUpTv', 'Наверстать Сериалы', 'tv', false],
   ['catchUpMovies', 'Наверстать Фильмы', 'movie', false],
 ];
+
+// Куда ведёт карточка «Продолжить просмотр» и что на ней написано.
+// Важно: цель считаем по реальному списку серий (seriesByMal), а не по href.
+//   partial — открываем ту же серию с сохранённой позицией;
+//   next — ближайшая реально доступная недосмотренная серия (пропуск просмотренных);
+//   finished — released-тайтл досмотрен до конца → карточку убираем.
+export async function resolveContinueEntry(entry, progress = lib.progress()) {
+  const p = progress[entry.eid];
+  const pct = p && p.d ? Math.min(100, Math.round(p.t / p.d * 100)) : 0;
+  // Свежая частичная серия приоритетнее: продолжаем её, позицию не теряем.
+  if (p && !isWatchedProgress(p)) return { action: 'resume', eid: entry.eid, label: entry.ep, pct };
+  if (!entry.n) return { action: 'resume', eid: entry.eid, label: entry.ep, pct };
+
+  let episodes = null;
+  try {
+    const s = await seriesByMal(entry.aid);
+    if (s) episodes = sortEpisodes(s.episodes).map((e) => ({ id: e.id, n: epNum(e), label: epLabel(e) }));
+  } catch { /* офлайн — оставим текущую серию */ }
+  if (!episodes || !episodes.length) return { action: 'resume', eid: entry.eid, label: entry.ep, pct };
+
+  // Реальные метаданные тайтла. Тянем getAnime, если статуса/числа серий нет
+  // (легаси) ИЛИ статус «ongoing»: он мог уже стать released, и просроченный
+  // статус иначе держал бы досмотренную карточку навсегда.
+  let anime = entry.anime || {};
+  if (!anime.status || !anime.episodes || anime.status === 'ongoing') {
+    try {
+      const full = await getAnime(entry.aid);
+      if (full) {
+        anime = { ...anime, status: full.status || anime.status, episodes: anime.episodes || full.episodes };
+        // Сохраняем свежие статус/число серий, чтобы следующий рендер был точным.
+        lib.setHistoryMeta(entry.aid, { status: full.status, episodes: full.episodes });
+      }
+    } catch { /* без сети — используем что есть */ }
+  }
+  const plan = planContinue({ currentEid: entry.eid, episodes, progress, titleStatus: anime.status, totalEpisodes: anime.episodes });
+  if (plan.action === 'finished') return { action: 'finished' };
+  if (plan.action === 'next') {
+    const ep = episodes.find((e) => e.id === plan.eid);
+    return { action: 'next', eid: plan.eid, n: ep?.n, label: ep ? ep.label : entry.ep, pct: 0 };
+  }
+  return { action: 'resume', eid: entry.eid, label: entry.ep, pct };
+}
+
+// Карточки ряда «Продолжить»: резолвим цели и отбрасываем досмотренные до конца.
+async function continueCards(entries, limit) {
+  const progress = lib.progress();
+  const resolved = await Promise.all(entries.slice(0, limit).map(async (entry) => ({ entry, plan: await resolveContinueEntry(entry, progress).catch(() => ({ action: 'resume', eid: entry.eid, label: entry.ep, pct: 0 })) })));
+  return resolved.filter(({ plan }) => plan.action !== 'finished');
+}
 
 export const HOME_ROWS = [
   ['continue', 'Продолжить просмотр'],
@@ -48,7 +98,7 @@ export function homePrefs() {
   const order = [...new Set([...savedOrder.filter((key) => keys.includes(key)), ...keys])];
   const rows = {}; HOME_ROWS.forEach(([k]) => { rows[k] = !(p.rows && p.rows[k] === false); });
   const hero = HERO_SOURCES.some(([key]) => key === p.hero) ? p.hero : 'ongoing';
-  return { hero, heroOn: p.heroOn !== false, rows, order };
+  return { hero, heroOn: p.heroOn !== false, titlesOnPoster: p.titlesOnPoster === true, rows, order };
 }
 export const orderedHomeRows = (prefs) => prefs.order.map((key) => HOME_ROWS.find(([id]) => id === key));
 export function moveHomeRow(key, direction) {
@@ -68,8 +118,8 @@ export const ROW_MODES = [
   ['expand', 'По ширине с кнопкой «Развернуть»', 'Сколько помещается; кнопка раскрывает ряд на несколько строк'],
 ];
 export const rowMode = () => { const m = store.get('rowsMode', 'scroll'); return ROW_MODES.some(([k]) => k === m) ? m : 'scroll'; };
-const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
-const CHEV_D = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+const ARROW = '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-right"/></svg>';
+const CHEV_D = '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-down"/></svg>';
 // Кнопка «Развернуть» нужна, только если в ряд не всё поместилось
 function syncExpand(box) {
   const btn = $('.row-expand', box), r = $('.row', box);
@@ -86,7 +136,7 @@ export function setRowVisible(k, on) {
   p.rows = { ...(p.rows || {}), [k]: on };
   store.set('home', p);
 }
-const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c5.5 0 9 5.5 9.5 7a13 13 0 0 1-2.6 3.6M6.6 6.6C4.4 8 3 10.2 2.5 12c.5 1.5 4 7 9.5 7 1.7 0 3.2-.5 4.5-1.2"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+const EYE_OFF = '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#eye-off"/></svg>';
 
 const alive = () => (window.yoruRoute && window.yoruRoute().name === 'home');
 
@@ -140,12 +190,12 @@ async function heroSourceItems(source) {
     return (await discoveryAnimes(kind, 8, recent)).map((anime) => item(anime, title));
   }
   if (source === 'continue') {
-    const history = lib.continueHistory().slice(0, 8);
-    const animes = await getAnimesByIds(history.map((entry) => entry.aid));
+    const list = await continueCards(lib.continueHistory(), 8);
+    const animes = await getAnimesByIds(list.map(({ entry }) => entry.aid));
     const byId = new Map(animes.map((anime) => [anime.id, anime]));
-    return history.map((entry) => item(byId.get(entry.aid) || entry.anime,
-      `Продолжить просмотр · ${entry.ep || 'Начатая серия'}`,
-      { href: `#watch-${entry.aid}-${entry.eid}`, cta: 'Продолжить просмотр' }));
+    return list.map(({ entry, plan }) => item(byId.get(entry.aid) || entry.anime,
+      `Продолжить просмотр · ${plan.label || entry.ep || 'Начатая серия'}`,
+      { href: `#watch-${entry.aid}-${plan.eid}`, cta: 'Продолжить просмотр' }));
   }
   if (source === 'newEps' && (loggedIn() || store.get('shikiNick', ''))) {
     const list = await watchingWithNew().catch(() => []);
@@ -184,8 +234,6 @@ async function heroSourceItems(source) {
 }
 
 /* ---------- хиро ---------- */
-// Мобильный большой блок: фон — постер тайтла, миниатюры выбора — широкие баннеры.
-// Планшет/десктоп сохраняют обычный вид (баннер на фоне, постеры в миниатюрах).
 const heroMobile = matchMedia('(max-width:760px)');
 const isMobileHero = () => heroMobile.matches;
 // Название целиком: уменьшаем шрифт, пока текст не влезет в отведённую высоту блока
@@ -234,53 +282,11 @@ addEventListener('resize', () => {
   clearTimeout(fitT);
   fitT = setTimeout(() => {
     fitTitle(document.querySelector('#hero .hero-title'));
-    const rail = document.querySelector('#hero .hero-picker-sliding');
-    if (rail) moveHeroHighlight(rail, heroIndex, false);
   }, 120);
 });
 let heroList = [];
 let heroIndex = -1;
 const heroSlides = new WeakMap();
-const highlightMoves = new WeakMap();
-
-function stopHeroHighlight(highlight) {
-  highlightMoves.get(highlight)?.kill();
-  highlightMoves.delete(highlight);
-}
-
-function moveHeroHighlight(picker, index, animate) {
-  const button = picker.querySelector(`[data-hero="${index}"]`);
-  if (!button) return;
-  let highlight = picker.querySelector('.hero-highlight');
-  if (!highlight) {
-    highlight = document.createElement('span');
-    highlight.className = 'hero-highlight';
-    highlight.setAttribute('aria-hidden', 'true');
-    picker.append(highlight);
-    animate = false;
-  }
-  picker.classList.add('hero-picker-sliding');
-  const box = button.getBoundingClientRect();
-  const rail = picker.getBoundingClientRect();
-  const position = { x: box.left - rail.left + picker.scrollLeft, y: box.top - rail.top,
-    width: box.width, height: box.height, borderRadius: getComputedStyle(button).borderRadius };
-  stopHeroHighlight(highlight);
-  const distance = position.x - Number(gsap.getProperty(highlight, 'x'));
-  if (!animate || Math.abs(distance) < 1) {
-    gsap.set(highlight, { ...position, scaleX: 1, scaleY: 1 });
-    return;
-  }
-  const travel = gsap.utils.clamp(.29, .49, .24 + Math.abs(distance) / 2300);
-  const stretch = gsap.utils.clamp(.045, .18, Math.abs(distance) / 2700);
-  const overshoot = Math.sign(distance) * Math.min(11, Math.abs(distance) * .042);
-  const motion = gsap.timeline({ onComplete: () => highlightMoves.delete(highlight) });
-  highlightMoves.set(highlight, motion);
-  motion
-    .to(highlight, { ...position, x: position.x + overshoot, duration: travel, ease: 'power2.inOut' }, 0)
-    .to(highlight, { scaleX: 1 + stretch, scaleY: .97, duration: travel * .5, ease: 'power2.out' }, travel * .12)
-    .to(highlight, { scaleX: 1 - stretch * .24, scaleY: 1.015, duration: travel * .38, ease: 'power2.in' }, travel * .62)
-    .to(highlight, { x: position.x, scaleX: 1, scaleY: 1, duration: .25, ease: 'back.out(1.25)' }, travel);
-}
 
 // Фон большого блока. Десктоп: баннер (без него — размытый постер). Мобильный: сам постер,
 // без баннера — постер размыт, и только если постера нет вовсе — баннер.
@@ -300,23 +306,36 @@ function heroMediaHTML(a, b) {
   return '';
 }
 
-// Миниатюра выбора. Десктоп: постер (2:3). Мобильный: широкий баннер, без него — постер/заглушка.
-function heroPickHTML(h, j, current) {
-  const header = `<button class="hero-pick" type="button" aria-current="${current}" data-hero="${j}" aria-label="${esc(h.anime.title)}">`;
-  if (isMobileHero()) {
-    const b = bannerOf(h.anime.id);
-    if (b) return `${header}<img class="hero-pick-img" src="${esc(imgSrc(b))}" alt="" loading="lazy" decoding="async"></button>`;
-    // Нет баннера — портретная обложка AniList (для гостя без постера), затем постер и заглушка.
-    const cover = heroCoverOf(h.anime.id);
-    if (cover) return `${header}<img class="hero-pick-img" src="${esc(imgSrc(cover))}" alt="" loading="lazy" decoding="async"></button>`;
-    const poster = h.anime.posterBig || h.anime.poster;
-    if (poster) return `${header}<img class="hero-pick-img blur" src="${esc(imgSrc(poster))}" alt="" loading="lazy" decoding="async"></button>`;
-    return `${header}<div class="ph" style="--h:${hue(h.anime.id)}"></div></button>`;
-  }
-  return `${header}${posterHTML(h.anime)}</button>`;
+function heroDot({ anime }, index, current) {
+  return `<button class="hero-dot" type="button" aria-current="${current}" data-hero="${index}" tabindex="${current ? 0 : -1}"
+    aria-label="${esc(anime.title)}" title="${esc(anime.title)}"></button>`;
 }
 
-function drawHero(i, instant = false) {
+function bindPagination(el) {
+  const bar = $('.hero-pagination', el);
+  if (!bar) return;
+  bar.onclick = (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const next = button.dataset.step
+      ? (heroIndex + Number(button.dataset.step) + heroList.length) % heroList.length
+      : Number(button.dataset.hero);
+    if (next !== heroIndex) drawHero(next, false, Number(button.dataset.step));
+  };
+  bar.onkeydown = (event) => {
+    const count = heroList.length;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const index = Number(event.target.dataset.hero ?? heroIndex);
+    const next = { ArrowLeft: (index + count - 1) % count, ArrowRight: (index + 1) % count,
+      Home: 0, End: count - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    bar.querySelector(`[data-hero="${next}"]`).focus({ preventScroll: true });
+    if (next !== heroIndex) drawHero(next, false, { ArrowLeft: -1, ArrowRight: 1 }[event.key]);
+  };
+}
+
+function drawHero(i, instant = false, step = 0) {
   const el = $('#hero');
   if (!el || !heroList[i]) return;
   const entry = heroList[i];
@@ -350,21 +369,19 @@ function drawHero(i, instant = false) {
       </div>
       ${!mobile && !b ? `<a class="hero-poster" href="#anime-${a.id}" aria-label="${esc(a.title)}" aria-keyshortcuts="Shift+F10" data-poster-id="${+a.id}" data-poster-title="${esc(a.title)}">${posterHTML(a, true)}</a>` : ''}
     </div>
-    ${heroList.length > 1 ? `<div class="hero-picker" role="group" aria-label="Другие тайтлы">${heroList.map((h, j) =>
-      heroPickHTML(h, j, j === i)).join('')}</div>` : ''}`;
-  const picker = $('.hero-picker', el);
+    ${heroList.length > 1 ? `<div class="hero-pagination" role="group" aria-label="Другие тайтлы">
+      <button class="hero-arrow" type="button" aria-label="Предыдущий тайтл" data-step="-1">${CHEV_D}</button>
+      ${heroList.map((h, j) => heroDot(h, j, j === i)).join('')}
+      <button class="hero-arrow" type="button" aria-label="Следующий тайтл" data-step="1">${CHEV_D}</button>
+    </div>` : ''}`;
+  const picker = $('.hero-pagination', el);
   if (instant) {
     // Смена брейкпоинта: переодеть фон и миниатюры сразу, без анимации перелистывания.
     heroSlides.get(el)?.();
     heroSlides.delete(el);
     $('.hero-media-outgoing', el)?.remove();
     el.replaceChildren(content.content);
-    $$('[data-hero]', el).forEach((button) => {
-      button.onclick = () => {
-        const index = +button.dataset.hero;
-        if (index !== heroIndex) drawHero(index);
-      };
-    });
+    bindPagination(el);
   } else if (picker) {
     // Меняем только большой баннер и текст. Лента сохраняет DOM, фокус и scrollLeft.
     const incoming = content.content.querySelector('.hero-inner');
@@ -380,7 +397,7 @@ function drawHero(i, instant = false) {
       else {
         outgoing.classList.add('hero-media-outgoing');
         outgoing.before(media);
-        const direction = Math.sign(i - previous);
+        const direction = step || Math.sign(i - previous);
         if (sliding) {
           media.classList.add('hero-media-sliding');
           outgoing.classList.add('hero-media-sliding');
@@ -393,32 +410,21 @@ function drawHero(i, instant = false) {
           fill: 'both', done: () => outgoing.remove(),
         });
         animateMotion(incoming, [
-          { opacity: .25, translate: `${i > previous ? 16 : -16}px 0` },
+          { opacity: .25, translate: `${direction * 16}px 0` },
           { opacity: 1, translate: '0 0' },
         ], 310);
       }
     }
     $$('[data-hero]', picker).forEach((button) => {
       button.setAttribute('aria-current', String(+button.dataset.hero === i));
+      button.tabIndex = +button.dataset.hero === i ? 0 : -1;
     });
   } else {
     el.replaceChildren(content.content);
-    $$('[data-hero]', el).forEach((button) => {
-      button.onclick = () => {
-        const index = +button.dataset.hero;
-        if (index !== heroIndex) drawHero(index);
-      };
-    });
+    bindPagination(el);
   }
   fitTitle($('.hero-title', el));
   layoutHero();
-  const rail = $('.hero-picker', el);
-  if (sliding && rail) moveHeroHighlight(rail, i, !!picker && i !== previous);
-  else if (rail?.classList.contains('hero-picker-sliding')) {
-    const highlight = rail.querySelector('.hero-highlight');
-    if (highlight) { stopHeroHighlight(highlight); highlight.remove(); }
-    rail.classList.remove('hero-picker-sliding');
-  }
   const logo = $('.hero-logo', el);
   // логотип не загрузился — обычное большое название
   if (logo) logo.addEventListener('error', () => { const t = $('.hero-title', el); if (t) { t.outerHTML = `<h1 class="hero-title"><span>${esc(a.title)}</span></h1>`; fitTitle($('.hero-title', el)); } }, { once: true });
@@ -469,6 +475,34 @@ async function discoveryAnimes(kind, count, recent) {
   return matches.slice(0, count);
 }
 
+// Показываем баннер сразу. Меняем его только после успешной загрузки кадра.
+async function loadContinueStills(box) {
+  const cards = $$('.wcard[data-episode]', box);
+  const missing = cards.filter(card => !card.dataset.aired).map(card => +card.dataset.mal);
+  const dates = new Map((await getAnimesByIds(missing)).map(a => [a.id, a.airedOn]));
+  async function loadNext() {
+    while (cards.length) {
+      const card = cards.shift();
+      if (!card.isConnected) continue;
+      const { mal, episode, aired } = card.dataset;
+      try {
+        const params = new URLSearchParams({ mal, episode, aired: aired || dates.get(+mal) || '' });
+        const response = await fetch('/episode-still?' + params);
+        if (!response.ok) continue;
+        const { still } = await response.json();
+        if (!still || !card.isConnected) continue;
+        const frame = new Image();
+        frame.className = 'bn';
+        frame.alt = '';
+        frame.src = imgSrc(still);
+        await frame.decode();
+        if (card.isConnected) $('img.bn', card)?.replaceWith(frame);
+      } catch { /* Нет кадра или пропала связь — остаётся баннер. */ }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(cards.length, 3) }, loadNext));
+}
+
 /* ---------- ряды ---------- */
 const ROWS = {
   ...Object.fromEntries(DISCOVERY_ROWS.map(([key, title, kind, recent]) => [key, async (_, full) => {
@@ -476,11 +510,14 @@ const ROWS = {
     return list.length ? section(title, row(list.map((anime) => animeCard(anime, { meta: statusLine(anime) })))) : '';
   }])),
   async continue(hero, full) {
-    const h = lib.continueHistory().slice(0, full ? 40 : 12);
-    if (!h.length) return '';
-    return section('Продолжить просмотр', row(h.map((x) => {
-      const p = lib.pct(x.eid);
-      return wideCard(x.anime, { href: `#watch-${x.aid}-${x.eid}`, kicker: x.ep, sub: p ? `Просмотрено ${p}%` : relTime(new Date(x.at).toISOString()), progress: p, action: true });
+    const list = await continueCards(lib.continueHistory(), full ? 40 : 12);
+    if (!list.length) return '';
+    return section('Продолжить просмотр', row(list.map(({ entry: x, plan }) => {
+      const p = plan.pct || 0;
+      const sub = plan.action === 'next' ? 'Следующая серия' : p ? `Просмотрено ${p}%` : relTime(new Date(x.at).toISOString());
+      const n = Number(plan.action === 'next' ? plan.n : x.n);
+      return wideCard(x.anime, { href: `#watch-${x.aid}-${plan.eid}`, kicker: plan.label || x.ep, sub,
+        progress: p, action: true, episode: !full && Number.isInteger(n) && n > 0 ? n : null });
     }), true), '<a class="section-link" href="#library/history">История</a>');
   },
   async newEps(hero, full) {
@@ -611,7 +648,7 @@ export function mountHome(host, prefs, refresh) {
   // хиро
   const heroP = prefs.heroOn ? heroItems(prefs.hero).catch(() => []) : Promise.resolve(null);
   if (prefs.heroOn) heroP.then(async (items) => {
-    // Постеры нужны и для мобильного фона, и для миниатюр: гостевой список с Shikimori
+    // Постеры нужны для мобильного фона и при отсутствии баннера: гостевой список с Shikimori
     // (REST) приходит без картинок — догружаем их по id.
     await Promise.all([
       loadBanners(items.map((x) => x.anime.id)),
@@ -644,6 +681,14 @@ export function mountHome(host, prefs, refresh) {
       if (!isCurrent()) return;
       const box = $(`[data-row="${k}"]`, host); if (!box) return;
       box.innerHTML = html;
+      if (k === 'continue' && state.me?.tmdb) void loadContinueStills(box);
+      for (const card of $$('a.card', box)) {
+        card.setAttribute('aria-keyshortcuts', 'Shift+F10');
+        if (prefs.titlesOnPoster) {
+          const caption = $('.card-title', card);
+          if (caption) $('.poster', card)?.append(caption);
+        }
+      }
       // «скрыть ряд» прямо на главной; вернуть — из сообщения или в настройках
       const head = $('.section-head', box);
       const mode = rowMode();
@@ -680,7 +725,7 @@ export function mountHome(host, prefs, refresh) {
       if (box) box.innerHTML = k === 'continue' ? '' : section(HOME_ROWS.find((x) => x[0] === k)[1], `<p class="row-err">Не загрузилось: ${esc(e.message)}</p>`);
     });
   }
-  const onRates = () => { if (isCurrent()) { const cur = $('.hero-pick[aria-current="true"]', host); drawHero(cur ? +cur.dataset.hero : 0); } };
+  const onRates = () => { if (isCurrent() && heroIndex >= 0) drawHero(heroIndex); };
   window.addEventListener('yoru:rates', onRates);
   // Переход через брейкпоинт 760px на живом экране: мобильный и десктопный вид хиро
   // используют разные картинки, поэтому переодеваем блок на месте.
@@ -700,8 +745,6 @@ export function mountHome(host, prefs, refresh) {
     active = false;
     const hero = $('#hero', host);
     heroSlides.get(hero)?.();
-    const highlight = hero?.querySelector('.hero-highlight');
-    if (highlight) stopHeroHighlight(highlight);
     entrances.dispose();
     rowCleanups.forEach((cleanup) => cleanup());
     window.removeEventListener('yoru:rates', onRates);

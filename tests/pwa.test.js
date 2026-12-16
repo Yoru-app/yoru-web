@@ -54,6 +54,7 @@ test('guest homepage build assets and SVG sprites load while account/config stay
   // The built SPA references hashed images, root SVG sprites and the brand art from
   // the guest homepage; a guest must not get 401 on them (broken posters/icons).
   for (const [p, type] of [
+    ['/yoru-icons.svg', /image\/svg\+xml/],
     ['/title-info-icons.svg', /image\/svg\+xml/],
     ['/list-status-icons.svg', /image\/svg\+xml/],
     ['/logo.svg', /image\/svg\+xml/],

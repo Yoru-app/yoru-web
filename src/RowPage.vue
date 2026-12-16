@@ -1,4 +1,5 @@
 <script setup>
+import NotFound from './NotFound.vue';
 import { vContentMotion } from './motion.js';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { errorBlock } from '../public/js/core.js';
@@ -11,7 +12,7 @@ const title = HOME_ROWS.find(([id]) => id === key)?.[1];
 const html = ref(skeletonRow(12, key === 'continue' || key === 'newEps'));
 let active = true;
 async function load() {
-  if (!title) { location.replace('#'); return; }
+  if (!title) return;
   try {
     const content = await loadHomeRow(key);
     if (active) html.value = content || '<div class="section"><p class="row-err">Здесь пока пусто.</p></div>';
@@ -29,8 +30,9 @@ onBeforeUnmount(() => { active = false; });
 
 <template>
   <main v-content-motion id="view" data-page="row" tabindex="-1">
-    <div class="page-head lib-head"><div><a class="back-link" href="#">← Главная</a><h1 class="page-title">{{ title }}</h1></div></div>
-    <div class="row-all" v-html="html" @click="onClick"></div>
+    <NotFound v-if="!title" title="Подборка не найдена" />
+    <div v-else class="page-head lib-head"><div><a class="back-link" href="#">← Главная</a><h1 class="page-title">{{ title }}</h1></div></div>
+    <div v-if="title" class="row-all" v-html="html" @click="onClick"></div>
   </main>
 </template>
 

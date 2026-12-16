@@ -53,9 +53,7 @@ onBeforeUnmount(() => {
       <svg v-if="current?.icon" class="st-icon" viewBox="0 0 24 24" aria-hidden="true"><use :href="current.icon" /></svg>
       <span>{{ current?.name || label }}</span>
       <small v-if="current?.count">{{ current.count }}</small>
-      <svg class="picker-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-        <path d="m6 9 6 6 6-6" />
-      </svg>
+      <svg class="yl picker-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-down"/></svg>
     </button>
     <div class="picker-options" role="group" :aria-label="label">
       <button v-for="item in items" :key="item.id" class="picker-option" :class="item.className"

@@ -29,7 +29,7 @@ const refreshing = ref(false);
 const error = shallowRef(null);
 const shown = ref(60);
 const pending = reactive(new Set());
-const filters = reactive({ ...animeFilterDefaults(), showAll: false });
+const filters = reactive(animeFilterDefaults());
 const hasFilters = computed(() => hasAnimeFilters(filters));
 const filterParams = computed(() => animeFilterParams(filters));
 const matchingIds = shallowRef(null);
@@ -181,7 +181,7 @@ defineExpose({ refresh });
     <div class="section"><SectionPicker :model-value="tab" label="Мой список" :items="pickerItems"
       @update:model-value="selectTab" /><hr class="library-divider"></div>
     <div v-if="account && tab !== 'history'" class="section library-filters">
-      <AnimeFilters :filters="filters" prefix="lib" genres-dropdown @change="Object.assign(filters, $event)">
+      <AnimeFilters :filters="filters" prefix="lib" @change="Object.assign(filters, $event)">
         <button v-if="hasFilters" class="chips-more" type="button" @click="Object.assign(filters, animeFilterDefaults())">Сбросить</button>
       </AnimeFilters>
     </div>

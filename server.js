@@ -27,6 +27,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { Readable, Transform } = require('stream');
 const account = require('./server/account.js');
+const ogBanner = require('./server/og-banner.js');
+const { createMetaService, previewText, bannerFacts } = require('./server/og-meta.js');
 
 const env = process.env;
 const PORT = Number(env.PORT || 5366);
@@ -194,6 +196,11 @@ const sendJson = (res, status, obj) => send(res, status, JSON.stringify(obj), 'a
 const redirect = (res, to, headers = {}) => { res.writeHead(303, { Location: to, 'Cache-Control': 'no-store', ...headers }); res.end(); };
 const rememberHost = (u) => { try { allowedHosts.add(new URL(u).host); } catch { /* ignore */ } };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Абсолютный адрес для OG/Twitter: только из PUBLIC_URL, никогда из Host/Forwarded.
+const ogBase = () => {
+  if (!PUBLIC_URL) return '';
+  try { const u = new URL(PUBLIC_URL); return u.origin + u.pathname.replace(/\/+$/, ''); } catch { return ''; }
+};
 
 function readBody(req, limit = 1 << 20) {
   return new Promise((resolve, reject) => {
@@ -734,7 +741,7 @@ const clearOAuthCookie = (req) => `yoru_v3_oauth=; Path=/; Max-Age=0${isHttps(re
 const HTML = 'text/html; charset=utf-8';
 // Иконки и превью ссылки (Telegram, VK, Discord): ссылку на Yoru открывают через страницу входа
 const HEAD_META = `<link rel="icon" type="image/svg+xml" href="/logo.svg"><link rel="icon" href="/favicon.ico" sizes="48x48">
-<link rel="apple-touch-icon" href="/brand/apple-touch-icon-180.png"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#141020"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Yoru">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon-180.png"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0e0d0e"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Yoru">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Yoru"><meta property="og:title" content="Yoru — аниме онлайн">
 <meta property="og:description" content="Список Shikimori и видео Anime365 в одном месте: свой плеер, озвучки и субтитры, продолжение на любом устройстве.">
 ${PUBLIC_URL ? `<meta property="og:url" content="${PUBLIC_URL}/"><meta property="og:image" content="${PUBLIC_URL}/brand/og-image.png">` : ''}<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -780,142 +787,111 @@ function loginPage(url) {
   <title>Yoru — вход</title>
   ${HEAD_META}
   <style>
-@import url('https://fonts.googleapis.com/css2?family=Onest:wght@400..800&display=swap');
-
-:root {
-  color-scheme: dark;
-  --night: #14101d;
-  --ink: #f5edf9;
-  --muted: #c1b4ce;
-  --gold: #f6ba55;
+:root{
+  color-scheme:dark;--gold:#e5bc7b;
+  --foil:linear-gradient(112deg,#bb8642,#eac482 19%,#ffedb9 33%,#d1a05b 53%,#f5d894 74%,#c18e4e);
 }
-
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  background: var(--night);
-  color: var(--ink);
-  font: 400 15px/1.55 "Onest", "Segoe UI", system-ui, sans-serif;
+*{box-sizing:border-box}
+body{margin:0;background:#0e0d0e;color:#faf3e6;font:16px/1.58 "Segoe UI",system-ui,sans-serif}
+.login-scene{display:grid;grid-template-columns:55fr 45fr;min-height:100svh;position:relative;isolation:isolate}
+.login-hero,.login-access{display:grid;place-items:center;position:relative;overflow:hidden}
+.login-hero{background:radial-gradient(ellipse at 50% 44%,#231c15,#100f10 52%,#09090a)}
+.login-card{position:absolute;width:94%;height:94%;overflow:visible}
+.login-access{background:#121112;border-left:1px solid #473822;padding:64px clamp(36px,6vw,120px)}
+.login-access-inner{width:min(100%,390px);min-width:0}
+.login-rule{display:flex;align-items:center;gap:14px;color:var(--gold);font-size:20px}
+.login-rule::before,.login-rule::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#ae8349)}
+.login-rule::after{transform:rotate(180deg)}
+.login-access h1{font-size:clamp(34px,3.35vw,58px);letter-spacing:-.045em;line-height:1.12;margin:26px 0 16px}
+.login-access p{margin:0;color:#b9afa2}
+.login-access a{color:var(--gold)}
+.login-access .login-error{margin-top:14px;color:#ff9fad}
+.login-access .login-button{
+  margin:32px 0 20px;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:15px 24px;border-radius:16px;background:var(--foil) 20% 50% / 140% 100%;
+  color:#241708;text-decoration:none;font-weight:650;box-shadow:inset 0 1px #fff4c9,0 6px 26px #ce98361c;
+  transition:background-position .45s,transform .2s
 }
-
-.login-scene {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  min-height: 100vh;
-  min-height: 100svh;
-  background:
-    radial-gradient(ellipse at 25% 37%, #f6ba5524, transparent 38%),
-    radial-gradient(ellipse at 58% 12%, #302047, transparent 72%),
-    linear-gradient(147deg, #241a38, var(--night) 76%);
+.login-button span:last-child{font-size:23px;line-height:1}
+.login-button:is(:hover,:focus-visible){background-position:95% center;transform:scale(1.025)}
+.login-button:active{transform:scale(.99)}
+.login-access .login-services{font-size:13px;text-align:center;color:#a89c8a;margin:22px 0}
+.login-services span{color:var(--gold);margin:0 6px}
+#reflection{opacity:0;transition:opacity .32s;mix-blend-mode:screen}
+.shine #reflection{opacity:1}
+@media(max-width:800px){
+  .login-scene{grid-template-columns:1fr;grid-template-rows:minmax(265px,44svh) auto}
+  .login-access{padding:24px clamp(24px,7vw,72px);border-left:none;border-top:1px solid #48351c}
+  .login-access h1{margin-top:12px}
+  .login-access .login-button{margin-top:22px}
+  .login-access .login-services{margin-bottom:0}
 }
-.login-particles {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.login-hero {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: clamp(24px, 5vh, 56px);
-  min-width: 0;
-  padding: clamp(30px, 6vh, 80px) clamp(24px, 5vw, 80px);
-}
-.login-mascot {
-  display: block;
-  width: min(57%, 340px, 46vh);
-  height: auto;
-  margin: auto;
-  filter: drop-shadow(0 0 13px #f6ba5570) drop-shadow(0 0 48px #f6ba5542);
-  transition: filter .35s ease;
-  will-change: filter;
-}
-.login-mascot:hover { filter: drop-shadow(0 0 4px #fff0bd) drop-shadow(0 0 22px #f6ba55d9) drop-shadow(0 0 74px #f6ba5580); }
-.login-eyebrow {
-  color: var(--gold);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: .15em;
-  text-transform: uppercase;
-}
-.login-copy .login-eyebrow::before { content: "•"; margin-right: 8px; }
-.login-copy h2, .login-access h1 {
-  color: var(--ink);
-  letter-spacing: -.055em;
-  line-height: 1.08;
-  font-weight: 800;
-}
-.login-copy h2 { margin: 13px 0 12px; font-size: clamp(36px, 5vw, 72px); }
-.login-word, .login-letter { display: inline-block; }
-.login-scene p { margin: 0; color: var(--muted); }
-.login-access {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  padding: 44px clamp(24px, 4.7vw, 64px);
-  border-left: 1px solid #eacfff1a;
-  background: linear-gradient(105deg, #130f1cab, var(--night) 84%);
-}
-.login-access-inner { width: 100%; max-width: 390px; }
-.login-access h1 { margin: 8px 0 10px; font-size: clamp(30px, 4vw, 52px); }
-.login-access .login-error { margin-top: 14px; color: #ffa6ba; font-size: 14px; }
-.login-button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 48px;
-  margin-top: 24px;
-  padding: 10px 16px;
-  border: 1px solid #ffd18a;
-  border-radius: 10px;
-  background: var(--gold);
-  color: #231708;
-  font-weight: 700;
-  text-decoration: none;
-  box-shadow: 0 6px 24px #f6ba551f;
-}
-.login-button:hover { background: #ffd080; }
-.login-button:active { background: #ecaa42; }
-.login-button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
-.login-access .login-services { margin-top: 21px; color: #aa9ab9; font-size: 12px; }
-.login-services span { margin-inline: 4px; }
-
-@media (max-width: 620px) {
-  .login-scene { grid-template-columns: minmax(0, 1fr); }
-  .login-hero { gap: 20px; padding: 26px 24px; }
-  .login-mascot { width: clamp(80px, 23vw, 128px); }
-  .login-copy h2 { font-size: clamp(31px, 7vw, 42px); }
-  .login-access { padding: 30px 24px 36px; border-left: 0; border-top: 1px solid #eacfff1a; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .login-mascot { transition: none; will-change: auto; }
-}
-  </style>
+@media(prefers-reduced-motion:reduce){.login-access .login-button{transition:none;transform:none}}
+</style>
 </head>
 <body>
   <main class="login-scene">
-    <canvas class="login-particles" aria-hidden="true"></canvas>
-    <section class="login-hero" aria-labelledby="login-headline">
-      <img class="login-mascot" src="/logo.svg" alt="" width="662" height="728">
-      <div class="login-copy">
-        <span class="login-eyebrow">Ваш вечер с Yoru</span>
-        <h2 id="login-headline" aria-label="Вечер. Ещё одна серия."><span>Вечер.</span><br><span>Ещё одна серия.</span></h2>
-        <p>Каталог, список и история просмотра в одном месте.</p>
-      </div>
+    <section class="login-hero" aria-label="Yoru">
+      <svg class="login-card" aria-hidden="true" viewBox="0 0 600 760" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="foil" x2=".92" y2=".38">
+            <stop stop-color="#b07c3b"/><stop offset=".2" stop-color="#ffdf94"/>
+            <stop offset=".38" stop-color="#bc8d50"/><stop offset=".58" stop-color="#ffe4a3"/>
+            <stop offset=".78" stop-color="#c39353"/><stop offset="1" stop-color="#f8d48d"/>
+          </linearGradient>
+          <radialGradient id="glint" gradientUnits="userSpaceOnUse" r="115">
+            <stop stop-color="#fffae7"/><stop offset=".38" stop-color="#efbd67" stop-opacity=".85"/>
+            <stop offset="1" stop-color="#ffc564" stop-opacity="0"/>
+          </radialGradient>
+          <path id="star" d="M0 -15Q2 -2 12 0Q2 2 0 15Q-2 2 -12 0Q-2 -2 0 -15" stroke="none"/>
+          <path id="moon" d="M-12 -6A12 12 0 0 0 12 -6Q0 9 -12 -6" stroke="none"/>
+          <g id="quarter" stroke-width="1.25">
+            <path fill="none" d="M300 10H40Q10 10 10 40V380M292 22H54A32 32 0 0 1 22 54V380M275 31H118A87 87 0 0 1 31 118V350M210 42H129A102 102 0 0 1 42 129V248"/>
+            <path fill="none" d="M31 105A74 74 0 0 0 105 31M31 99A68 68 0 0 0 99 31M61 140V222L71 232V250M73 135V187"/>
+            <use href="#star" x="31" y="31"/><use href="#star" x="61" y="264"/>
+            <use href="#star" transform="translate(73 200) scale(.5)"/>
+            <use href="#star" transform="translate(115 164) scale(.8)"/>
+            <use href="#star" transform="translate(165 208) scale(.45)"/>
+            <use href="#star" transform="translate(92 239) scale(.35)"/>
+            <use href="#star" transform="translate(154 76) scale(.55)"/>
+            <path d="M60 284l5 8-5 8-5-8zM31 358l4 6-4 6-4-6z" stroke="none"/>
+            <g transform="translate(31 31)">
+              ${Array.from({ length: 10 }, (_, i) => '<path transform="rotate(' + (i*8+9) + ')" d="M27 0L' + (i%2 ? 63 : 55) + ' 0"/>').join('')}
+            </g>
+            <path fill="none" d="M300 87A65 65 0 0 1 235 22M300 94A72 72 0 0 1 228 22M300 100A78 78 0 0 1 222 22M135 54H214M172 64H219"/>
+            <use href="#moon" x="60" y="325"/><use href="#moon" transform="translate(60 354) scale(1 1.65)"/>
+            <path fill="none" stroke-opacity=".62" d="M95 303Q87 162 226 119M111 279Q110 172 214 139M83 325L83 380"/>
+          </g>
+          <g id="crest">
+            <use href="#star" x="300" y="22"/><use href="#star" transform="translate(300 61) scale(1.35)"/>
+            <use href="#star" transform="translate(300 169) scale(.85)"/>
+            <g transform="translate(300 22)">
+              ${Array.from({ length: 23 }, (_, i) => '<path transform="rotate(' + (i*6-66) + ')" d="M0 85V' + (i%2 ? 125 : 102) + '"/>').join('')}
+            </g>
+          </g>
+          <g id="engraving">
+            <use href="#quarter"/><use href="#quarter" transform="translate(600 0) scale(-1 1)"/>
+            <use href="#quarter" transform="translate(0 760) scale(1 -1)"/><use href="#quarter" transform="translate(600 760) scale(-1 -1)"/>
+            <use href="#crest"/><use href="#crest" transform="translate(0 760) scale(1 -1)"/>
+            <circle cx="60" cy="380" r="11"/><circle cx="540" cy="380" r="11"/>
+            <g transform="translate(300 342)" fill="none">
+              <circle r="120"/><circle r="126" stroke-width=".6"/><circle r="169" stroke-opacity=".45"/>
+              ${Array.from({ length: 96 }, (_, i) => '<path transform="rotate(' + i*3.75 + ')" d="M0 132V' + (i%8 === 0 ? 163 : i%2 ? 140 : 150) + '" stroke-width="' + (i%8 ? .8 : 2) + '"/>').join('')}
+            </g>
+            <use href="#star" x="131" y="342"/><use href="#star" x="469" y="342"/>
+            <path d="M126 542H182M418 542H474M151 550H182M418 550H449" fill="none"/>
+            <text x="309" y="560" text-anchor="middle" font-family="Georgia,serif" font-size="54" letter-spacing="18" stroke="none">YORU</text>
+          </g>
+          <mask id="etched"><use href="#engraving" fill="white" stroke="white"/></mask>
+        </defs>
+        <rect width="600" height="760" fill="url(#foil)" mask="url(#etched)"/>
+        <image href="/logo.svg" x="206" y="252" width="188" height="188"/>
+        <rect id="reflection" width="600" height="760" fill="url(#glint)" mask="url(#etched)"/>
+      </svg>
     </section>
     <section class="login-access" aria-labelledby="login-title">
       <div class="login-access-inner">
-        <span class="login-eyebrow">Вход</span>
+        <div class="login-rule" aria-hidden="true">✦</div>
         <h1 id="login-title">Вход в Yoru</h1>
         <p>Войдите через Shikimori, чтобы смотреть видео и пользоваться списками. Пароль вводится только на сайте Shikimori.</p>
         ${message ? `<p class="login-error" role="alert">${esc(message)}</p>` : ''}
@@ -931,147 +907,20 @@ body {
   <script>
   (() => {
     const scene = document.querySelector('.login-scene');
-    const canvas = document.querySelector('.login-particles');
-    const mascot = document.querySelector('.login-mascot');
-    const context = canvas.getContext('2d', { alpha: true });
-    if (!context) return;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const headline = document.querySelector('#login-headline');
-    const letters = [];
-    for (const line of headline.querySelectorAll('span')) {
-      const words = line.textContent.split(' ');
-      line.setAttribute('aria-hidden', 'true');
-      line.replaceChildren();
-      words.forEach((word, index) => {
-        if (index) line.append(' ');
-        const group = document.createElement('span');
-        group.className = 'login-word';
-        for (const char of word) {
-          const letter = document.createElement('span');
-          letter.className = 'login-letter';
-          letter.textContent = char;
-          group.append(letter);
-          letters.push(letter);
-        }
-        line.append(group);
-      });
-    }
-    let width = 0, height = 0, points = [], frame = 0;
-    let targetX = .7, targetY = .45, mouseX = .7, mouseY = .45, lastPointer = -Infinity;
-    let pointerX = -Infinity, pointerY = -Infinity;
-    let mascotHover = false, mascotMix = 0, mascotX = 0, mascotY = 0;
-    let mascotRadiusX = 1, mascotRadiusY = 1;
-
-    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-    const drawHeadline = (time, animate) => {
-      const rects = animate ? letters.map((letter) => letter.getBoundingClientRect()) : [];
-      letters.forEach((letter, index) => {
-        if (!animate) {
-          letter.style.fontWeight = '';
-          letter.style.transform = '';
-          return;
-        }
-        const rect = rects[index];
-        const distance = Math.hypot(rect.left + rect.width / 2 - pointerX, rect.top + rect.height / 2 - pointerY);
-        const reach = Math.max(170, rect.height * 1.5);
-        const near = Math.exp(-((distance / reach) ** 2));
-        const wave = .5 + .5 * Math.sin(time * .0014 - index * .6);
-        letter.style.fontWeight = Math.round(clamp(420 + 130 * wave + 260 * near, 400, 800));
-        letter.style.transform = 'scaleX(' + ((80 + 6 * wave + 14 * near) / 100) + ')';
-      });
-    };
-    const updateMascotCenter = () => {
-      const sceneRect = scene.getBoundingClientRect();
-      const mascotRect = mascot.getBoundingClientRect();
-      mascotX = mascotRect.left - sceneRect.left + mascotRect.width / 2;
-      mascotY = mascotRect.top - sceneRect.top + mascotRect.height / 2;
-      mascotRadiusX = Math.max(1, mascotRect.width / 2);
-      mascotRadiusY = Math.max(1, mascotRect.height / 2);
-    };
-    const resize = () => {
-      cancelAnimationFrame(frame);
-      const rect = scene.getBoundingClientRect();
-      const ratio = Math.min(devicePixelRatio || 1, 1.75);
-      width = rect.width;
-      height = rect.height;
-      canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(height * ratio);
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const spacing = width < 640 ? 24 : 30;
-      points = [];
-      for (let y = 0; y < height + spacing; y += spacing) {
-        for (let x = 0; x < width + spacing; x += spacing) {
-          points.push({ x, y, offsetX: 0, offsetY: 0 });
-        }
-      }
-      updateMascotCenter();
-      draw(performance.now());
-    };
-    const draw = (time) => {
-      context.clearRect(0, 0, width, height);
-      const animate = !reduced.matches;
-      if (animate) {
-        if (time - lastPointer > 2200) {
-          targetX = .5 + .34 * Math.sin(time * .00031);
-          targetY = .5 + .3 * Math.cos(time * .00023);
-        }
-        mouseX += (targetX - mouseX) * .07;
-        mouseY += (targetY - mouseY) * .07;
-        mascotMix += ((mascotHover ? 1 : 0) - mascotMix) * .2;
-      }
-      const centerX = mouseX * width * (1 - mascotMix) + mascotX * mascotMix;
-      const centerY = mouseY * height * (1 - mascotMix) + mascotY * mascotMix;
-      const range = clamp(width * .22, 110, 210);
-      const rangeX = range + mascotRadiusX * mascotMix;
-      const rangeY = range + mascotRadiusY * mascotMix;
-      const push = 34 + Math.max(mascotRadiusX, mascotRadiusY) * .55 * mascotMix;
-      for (const point of points) {
-        const dx = point.x - centerX, dy = point.y - centerY;
-        const distance = Math.hypot(dx, dy) || 1;
-        const falloff = Math.hypot(dx / rangeX, dy / rangeY);
-        const influence = animate && falloff < 1 ? (1 - falloff) ** 1.6 : 0;
-        // Threshold: each dot eases toward a position pushed away from the pointer.
-        point.offsetX = animate ? point.offsetX + (dx / distance * influence * push - point.offsetX) * .16 : 0;
-        point.offsetY = animate ? point.offsetY + (dy / distance * influence * push - point.offsetY) * .16 : 0;
-        const x = point.x + point.offsetX, y = point.y + point.offsetY;
-        if (animate && mascotHover && Math.hypot((x - mascotX) / mascotRadiusX, (y - mascotY) / mascotRadiusY) < 1) continue;
-        const radius = 1.2 + influence * 3.6;
-        context.beginPath();
-        context.arc(x, y, radius, 0, Math.PI * 2);
-        const gold = mascotHover ? 1 : mascotMix;
-        context.fillStyle = influence > .02 && gold > .001
-          ? 'rgb(' + Math.round(224 + 22 * gold) + ',' + Math.round(199 - 13 * gold) + ',' + Math.round(249 - 164 * gold) + ')'
-          : '#e0c7f9';
-        context.globalAlpha = influence > .02 ? .35 + .65 * influence : .28;
-        context.fill();
-      }
-      context.globalAlpha = 1;
-      drawHeadline(time, animate);
-      if (animate) frame = requestAnimationFrame(draw);
-    };
+    const art = scene.querySelector('.login-card');
+    const light = art.querySelector('#glint');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     scene.addEventListener('pointermove', (event) => {
-      if (event.pointerType === 'touch') return;
-      pointerX = event.clientX;
-      pointerY = event.clientY;
-      if (mascotHover) return;
-      const rect = scene.getBoundingClientRect();
-      targetX = clamp((event.clientX - rect.left) / rect.width, 0, 1);
-      targetY = clamp((event.clientY - rect.top) / rect.height, 0, 1);
-      lastPointer = performance.now();
-    }, { passive: true });
-    scene.addEventListener('pointerleave', () => { pointerX = pointerY = -Infinity; });
-    mascot.addEventListener('pointerenter', (event) => {
-      if (event.pointerType === 'touch') return;
-      mascotHover = true;
-      updateMascotCenter();
+      if (event.pointerType !== 'mouse' || reduce.matches) {
+        scene.classList.remove('shine');
+        return;
+      }
+      const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(art.getScreenCTM().inverse());
+      light.setAttribute('cx', position.x);
+      light.setAttribute('cy', position.y);
+      scene.classList.add('shine');
     });
-    mascot.addEventListener('pointerleave', () => { mascotHover = false; });
-    reduced.addEventListener('change', () => {
-      cancelAnimationFrame(frame);
-      mascotMix = 0;
-      draw(performance.now());
-    });
-    new ResizeObserver(resize).observe(scene);
+    scene.addEventListener('pointerleave', () => scene.classList.remove('shine'));
   })();
   </script>
 </body>
@@ -1536,18 +1385,25 @@ function putProgress(u, items) {
     if (!(eid > 0) || !Number.isFinite(t) || t < 0 || !Number.isFinite(d) || d < 0 || d > 6 * 3600) continue;
     const prev = box[eid] || {};
     const nextT = Math.round(Math.min(t, d || t) * 10) / 10, nextD = Math.round(d * 10) / 10;
+    // at — серверный курсор для since, cat — время просмотра на устройстве (для
+    // разрешения конфликтов, как в syncMerge). Принимаем запись, только если она
+    // не старше уже сохранённой по своему eid: поздняя доставка старой серии и
+    // запоздалый откат не перекрывают более свежую позицию.
+    const hasCat = Number.isFinite(Number(x.cat)) && Number(x.cat) > 0;
+    const cat = hasCat ? Math.min(Number(x.cat), now + 60e3) : now;
+    if (hasCat && cat < (prev.cat || prev.at || 0)) continue;
     // Первое завершение фиксируется один раз (cm) и не сдвигается рутинными
     // обновлениями метаданных/позиции; месячный обзор опирается на него.
-    const cm = recordedCompletion(prev) || (isCompleted(nextT, nextD) ? now : 0);
+    const cm = recordedCompletion(prev) || (isCompleted(nextT, nextD) ? cat : 0);
     box[eid] = {
       ...(prev.sid ? { sid: prev.sid } : {}),
-      t: nextT, d: nextD, at: now, cat: now,
+      t: nextT, d: nextD, at: now, cat,
       ...(cm ? { cm } : {}),
       aid: Number(x.aid) || prev.aid || 0, n: Number(x.n) || prev.n || 0, ep: cleanStr(x.ep, 80) || prev.ep || '',
       ...trFields(x, prev),
       title: cleanStr(x.title) || prev.title || '', name: cleanStr(x.name) || prev.name || '', poster: cleanStr(x.poster, 400) || prev.poster || '',
     };
-    unforget(u, box[eid].aid, now);
+    unforget(u, box[eid].aid, cat);
     n++;
   }
   const keys = Object.keys(box);
@@ -2145,6 +2001,92 @@ async function tmdbMap(mal) {
   artCache['m' + mal] = { ...(found || {}), at: Date.now() };
   return found;
 }
+// TMDB объединяет сезоны одного сериала, а MAL может выделять даже части сезона.
+const pendingEpisodeData = new Map();
+async function episodeData(path) {
+  const key = 'episodes:' + path;
+  const cached = cacheGet(key);
+  if (cached) return JSON.parse(cached.text);
+  if (!pendingEpisodeData.has(key)) {
+    const request = tmdbGet(path + '?language=ru-RU').then((data) => {
+      const rows = data?.episodes
+        ? data.episodes.map(({ episode_number, air_date, name, still_path }) => ({
+          number: episode_number, date: air_date, name, still: still_path,
+        }))
+        : (data?.seasons || []).filter(s => s.season_number > 0).map(s => ({
+          number: s.season_number, date: s.air_date, count: s.episode_count,
+        }));
+      cacheSet(key, 200, 'application/json', JSON.stringify(rows), 6 * 3600e3);
+      return rows;
+    }).finally(() => pendingEpisodeData.delete(key));
+    pendingEpisodeData.set(key, request);
+  }
+  return pendingEpisodeData.get(key);
+}
+
+async function handleEpisodeMetadata(res, url) {
+  const wantStill = url.pathname === '/episode-still';
+  const cards = url.pathname === '/episode-cards';
+  const from = cards ? Number(url.searchParams.get('from') || 1) : 1;
+  const mal = Number(url.searchParams.get('mal'));
+  const count = Number(url.searchParams.get(wantStill ? 'episode' : 'count'));
+  const premiere = Date.parse(url.searchParams.get('aired') || '');
+  if (!Number.isSafeInteger(mal) || mal < 1 || !Number.isInteger(count) || count < 1 || count > 10000 ||
+      !Number.isInteger(from) || from < 1 || from > count)
+    return sendJson(res, 400, { error: 'Некорректный тайтл или число серий' });
+  return sendJson(res, 200, await episodeMetadata({ mal, premiere, from, count, cards, wantStill }));
+}
+
+async function episodeMetadata({ mal, premiere, from, count, cards, wantStill }) {
+  const result = {};
+  if (!tmdbKey()) return result;
+  try {
+    const match = await tmdbMap(mal);
+    if (match?.type !== 'tv') return result;
+    const path = '/tv/' + match.id;
+    const seasons = (await episodeData(path)).sort((a, b) => a.number - b.number);
+    const day = 86400e3;
+    const near = date => Math.abs(Date.parse(date) - premiere) <= 3 * day;
+    let start = seasons.findIndex(s => near(s.date));
+    let offset = 0;
+    if (start < 0 && Number.isFinite(premiere)) {
+      start = seasons.findLastIndex(s => Date.parse(s.date) <= premiere);
+      if (start >= 0) {
+        const episodes = await episodeData(path + '/season/' + seasons[start].number);
+        const first = episodes.find(e => near(e.date));
+        if (first) offset = first.number - 1;
+        else start = -1;
+      }
+    }
+    if (start < 0 && seasons.length === 1 && (!premiere || !seasons[0].date)) start = 0;
+    if (start < 0) return result;
+    const parts = [];
+    let base = -offset;
+    for (const season of seasons.slice(start)) {
+      if (base >= count || parts.length >= 50) break;
+      // Для кадра загружаем только сезон, в который попала нужная серия.
+      if (!season.count || base + season.count >= (wantStill ? count : from))
+        parts.push({ base, number: season.number });
+      if (!season.count) break;
+      base += season.count;
+    }
+    await pool(parts, 3, async ({ base, number }) => {
+      for (const ep of await episodeData(path + '/season/' + number)) {
+        const n = base + ep.number;
+        if (n < from || n > count) continue;
+        const still = /^\/[\w.-]+\.(?:jpg|jpeg|png|webp)$/i.test(ep.still) ? `${TMDB_IMG}/original${ep.still}` : null;
+        const name = ep.name?.trim();
+        const title = /[а-яё]/i.test(name) && !/^(?:серия|эпизод)\s*\d+$|^\d+\s*серия$/i.test(name) ? name : null;
+        if (cards) result[n] = { title, still };
+        else if (wantStill) {
+          if (n === count && still) result.still = still;
+        } else if (title) result[n] = title;
+      }
+    });
+  } catch { /* Метаданные не должны мешать просмотру. */ }
+  return result;
+}
+
 const LOGO_LANGS = ['en', 'ru', null, 'ja'];
 function pickLogo(logos) {
   const rank = (x) => { const i = LOGO_LANGS.indexOf(x.iso_639_1 || null); return i < 0 ? 9 : i; };
@@ -2176,13 +2118,7 @@ async function pool(items, n, fn) {
   }));
 }
 
-// GET /art?ids=1,2&banner=all|anilist|kitsu|tmdb|none&cover=shikimori|anilist&logo=1
-// → { [mal]: { b: баннер|null, c: обложка|null, l: логотип|null } }
-async function handleArt(req, res, url) {
-  const ids = [...new Set(String(url.searchParams.get('ids') || '').split(',').map(Number).filter((x) => x > 0))].slice(0, 60);
-  const banner = url.searchParams.get('banner') || 'all';
-  const wantCover = url.searchParams.get('cover') === 'anilist';
-  const wantLogo = url.searchParams.get('logo') === '1';
+async function artworkFor(ids, { banner, wantCover = false, wantLogo = false }) {
   const useTmdb = !!tmdbKey() && (banner === 'tmdb' || wantLogo);
   const needAnilist = banner === 'all' || banner === 'anilist' || banner === 'tmdb' || wantCover;
 
@@ -2209,21 +2145,181 @@ async function handleArt(req, res, url) {
   for (const id of ids) {
     const a = artCache['a' + id] || {}, k = artCache['k' + id] || {}, t = artCache['t' + id] || {};
     const chain = { all: [a.b, k.b], anilist: [a.b], kitsu: [k.b], tmdb: [useTmdb && t.b, a.b, k.b], none: [] }[banner] || [a.b, k.b];
-    out[id] = { b: chain.find(Boolean) || null, c: wantCover ? a.c || null : null, l: wantLogo && useTmdb ? t.l || null : null };
+    out[id] = { banners: chain.filter(Boolean), c: wantCover ? a.c || null : null, l: wantLogo && useTmdb ? t.l || null : null };
   }
+  return out;
+}
+
+// GET /art?ids=1,2&banner=all|anilist|kitsu|tmdb|none&cover=shikimori|anilist&logo=1
+async function handleArt(req, res, url) {
+  const ids = [...new Set(String(url.searchParams.get('ids') || '').split(',').map(Number).filter((x) => x > 0))].slice(0, 60);
+  const artwork = await artworkFor(ids, {
+    banner: url.searchParams.get('banner') || 'all',
+    wantCover: url.searchParams.get('cover') === 'anilist',
+    wantLogo: url.searchParams.get('logo') === '1',
+  });
+  const out = Object.fromEntries(Object.entries(artwork).map(([id, { banners, c, l }]) => [id, { b: banners[0] || null, c, l }]));
   sendJson(res, 200, out);
 }
 
+/* ------------------------------------------------------------- канонические ссылки и social preview
+ * Публичная страница тайтла живёт по /anime/<id>. Старый #anime-<id> продолжает
+ * работать: клиент открывает ту же SPA и нормализует адрес через replaceState.
+ * Исходный HTML получает Open Graph/Twitter Card и ссылку на сгенерированный
+ * баннер; при неизвестном id — общие метаданные и статическая картинка. */
+const OG_ROUTE = /^\/anime\/([1-9]\d{0,8})(?:\/watch\/([1-9]\d{0,11})\/([1-9]\d{0,3}))?(?:\/(og\.jpg)?)?$/;
+function servePreview(req, res, [, id, eid, number, image]) {
+  const episode = eid ? { eid: +eid, number: +number } : null;
+  return image ? serveAnimeOgImage(req, res, +id, episode) : serveAnimeHtml(req, res, +id, episode);
+}
+const OG_DEFAULT_IMAGE = '/brand/og-image.png';
+// Безопасный поднабор хостов для загрузки картинки превью. Только публичные CDN
+// провайдеров, без произвольных URL; каждый ответ проверяется повторно.
+// YORU_OG_IMG_HOSTS — необязательный фиксированный список дополнительных хостов
+// (через запятую), задаётся администратором, а не приходит из запроса.
+const ogExtraHosts = new Set(String(env.YORU_OG_IMG_HOSTS || '').split(/[\s,]+/).filter(Boolean).map((h) => h.toLowerCase()));
+const ogImageHostAllowed = (host) => isShikiHost(host) || isArtHost(host) || ogExtraHosts.has(String(host).toLowerCase());
+const ogMeta = createMetaService({
+  shikiFetch,
+  shikiBase: SHIKI,
+  artworkCandidates: async (id) => {
+    const artwork = await artworkFor([id], { banner: tmdbKey() ? 'tmdb' : 'all', wantCover: true });
+    const { banners, c } = artwork[id];
+    return [...banners, c];
+  },
+  allowedImageHost: ogImageHostAllowed,
+  allowHttpHost: (host) => ogExtraHosts.has(String(host).toLowerCase()),
+});
+// Разделяемый кеш готового JPEG-баннера и ограничение параллельного рендера.
+const ogBannerCache = new Map(); // key -> { until, buf }
+const OG_BANNER_TTL = 3 * 3600e3; // 3 часа; новые серии обновляют данные не чаще
+let ogInflight = 0;
+const OG_MAX_INFLIGHT = 2;
+const ogFont = (env.YORU_OG_FONT || '').trim() || 'Inter';
+
+function ogHead({ meta, image }) {
+  const base = ogBase();
+  const img = image || `${base}${OG_DEFAULT_IMAGE}`;
+  const title = meta ? `${meta.title} — Yoru` : 'Yoru — аниме онлайн';
+  const desc = meta ? previewText(meta) : 'Аниме на Yoru: описания, оценки и серии.';
+  return [
+    `<meta name="description" content="${esc(desc)}">`,
+    `<meta property="og:type" content="video.tv_show">`,
+    `<meta property="og:site_name" content="Yoru">`,
+    `<meta property="og:title" content="${esc(title)}">`,
+    `<meta property="og:description" content="${esc(desc)}">`,
+    `<meta property="og:image" content="${esc(img)}">`,
+    `<meta property="og:image:width" content="1200">`,
+    `<meta property="og:image:height" content="630">`,
+    `<meta property="og:image:alt" content="${esc(meta ? meta.title : 'Yoru')}">`,
+    `<meta name="twitter:card" content="summary_large_image">`,
+    `<meta name="twitter:title" content="${esc(title)}">`,
+    `<meta name="twitter:description" content="${esc(desc)}">`,
+    `<meta name="twitter:image" content="${esc(img)}">`,
+  ].join('\n');
+}
+
+// Рендер и кеширование баннера одного тайтла. Ошибки рендера -> null (fallback).
+async function ogBannerFor(id, episode) {
+  const key = 'b' + id + ':' + (episode?.number || 0);
+  const hit = ogBannerCache.get(key);
+  if (hit && Date.now() < hit.until) return hit.buf;
+  if (!ogMeta) return null;
+  const meta = await ogMeta.metadata(id).catch(() => null);
+  if (!meta) return null;
+  let art = null;
+  const facts = bannerFacts(meta);
+  if (episode) {
+    const n = episode.number;
+    const cards = await episodeMetadata({ mal: id, premiere: Date.parse(meta.premiere || ''), from: n, count: n, cards: true });
+    const card = cards[n];
+    if (card?.still) art = await ogMeta.fetchImage(card.still).catch(() => null);
+    facts.name = 'Серия ' + n + (card?.title ? ' · ' + card.title : '');
+  }
+  if (!art) art = await ogMeta.bannerArt(meta).catch(() => null);
+  let buf = null;
+  if (ogInflight < OG_MAX_INFLIGHT) {
+    ogInflight++;
+    try { buf = await ogBanner.render(facts, art, { fontFamily: ogFont }); }
+    catch (e) { console.warn('[yoru] og-баннер:', e.message); }
+    finally { ogInflight--; }
+  }
+  if (buf && buf.length) {
+    if (ogBannerCache.size > 300) ogBannerCache.delete(ogBannerCache.keys().next().value);
+    ogBannerCache.set(key, { until: Date.now() + OG_BANNER_TTL, buf });
+  }
+  return buf;
+}
+
+// Подстановка head/OG в собранный index.html. Никаких секретов; данные escaped.
+async function serveAnimeHtml(req, res, id, episode) {
+  let html;
+  try { html = fs.readFileSync(path.join(BUILD_ROOT, 'index.html'), 'utf8'); }
+  catch { return send(res, 500, 'index not built'); }
+  let meta = null;
+  try { meta = await ogMeta.metadata(id); } catch { meta = null; }
+  const base = ogBase();
+  const canonical = `${base}/anime/${id}` + (episode ? `/watch/${episode.eid}/${episode.number}` : '');
+  if (meta && episode) meta = { ...meta, title: meta.title + ' · Серия ' + episode.number };
+  const title = meta ? `${meta.title} — Yoru` : 'Yoru — аниме онлайн';
+  const banner = meta ? canonical + '/og.jpg' : `${base}${OG_DEFAULT_IMAGE}`;
+  const extra = ogHead({ meta, image: banner });
+  // Убираем заглушечные мета/canonical из сборки, чтобы не дублировать теги.
+  html = html
+    .replace(/<title>[\s\S]*?<\/title>/, '')
+    .replace(/<meta name="description"[^>]*>\s*/g, '')
+    .replace(/<meta property="og:[^>]*>\s*/g, '')
+    .replace(/<meta name="twitter:[^>]*>\s*/g, '')
+    .replace(/<link rel="canonical"[^>]*>\s*/g, '');
+  const injected = `<title>${esc(title)}</title>\n`
+    + `<link rel="canonical" href="${esc(canonical)}">\n`
+    + `<meta property="og:url" content="${esc(canonical)}">\n`
+    + extra + '\n';
+  // Callback-замена: injected — буквальный текст, даже если в названии есть $&, $1 и т.п.
+  html = html.replace(/<\/head>/i, () => `${injected}</head>`);
+  send(res, 200, html, 'text/html; charset=utf-8',
+    { 'Cache-Control': 'public, max-age=60', 'X-Content-Type-Options': 'nosniff' });
+}
+
+// GET /anime/<id>/og.jpg — сгенерированный баннер или статический fallback.
+async function serveAnimeOgImage(req, res, id, episode) {
+  let buf = null;
+  try { buf = await ogBannerFor(id, episode); } catch { buf = null; }
+  if (!buf || !buf.length) {
+    // Явный fallback: статический брендовый баннер. Ошибка источника картинки
+    // не мешает открытию и не ломает превью.
+    let fallback;
+    try { fallback = fs.readFileSync(path.join(BUILD_ROOT, 'brand', 'og-image.png')); }
+    catch {
+      try { fallback = fs.readFileSync(path.join(ROOT, 'brand', 'og-image.png')); } catch { fallback = null; }
+    }
+    if (!fallback) return send(res, 404, 'not found');
+    return send(res, 200, fallback, 'image/png', {
+      'Cache-Control': 'public, max-age=600', 'X-Content-Type-Options': 'nosniff',
+    });
+  }
+  send(res, 200, buf, 'image/jpeg', {
+    'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff',
+  });
+}
+
 /* ------------------------------------------------------------- статика */
-function handleStatic(req, res, url) {
+// Для перехода по ссылке отдаём оболочку SPA с HTTP 404. Запросы данных
+// и ресурсов сохраняют свои форматы ответа.
+function missingPage(req, res) {
+  if (!req.headers.accept?.includes('text/html')) return send(res, 404, 'not found');
+  return handleStatic(req, res, new URL('/index.html', 'http://local'), 404);
+}
+
+function handleStatic(req, res, url, status = 200) {
   let p = decodeURIComponent(url.pathname);
   if (p === '/') p = '/index.html';
   const root = p === '/index.html' || p === '/admin.html' || p.startsWith('/assets/') ? BUILD_ROOT : ROOT;
   const file = path.normalize(path.join(root, p));
   if (!file.startsWith(root + path.sep)) return send(res, 403, 'forbidden');
   fs.stat(file, (err, st) => {
-    if (err || !st.isFile()) return send(res, 404, 'not found');
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+    if (err || !st.isFile()) return status === 404 ? send(res, 404, 'not found') : missingPage(req, res);
+    res.writeHead(status, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
     fs.createReadStream(file).pipe(res);
   });
 }
@@ -2255,6 +2351,7 @@ function isGuestAllowed(req, url) {
     return [...url.searchParams].every(([k, v]) => (['limit', 'offset', 'seriesId', 'episodeId', 'myAnimeListId'].includes(k) && /^\d{1,8}$/.test(v)) || (k === 'feed' && v === 'recent') || (k === 'fields' && v === 'id,myAnimeListId,title,numberOfEpisodes'));
   }
   if (p === '/' || p === '/index.html') return true;
+  if (p === '/anime' || p.startsWith('/anime/')) return true;
   if (p === '/public.json') return true;
   if (p === '/art') return true;
   if (p === '/img') return true;
@@ -2272,11 +2369,17 @@ function isGuestAllowed(req, url) {
 async function serveGuest(req, res, url) {
   const p = url.pathname;
   if (p === '/' || p === '/index.html') return handleStatic(req, res, new URL('/index.html', 'http://local'));
+  const preview = OG_ROUTE.exec(p);
+  if (preview) return await servePreview(req, res, preview);
+  if (p === '/anime' || p.startsWith('/anime/')) return missingPage(req, res);
   if (p === '/art') return await handleArt(req, res, url);
   if (p === '/img') return await handleImg(req, res, url);
   if (p.startsWith('/api/') || p.startsWith('/shiki/')) {
     const target = p.startsWith('/shiki/') ? SHIKI + '/api/' + p.slice(7) + url.search : SITE + p + url.search;
     const up = await fetch(target, { headers: { Accept: 'application/json', 'User-Agent': UA365 } });
+    if (!up.ok && /^\/shiki\/(?:animes|characters)\/\d+$/.test(p)) {
+      return sendJson(res, up.status === 404 ? 404 : 502, { error: up.status === 404 ? 'Не найдено на Shikimori.' : 'Shikimori временно недоступен.' });
+    }
     if (!up.ok) return sendJson(res, 200, p.startsWith('/api/') ? { data: null } : null);
     return sendJson(res, 200, publicMetadata(await up.json(), p.startsWith('/shiki/') ? '/api/' + p.slice(7) : p));
   }
@@ -2356,7 +2459,7 @@ const server = http.createServer(async (req, res) => {
     // Статика без данных. Стили, скрипты, иконки и картинки сборки (Vite кладёт их с
     // content-hash в /assets/), SVG-спрайты и бренд-картинки — нужны и панели
     // администратора, и гостю; никаких аккаунтов/секретов/медиа здесь нет.
-    if (/^\/(logo\.svg|favicon\.ico|list-status-icons\.svg|title-info-icons\.svg|manifest\.webmanifest|sw\.js|offline\.html|brand\/[\w-]+\.png|assets\/[\w-]+\.(?:js|css|png|svg|ico|woff2?))$/.test(p) && (req.method === 'GET' || req.method === 'HEAD')) return handleStatic(req, res, url);
+    if (/^\/(logo\.svg|favicon\.ico|yoru-icons\.svg|list-status-icons\.svg|title-info-icons\.svg|manifest\.webmanifest|sw\.js|offline\.html|brand\/[\w-]+\.png|assets\/[\w-]+\.(?:js|css|png|svg|ico|woff2?))$/.test(p) && (req.method === 'GET' || req.method === 'HEAD')) return handleStatic(req, res, url);
     // аватары в панели администратора
     if (p === '/img' && req.method === 'GET' && currentAdmin(req)) return await handleImg(req, res, url);
     req.user = req.headers.authorization ? deviceUser(req) : currentUser(req);
@@ -2392,6 +2495,10 @@ const server = http.createServer(async (req, res) => {
     if (!req.user && isGuestAllowed(req, url)) return await serveGuest(req, res, url);
     if (!req.user || !allowedToEnter(req.user)) {
       if (p === '/' || p === '/index.html') return redirect(res, '/login');
+      if (['GET', 'HEAD'].includes(req.method) && req.headers.accept?.includes('text/html')
+          && !/^\/(?:api|shiki|shiki-gql|me|config\.json|admin|admin_panel|auth|oauth|fwd|episode-[\w-]+)(?:\/|$)/.test(p)) {
+        return missingPage(req, res);
+      }
       return sendJson(res, 401, { error: 'Нужен вход в Yoru' });
     }
     if (p === '/config.json') {
@@ -2405,7 +2512,12 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/')) return await handleApi365(req, res, url);
     if (p === '/img') return await handleImg(req, res, url);
     if (p === '/fwd') return await handleFwd(req, res, url);
+    if (p === '/episode-titles' || p === '/episode-still' || p === '/episode-cards') return await handleEpisodeMetadata(res, url);
     if (p === '/art') return await handleArt(req, res, url);
+    // Каноническая страница тайтла и её social-баннер доступны и вошедшим.
+    const preview = OG_ROUTE.exec(p);
+    if (preview && (req.method === 'GET' || req.method === 'HEAD')) return await servePreview(req, res, preview);
+    if ((req.method === 'GET' || req.method === 'HEAD') && (p === '/anime' || p.startsWith('/anime/'))) return missingPage(req, res);
     return handleStatic(req, res, url);
   } catch (e) {
     console.error('[yoru]', req.method, p, e.code || 'upstream_error');

@@ -78,7 +78,7 @@ defineExpose({ refresh });
     </div>
     <section class="section">
       <div v-card-entrance="'catalog'" class="grid">
-        <AnimeCard v-for="(anime, index) in items" :key="`${anime.id}-${index}`" :anime="anime" />
+        <AnimeCard v-for="(anime, index) in items" :key="`${anime.id}-${index}`" :anime="anime" quick-actions />
       </div>
       <BrowseSkeleton v-if="loading && !items.length" />
       <div v-else-if="loading" class="loading"><span class="spin" aria-label="Загрузка"></span></div>

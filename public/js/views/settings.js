@@ -35,12 +35,12 @@ async function refreshAccount() {
 }
 
 export const settingsIcons = {
-  appearance: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 4v4m8 2v4m-6 2v4"/></svg>',
-  account: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>',
-  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="14" width="8" height="6" rx="1.5"/><rect x="13" y="14" width="8" height="6" rx="1.5"/></svg>',
-  anime: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>',
-  player: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m10 9.5 4.5 2.5-4.5 2.5z"/></svg>',
-  data: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>',
+  appearance: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#paintbrush"/></svg>',
+  account: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#user-round"/></svg>',
+  home: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#home"/></svg>',
+  anime: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#clapperboard"/></svg>',
+  player: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#monitor-play"/></svg>',
+  data: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#database"/></svg>',
 };
 export const SET_SECTIONS = [
   ['account', 'Аккаунт', 'Shikimori, Anime365'],
@@ -87,7 +87,7 @@ const SECTION_HTML = {
         <div class="set-actions"><button class="btn ghost small" type="button" id="yoruLogout">Выйти</button></div>
       </section>
       <details class="set-card anime365-settings" id="set365">
-        <summary><span><b>Anime365</b><small>${me.anime365 ? 'Токен сохранён' : me.sharedAnime365 ? 'Общий токен сервера' : 'Настроить доступ к видео'}</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <summary><span><b>Anime365</b><small>${me.anime365 ? 'Токен сохранён' : me.sharedAnime365 ? 'Общий токен сервера' : 'Настроить доступ к видео'}</small></span><svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-down"/></svg></summary>
         <div class="anime365-settings-body">
         <p class="set-lead">Видео и переводы берутся с вашего аккаунта Anime365: без токена сайт не отдаёт ссылки на видео, а смотреть могут только аккаунты с подпиской.</p>
         ${me.anime365 ? '<p class="status ok" id="tokSaved">Ваш токен сохранён на сервере Yoru. Его видите только вы.</p>'
@@ -183,7 +183,7 @@ const SECTION_HTML = {
     return `
       <section class="set-card">
         <h2>Большой блок</h2>
-        ${toggle('setHeroOn', 'Показывать большой блок наверху', 'Баннер с тайтлом и полоской других тайтлов под ним', prefs.heroOn)}
+        ${toggle('setHeroOn', 'Показывать большой блок наверху', 'Баннер с тайтлом и кнопками переключения', prefs.heroOn)}
         <h3>Что в нём показывать</h3>
         ${choice('hero', HERO_SOURCES.map(([key, title, description]) => [key, title, description, !prefs.heroOn]), prefs.hero, 'choice width-choice hero-source-choice')}
         <p class="set-note">По умолчанию — «Сейчас на экранах». Если выбранный ряд пуст, здесь появятся популярные онгоинги.</p>
@@ -195,6 +195,7 @@ const SECTION_HTML = {
         <h2>Ряды</h2>
         <h3>Как показывать</h3>
         ${choice('rowsMode', ROW_MODES, rowMode())}
+        ${toggle('setPosterTitles', 'Названия на постерах', 'Показывать название внизу вертикального постера вместо подписи под ним', prefs.titlesOnPoster)}
         <h3>Порядок и видимость</h3>
         <p class="set-note" style="margin-top:0">Перемещайте ряды стрелками или перетаскивайте за ручку со стрелками во все стороны. Порядок сохраняется автоматически. Большой блок всегда остаётся наверху.</p>
         <div id="rowsBox">${rowsHTML(prefs)}</div>
@@ -353,6 +354,9 @@ const SECTION_BIND = {
       toast(e.target.checked ? 'Большой блок включён' : 'Большой блок скрыт');
     });
     radios('rowsMode', (v) => { store.set('rowsMode', v); toast('Вид рядов сохранён'); });
+    on('#setPosterTitles', 'onchange', (e) => {
+      store.set('home', { ...store.get('home', {}), titlesOnPoster: e.target.checked });
+    });
     radios('hero', (v) => {
       const p = store.get('home', {}); p.hero = v; store.set('home', p);
       $('#rowsBox').innerHTML = rowsHTML(homePrefs()); bindRows();
@@ -395,7 +399,7 @@ function rowsHTML(prefs) {
       <label class="home-row-label${dup ? ' is-dup' : ''}"><span>${t}${dup ? '<small>Уже показан в большом блоке наверху</small>' : ''}</span>
         <input class="toggle" type="checkbox" data-row="${k}" ${prefs.rows[k] && !dup ? 'checked' : ''} ${dup ? 'disabled' : ''}></label>
       <span class="home-row-moves">
-        <button class="icon-btn home-row-drag" type="button" draggable="true" data-drag-row="${k}" aria-label="Перетащить ряд «${esc(t)}»" title="Перетащить ряд"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4"/></svg></button>
+        <button class="icon-btn home-row-drag" type="button" draggable="true" data-drag-row="${k}" aria-label="Перетащить ряд «${esc(t)}»" title="Перетащить ряд"><svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#move"/></svg></button>
         <button class="icon-btn" type="button" data-move="-1" data-row-key="${k}" aria-label="Поднять ряд «${esc(t)}»" ${index === 0 ? 'disabled' : ''}>↑</button>
         <button class="icon-btn" type="button" data-move="1" data-row-key="${k}" aria-label="Опустить ряд «${esc(t)}»" ${index === rows.length - 1 ? 'disabled' : ''}>↓</button>
       </span></div>`;

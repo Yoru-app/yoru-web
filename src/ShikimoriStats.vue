@@ -144,7 +144,7 @@ onBeforeUnmount(() => motion?.revert());
         <dt :title="index === 4 ? 'Оценка по отмеченным сериям и их длительности на Shikimori' : null">{{ label }}</dt>
         <dd>
           <small v-if="index === 4 && value > 0" aria-label="Примерно">≈ </small>
-          <span aria-hidden="true" data-counter>{{ format(value, index) }}</span>
+          <span aria-hidden="true" data-counter :class="{ 'rating-value': index === 3 && value != null }">{{ format(value, index) }}</span>
           <span class="sr">{{ format(value, index) }}</span>
           <small v-if="index === 3 && value != null">/ 10</small>
         </dd>
@@ -187,7 +187,7 @@ onBeforeUnmount(() => motion?.revert());
             <span class="shiki-bar-track" aria-hidden="true">
               <i :data-score-bar="scoreCount(score) / axisMax" :style="{ '--level': scoreCount(score) / axisMax }"></i>
             </span>
-            <span aria-hidden="true">{{ score }}</span>
+            <span class="rating-value" aria-hidden="true">{{ score }}</span>
           </button>
         </div>
         <div v-if="!selection.rated" class="shiki-plot-empty">
@@ -199,7 +199,7 @@ onBeforeUnmount(() => motion?.revert());
       </div>
       <div class="shiki-score-detail" aria-hidden="true">
         <template v-if="selection.rated && scoreInView != null">
-          <strong>{{ scoreInView }} / 10</strong>
+          <strong class="rating-value">{{ scoreInView }} / 10</strong>
           <span>Тайтлов: {{ format(scoreCount(scoreInView)) }} · {{ scoreShare(scoreInView) }}</span>
         </template>
         <span v-else-if="selection.rated">Тайтлы по оценкам</span>

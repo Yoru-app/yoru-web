@@ -1,71 +1,31 @@
-/* Мобильный большой блок на главной: фон — постер тайтла, миниатюры выбора — широкие баннеры.
-   Только @media (max-width:760px); десктоп и планшет остаются как в public/app.css.
-   Префикс #hero поднимает специфичность выше базовых правил app.css. */
-
 @media (max-width: 760px) {
-  /* Постер как фон: кроп по центру, без размытия (это не «нет баннера», а осознанный фон) */
+  #hero.has-poster-bg .hero-media {
+    height: clamp(376px, 120vw, 540px);
+    mask-image: linear-gradient(black 50%, transparent 100%);
+  }
   #hero .hero-media img.hero-bn-mobile {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: center 20%;
+    object-position: center 38%;
     filter: none;
     transform: none;
   }
 
-  /* Под постером затемняем сильнее снизу: текст должен читаться */
   #hero.has-poster-bg::after {
-    background:
-      linear-gradient(180deg,
-        color-mix(in srgb, var(--night) 36%, transparent) 0%,
-        color-mix(in srgb, var(--night) 10%, transparent) 22%,
-        color-mix(in srgb, var(--night) 62%, transparent) 58%,
-        var(--night) 100%),
-      linear-gradient(90deg,
-        color-mix(in srgb, var(--night) 82%, transparent) 0%,
-        color-mix(in srgb, var(--night) 40%, transparent) 55%,
-        transparent 100%);
+    background: linear-gradient(var(--night), transparent 16%, transparent 35%,
+      color-mix(in srgb, var(--night) 65%, transparent) 50%, var(--night) 70%);
   }
+  #hero .hero-meta-line { font-size: 14px; gap: 4px; }
+  #hero .hero-kicker { margin-bottom: 8px; }
 
-  /* Миниатюры выбора — баннерные карточки 16:9, а не вертикальные постеры */
-  #hero .hero-picker {
-    height: auto;
-    gap: 10px;
-    margin-top: 18px;
-    /* внутренний отступ со всех сторон: обводка активной миниатюры (и «плывущий» highlight)
-       не должна обрезаться сверху/снизу/по краям; отрицательные поля гасят сдвиг ленты */
-    margin-inline: -8px;
-    padding: 8px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scroll-padding-inline: 8px;
-  }
-
-  #hero .hero-pick {
-    position: relative;
-    width: clamp(118px, 36vw, 152px);
-    height: auto;
-    aspect-ratio: 16 / 9;
-    flex: none;
-    border-radius: 10px;
-    overflow: hidden;
-    background: var(--night-2);
-    outline-offset: 2px;
-  }
-
-  /* Плывущий highlight повторяет геометрию миниатюры и её отступ, чтобы обводка целиком
-     помещалась в padding ленты и не срезалась ни в обычном, ни в sliding-режиме */
-  #hero .hero-picker-sliding .hero-highlight {
-    border-radius: 10px;
-    outline-offset: 2px;
-  }
-
-  /* Кнопки хиро на телефоне компактнее (12px) */
-  #hero .hero-actions .btn {
-    font-size: 12px;
-  }
+  #hero { padding-bottom: 12px; }
+  #hero .hero-actions { gap: 8px; }
+  #hero .hero-actions .btn { font-size: 13px; }
+  #hero .hero-actions .btn.ghost { padding-inline: clamp(7px, 2.6vw, 12px); gap: 4px; }
+  #hero .hero-desc { margin-top: 12px; }
 
   /* Играть — только иконка: текстовая подпись скрыта, доступное имя — aria-label на ссылке */
   #hero .hero-actions .hero-play {
@@ -77,21 +37,64 @@
   #hero .hero-actions .hero-play .hero-play-text {
     display: none;
   }
+}
 
-  #hero .hero-pick > img,
-  #hero .hero-pick > .ph {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center;
-    font-size: 15px;
-  }
-
-  /* Нет баннера — постер как баннерный кроп с лёгким размытием, чтобы читался как миниатюра */
-  #hero .hero-pick > img.blur {
-    filter: blur(8px) saturate(1.1) brightness(.7);
-    transform: scale(1.18);
-  }
+/* Область нажатия больше видимого индикатора. */
+.hero-pagination {
+  display: flex;
+  flex: none;
+  align-self: center;
+  align-items: center;
+  margin-top: clamp(20px, 5vh, 52px);
+}
+.hero-arrow {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+.hero-arrow:first-child { margin-right: 10px; }
+.hero-arrow:last-child { margin-left: 10px; }
+.hero-arrow svg { width: 20px; height: 20px; transform: rotate(90deg); }
+.hero-arrow:last-child svg { transform: rotate(-90deg); }
+.hero-arrow:is(:hover, :focus-visible) { background: var(--lantern); color: var(--lantern-ink); }
+.hero-dot {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 40px;
+  border-radius: 12px;
+}
+.hero-dot::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 12%, var(--night-2) 65%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 32%, transparent),
+    inset 0 1px 3px rgb(0 0 0 / .15);
+}
+.hero-dot[aria-current="true"] { width: 50px; }
+.hero-dot[aria-current="true"]::before {
+  width: 40px;
+  background: color-mix(in srgb, var(--lantern) 50%, var(--night-2));
+  box-shadow: inset 0 0 0 1px var(--accent-text), inset 0 1px 3px rgb(0 0 0 / .1);
+}
+.hero-dot:hover::before, .hero-dot:focus-visible::before { background: var(--lantern); }
+.hero-dot:focus-visible::before { transform: scale(1.15); }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-dot, .hero-dot::before { transition: width .22s ease-out, background-color .18s ease-out; }
+}
+@media (max-width:760px) {
+  .hero-pagination { margin-top: 16px; }
+  .hero-arrow:first-child { margin-right: 4px; }
+  .hero-arrow:last-child { margin-left: 4px; }
+  .hero-dot { width: clamp(18px, 6.2vw, 28px); height: 44px; }
+  .hero-dot[aria-current="true"] { width: clamp(44px, 13vw, 52px); }
+}
+@media (forced-colors:active) {
+  .hero-dot::before { border:1px solid ButtonText; }
 }

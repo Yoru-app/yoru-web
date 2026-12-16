@@ -31,7 +31,7 @@ onUnmounted(() => document.removeEventListener('visibilitychange', onVisible));
 
 <template>
   <header class="adm-bar">
-    <span class="logo"><img class="logo-mark" src="/logo.svg" alt="" width="34" height="37"><span class="logo-t">Yoru</span></span>
+    <span class="logo"><img class="logo-mark" src="/logo.svg" alt="" width="34" height="34"><span class="logo-t">Yoru</span></span>
     <div class="adm-bar-actions">
       <a class="btn ghost small" href="/" target="_blank" rel="noopener">Открыть Yoru</a>
       <button class="btn ghost small" type="button" @click="logout">Выйти</button>

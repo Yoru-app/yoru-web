@@ -45,7 +45,7 @@ function videoEmbedUrl(video) {
   return '';
 }
 
-function openQuicklook({ label, url, video }) {
+function openQuicklook({ label, url, video }, shots = [], index = 0) {
   const embed = video ? videoEmbedUrl(video) : '';
   const directVideo = video && /\.(mp4|webm|ogg|ogv)$/i.test(new URL(url).pathname);
   const preview = !video
@@ -63,7 +63,42 @@ function openQuicklook({ label, url, video }) {
     </div>`,
     onOpen(dialog) {
       const image = $('.quicklook img', dialog);
-      if (image) image.addEventListener('error', () => { image.src = imgSrc(url, state.shikiOrigin); }, { once: true });
+      if (!image) return;
+      const source = $('.quicklook-source', dialog);
+      const show = (step) => {
+        index = (index + step + shots.length) % shots.length;
+        const shot = shots[index];
+        image.onerror = () => { image.onerror = null; image.src = imgSrc(shot.url, state.shikiOrigin); };
+        image.alt = shot.label;
+        image.src = source.href = shot.url;
+        $('#modalTitle', dialog).textContent = shot.label + ' из ' + shots.length;
+      };
+      show(0);
+      if (shots.length < 2) return;
+      const controls = document.createElement('div');
+      controls.className = 'shot-controls';
+      for (const step of [-1, 1]) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn ghost small';
+        button.textContent = step < 0 ? '← Назад' : 'Далее →';
+        button.onclick = () => show(step);
+        controls.append(button);
+      }
+      source.before(controls);
+      dialog.addEventListener('keydown', (event) => {
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        show(event.key === 'ArrowLeft' ? -1 : 1);
+      }, true);
+      let start;
+      image.addEventListener('touchstart', e => { start = e.touches[0]; }, { passive: true });
+      image.addEventListener('touchend', e => {
+        if (!start || e.touches.length) return;
+        const dx = e.changedTouches[0].clientX - start.clientX;
+        if (Math.abs(dx) > Math.max(45, Math.abs(e.changedTouches[0].clientY - start.clientY))) show(dx < 0 ? 1 : -1);
+      });
     },
   });
 }
@@ -91,6 +126,15 @@ export async function renderTitle(id, host, paint, { onTabChange, onChronology, 
   if (!rendered || !isCurrent()) return;
 
   let series = null, eps = [], epGroup = null;
+  const episodeGroups = () => {
+    const groups = new Map();
+    for (const ep of eps) {
+      const key = Math.floor((Math.max(1, Math.trunc(epNum(ep))) - 1) / 50);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(ep);
+    }
+    return [...groups.values()];
+  };
   const drawActions = () => {
     const box = $('#tActions'); if (!box) return;
     const r = rateOf(id);
@@ -101,7 +145,8 @@ export async function renderTitle(id, host, paint, { onTabChange, onChronology, 
         <a class="btn ghost" href="${esc(state.site)}/catalog/search?q=${encodeURIComponent(a.name || a.title)}" target="_blank" rel="noopener">Поискать на сайте ${ICON.ext}</a>`;
       return;
     }
-    let target = eps.find((e) => epNum(e) > watched) || eps[eps.length - 1];
+    const base = Math.max(watched, hist ? (hist.n || 0) : 0);
+    let target = eps.find((e) => epNum(e) > base) || eps[eps.length - 1];
     if (hist && !lib.seen(hist.eid)) target = eps.find((e) => e.id === hist.eid) || target;
     const n = target ? epNum(target) : 0;
     const resume = hist && target && hist.eid === target.id && lib.pct(target.id);
@@ -133,28 +178,73 @@ export async function renderTitle(id, host, paint, { onTabChange, onChronology, 
     const r = rateOf(id), watched = r ? r.episodes : 0;
     const hist = lib.history().find((h) => h.aid === id);
     const legend = r ? `<p class="eps-legend">${ICON.check}Просмотрено по Shikimori: ${watched} из ${a.episodes || a.aired || '?'}</p>` : '';
-    // больше 75 серий — разбиваем по 50, чтобы до последних не листать полэкрана
     const GROUP = 50;
-    const groups = eps.length > 75 ? Array.from({ length: Math.ceil(eps.length / GROUP) }, (_, i) => eps.slice(i * GROUP, (i + 1) * GROUP)) : [eps];
+    const groups = episodeGroups();
     if (epGroup == null || epGroup >= groups.length) {
       const next = (hist && !lib.seen(hist.eid) && eps.find((e) => e.id === hist.eid)) || eps.find((e) => epNum(e) > watched) || eps[eps.length - 1];
       epGroup = Math.max(0, groups.findIndex((g) => g.includes(next)));
     }
-    const isSeen = (e) => !!(watched && epNum(e) && epNum(e) <= watched);
+    const isSeen = (e) => lib.seen(e.id) || !!(watched && epNum(e) && epNum(e) <= watched && !['special','music'].includes(e.episodeType));
     const groupBar = groups.length > 1 ? `<div class="ep-groups" role="tablist" aria-label="Серии по ${GROUP}">${groups.map((g, i) => {
       const done = g.every(isSeen);
       return `<button type="button" role="tab" data-epg="${i}" aria-selected="${i === epGroup}" class="${done ? 'done' : ''}">${esc(epShort(g[0]))}–${esc(epShort(g[g.length - 1]))}${done ? ICON.check : ''}</button>`;
     }).join('')}</div>` : '';
-    pane.innerHTML = `${legend}${groupBar}<div class="eps">${groups[epGroup].map((e) => {
-      // просмотренные — по списку Shikimori; полоска — где остановились в этом браузере
-      const p = lib.pct(e.id), seen = !!(watched && epNum(e) && epNum(e) <= watched);
+    const grid = store.get('titleEpisodeGrid', false);
+    pane.innerHTML = `<div class="ep-toolbar">${legend}
+      <button type="button" class="ep-view" aria-label="Сетка серий" aria-pressed="${grid}">
+        <svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#${grid ? 'list' : 'layout-grid'}"/></svg>
+        <span>${grid ? 'Список' : 'Сетка'}</span>
+      </button>
+      </div>${groupBar}<div class="episode-list${grid ? ' ep-grid' : ''}">${groups[epGroup].map((e) => {
+      const p = lib.pct(e.id), seen = isSeen(e);
       const inProgress = !seen && p > 0 && p < 85;
-      const hint = (e.episodeFull || epLabel(e)) + (seen ? ', просмотрено' : inProgress ? `, просмотрено ${p}%` : '');
-      return `<a class="ep${seen ? ' seen' : ''}${inProgress ? ' in-progress' : ''}${hist && hist.eid === e.id ? ' current' : ''}"
-        href="#watch-${id}-${e.id}" title="${esc(hint)}" aria-label="${esc(hint)}"${inProgress ? ` style="--episode-progress:${p}%"` : ''}>
-        ${esc(epShort(e))}${seen ? `<span class="ep-check" aria-hidden="true">${ICON.check}</span>` : ''}</a>`;
+      const n = Number(e.episodeInt);
+      const regular = Number.isInteger(n) && n > 0 && n <= 10000 && !['special','movie','music'].includes(e.episodeType);
+      return `<a class="episode-link${seen ? ' seen' : ''}${hist?.eid === e.id ? ' current' : ''}"
+        href="#watch-${id}-${e.id}"${regular ? ` data-number="${n}"` : ''}>
+        <span class="episode-picture">
+          ${inProgress ? `<span class="prog"><i style="width:${p}%"></i></span>` : ''}</span>
+        <span><small>${esc(epLabel(e))}${seen ? ' · Просмотрено' : inProgress ? ` · ${p}%` : ''}</small>
+          <strong class="${(e.episodeTitle || a.title).length > 45 ? 'long-name' : ''}" title="${esc(e.episodeTitle || a.title)}">${esc(e.episodeTitle || a.title)}</strong></span></a>`;
     }).join('')}</div>${groups.length > 1 && epGroup < groups.length - 1 ? '' : a.status === 'ongoing' && a.next ? `<p class="t-next">${a.aired + 1}-я серия выйдет ${esc(untilText(a.next))}. На Anime365 она появится с переводом чуть позже.</p>` : ''}`;
-    $$('[data-epg]', pane).forEach((b) => b.onclick = () => { epGroup = +b.dataset.epg; drawEps(); });
+    const view = $('.ep-view', pane);
+    view.onclick = () => {
+      const enabled = $('.episode-list', pane).classList.toggle('ep-grid');
+      store.set('titleEpisodeGrid', enabled);
+      view.setAttribute('aria-pressed', String(enabled));
+      $('use', view).setAttribute('href', enabled ? '/yoru-icons.svg#list' : '/yoru-icons.svg#layout-grid');
+      $('span', view).textContent = enabled ? 'Список' : 'Сетка';
+    };
+    const selectedGroup = $('[data-epg][aria-selected="true"]', pane);
+    if (selectedGroup) selectedGroup.parentElement.scrollLeft = selectedGroup.offsetLeft - selectedGroup.parentElement.offsetLeft - 8;
+    $$('[data-epg]', pane).forEach((b) => b.onclick = () => {
+      epGroup = +b.dataset.epg;
+      drawEps();
+      $('[data-epg][aria-selected="true"]', pane)?.focus({ preventScroll: true });
+    });
+    const links = $$('.episode-link[data-number]', pane);
+    if (!links.length || !state.me?.tmdb || a.kind === 'movie') return;
+    const numbers = links.map(link => +link.dataset.number);
+    const params = new URLSearchParams({ mal: id, aired: a.airedOn || '', from: Math.min(...numbers), count: Math.max(...numbers) });
+    fetch('/episode-cards?' + params).then(r => r.ok ? r.json() : {}).then(cards => {
+      if (!isCurrent() || !links[0].isConnected) return;
+      for (const link of links) {
+        const info = cards[link.dataset.number];
+        if (info?.title) {
+          const name = $('strong', link);
+          name.textContent = name.title = info.title;
+          name.classList.toggle('long-name', info.title.length > 45);
+        }
+        if (!info?.still) continue;
+        const image = new Image();
+        image.alt = '';
+        image.loading = 'lazy';
+        image.onerror = () => image.remove();
+        image.onload = () => image.parentElement?.classList.add('has-still');
+        image.src = imgSrc(info.still);
+        $('.episode-picture', link).append(image);
+      }
+    }).catch(() => {});
   }
   // Хронология франшизы: части по порядку выхода, открытый тайтл выделен,
   // части, которые не входят в счёт по выбранному режиму, приглушены
@@ -222,7 +312,7 @@ export async function renderTitle(id, host, paint, { onTabChange, onChronology, 
       link.onclick = (event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        openQuicklook(index < shots.length ? shots[index] : videos[index - shots.length]);
+        openQuicklook(index < shots.length ? shots[index] : videos[index - shots.length], shots, index);
       };
     });
   }
@@ -277,7 +367,7 @@ export async function renderTitle(id, host, paint, { onTabChange, onChronology, 
 /* ---------- блок «мой список» ---------- */
 // Подписи оценок как на Shikimori
 const SCORE_LABEL = { 10: 'Шедевр', 9: 'Великолепно', 8: 'Отлично', 7: 'Хорошо', 6: 'Неплохо', 5: 'Нормально', 4: 'Слабо', 3: 'Плохо', 2: 'Ужасно', 1: 'Хуже некуда' };
-const chev = '<svg class="dd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+const chev = '<svg class="yl dd-chev" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-down"/></svg>';
 
 function listStatusIcon(status) {
   if (!LIST_STATUS.some(([key]) => key === status)) return '';
@@ -347,12 +437,18 @@ function drawRate(a) {
   if (sc) bindDropdown(sc, () => ({
     className: 'pop-score', cols: 5,
     html: `<div class="score-grid">${[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((n) => `<button class="score-chip ${scoreClass(n)}" type="button" role="option" data-v="${n}" aria-selected="${r.score === n}" aria-label="${n}, ${SCORE_LABEL[n]}" data-label="${SCORE_LABEL[n]}">${n}</button>`).join('')}</div>
-      <div class="score-foot"><span class="score-hint">${r.score ? `Сейчас: ${r.score}, ${SCORE_LABEL[r.score].toLowerCase()}` : 'Наведите на оценку'}</span>
+      <div class="score-foot"><span class="score-hint">${r.score ? `Сейчас ${r.score}, ${SCORE_LABEL[r.score].toLowerCase()}` : 'Наведите на оценку'}</span>
       ${r.score ? '<button class="pop-link" type="button" data-v="0">Убрать оценку</button>' : ''}</div>`,
-    onPick(v) { if (+v !== r.score) run({ score: +v }, +v ? `Оценка ${v}: ${SCORE_LABEL[v].toLowerCase()}` : 'Оценка убрана'); },
+    onPick(v) { if (+v !== r.score) run({ score: +v }, +v ? `★ ${v} · ${SCORE_LABEL[v]}` : 'Оценка убрана'); },
   }));
 }
 // подсказка с названием оценки при наведении и фокусе
-document.addEventListener('pointerover', (e) => { const c = e.target.closest && e.target.closest('.score-chip'); if (c) { const h = document.querySelector('.score-hint'); if (h) h.textContent = `${c.dataset.v}, ${c.dataset.label.toLowerCase()}`; } });
-document.addEventListener('focusin', (e) => { const c = e.target.closest && e.target.closest('.score-chip'); if (c) { const h = document.querySelector('.score-hint'); if (h) h.textContent = `${c.dataset.v}, ${c.dataset.label.toLowerCase()}`; } });
+function showScoreHint(event) {
+  const chip = event.target.closest?.('.score-chip');
+  if (!chip) return;
+  const hint = chip.closest('.pop')?.querySelector('.score-hint');
+  if (hint) hint.textContent = `${chip.dataset.v}, ${chip.dataset.label.toLowerCase()}`;
+}
+document.addEventListener('pointerover', showScoreHint);
+document.addEventListener('focusin', showScoreHint);
 export { epWord };

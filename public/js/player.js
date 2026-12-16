@@ -9,21 +9,21 @@ export const kindOf = (tr) => (tr.typeKind === 'voice' || tr.typeKind === 'sub' 
 export const trMeta = (t) => [LANG[t.typeLang] || t.typeLang, t.height ? t.height + 'p' : ''].filter(Boolean).join(', ');
 
 const IC = {
-  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>',
-  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="4" width="4.5" height="16" rx="1.3"/><rect x="14" y="4" width="4.5" height="16" rx="1.3"/></svg>',
-  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/><text x="12.6" y="15.6" font-size="7.6" font-weight="700" font-family="Onest, sans-serif" text-anchor="middle" fill="currentColor" stroke="none">10</text></svg>',
-  fwd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1l2.6 2.6"/><path d="M20.5 3.5v5h-5"/><text x="11.4" y="15.6" font-size="7.6" font-weight="700" font-family="Onest, sans-serif" text-anchor="middle" fill="currentColor" stroke="none">10</text></svg>',
-  next: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 5.2v13.6a.8.8 0 0 0 1.2.7l10.3-6.8a.8.8 0 0 0 0-1.4L6.2 4.5a.8.8 0 0 0-1.2.7z"/><rect x="17.2" y="4.5" width="2.6" height="15" rx="1"/></svg>',
-  vol: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2.5v6H6l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
-  volLow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2.5v6H6l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>',
-  mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2.5v6H6l5 4z" fill="currentColor"/><path d="m22 9-6 6M16 9l6 6"/></svg>',
-  cc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="5" width="19" height="14" rx="3.5"/><path d="M10.6 10.3a2.4 2.4 0 1 0 0 3.4M17.1 10.3a2.4 2.4 0 1 0 0 3.4"/></svg>',
-  voice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
-  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>',
-  pip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><rect x="12" y="11" width="7" height="6" rx="1.2" fill="currentColor" stroke="none"/></svg>',
-  fs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
-  fsExit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
-  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  play: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#play"/></svg>',
+  pause: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#pause"/></svg>',
+  back: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#seek-ccw"/></svg>',
+  fwd: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#seek-cw"/></svg>',
+  next: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#skip-forward"/></svg>',
+  vol: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#volume-2"/></svg>',
+  volLow: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#volume-1"/></svg>',
+  mute: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#volume-x"/></svg>',
+  cc: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#subtitles"/></svg>',
+  voice: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#mic"/></svg>',
+  gear: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#settings"/></svg>',
+  pip: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#picture-in-picture"/></svg>',
+  fs: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#fullscreen"/></svg>',
+  fsExit: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#shrink"/></svg>',
+  check: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#check"/></svg>',
 };
 
 /*
@@ -91,10 +91,7 @@ export function makePlayer(root, h) {
     <div class="vp-hit"></div>
     <div class="vp-subs" aria-hidden="true"></div>
     <div class="vp-ripple l"><span>-10 с</span></div><div class="vp-ripple r"><span>+10 с</span></div>
-    <button class="vp-big" type="button" aria-label="Смотреть"><svg viewBox="0 0 80 80" aria-hidden="true" focusable="false">
-      <rect class="vp-big-shape" width="80" height="80"/>
-      <path transform="translate(11 11) scale(.725)" d="M25 23a4 4 0 0 1 6-3.5l28 17a4 4 0 0 1 0 7l-28 17a4 4 0 0 1-6-3.5z"/>
-    </svg></button>
+    <button class="vp-big" type="button" aria-label="Смотреть"><svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#play"/></svg></button>
     <div class="vp-spin" hidden><span class="spin"></span></div>
     <div class="vp-flash" role="status"></div>
     <div class="vp-top"><div class="vp-t1"></div><div class="vp-t2"></div></div>
@@ -122,8 +119,8 @@ export function makePlayer(root, h) {
           <button class="vp-b" data-a="cc" type="button" aria-label="Субтитры (C)" aria-pressed="false">${IC.cc}</button>
           <button class="vp-b" data-menu="set" type="button" aria-label="Настройки плеера">${IC.gear}</button>
           <button class="vp-b vp-hide-s" data-a="pip" type="button" aria-label="Картинка в картинке">${IC.pip}</button>
-          ${h.layout ? `<button class="vp-b vp-layout-control" data-a="episodes" type="button" aria-label="Список серий" aria-controls="watchEpisodes" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h12M9 12h12M9 18h12M3 6h2M3 12h2M3 18h2"/></svg></button>
-          <button class="vp-b vp-layout-control vp-wide-control" data-a="wide" type="button" aria-label="Широкий режим" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="1"/><path d="M6 9v6M18 9v6"/></svg></button>` : ''}
+          ${h.layout ? `<button class="vp-b vp-layout-control" data-a="episodes" type="button" aria-label="Список серий" aria-controls="watchEpisodes" aria-expanded="false"><svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#list"/></svg></button>
+          <button class="vp-b vp-layout-control vp-wide-control" data-a="wide" type="button" aria-label="Широкий режим" aria-pressed="false"><svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#rectangle-horizontal"/></svg></button>` : ''}
           <button class="vp-b" data-a="fs" type="button" aria-label="Полный экран (F)" aria-pressed="false">${IC.fs}</button>
         </div>
       </div>
@@ -144,6 +141,7 @@ export function makePlayer(root, h) {
     if (!h.layout) return;
     const wide = h.layout.isWide();
     btn('wide').setAttribute('aria-pressed', String(wide));
+    btn('wide').querySelector('use').setAttribute('href', wide ? '/yoru-icons.svg#panel-right' : '/yoru-icons.svg#rectangle-horizontal');
     btn('wide').setAttribute('aria-label', wide ? 'Свернуть док' : 'Развернуть док');
     btn('wide').title = wide ? 'Свернуть док' : 'Развернуть док';
     syncEpisodesBtn();
@@ -186,7 +184,13 @@ export function makePlayer(root, h) {
   };
 
   /* --- видимость контролов --- */
+  let seekTimer;
+  const endKeySeek = () => {
+    clearTimeout(seekTimer);
+    shell.classList.remove('key-seek');
+  };
   const wake = () => {
+    endKeySeek();
     shell.classList.remove('idle');
     clearTimeout(idleT);
     idleT = setTimeout(() => {
@@ -194,13 +198,38 @@ export function makePlayer(root, h) {
       if (!v.paused && !menuKind && !scrub && !(f && f.closest && f.closest('.vp-ctrl') && f.matches(':focus-visible'))) shell.classList.add('idle');
     }, 2600);
   };
-  shell.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') wake(); });
-  shell.addEventListener('pointerleave', () => { if (!v.paused && !menuKind) shell.classList.add('idle'); });
+  let mouseX, mouseY;
+  shell.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || (mouseX === e.clientX && mouseY === e.clientY)) return;
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+    wake();
+  });
+  shell.addEventListener('pointerleave', () => { if (!v.paused && !menuKind && !shell.classList.contains('key-seek')) shell.classList.add('idle'); });
   shell.addEventListener('focusin', wake);
 
   /* --- воспроизведение --- */
   const toggle = () => { if (v.paused || v.ended) v.play().catch(() => {}); else v.pause(); };
-  const seekBy = (d) => { if (!isFinite(v.duration)) return; v.currentTime = Math.max(0, Math.min(v.duration - 0.3, v.currentTime + d)); wake(); };
+  const seekBy = (d) => {
+    if (!isFinite(v.duration)) return;
+    v.currentTime = Math.max(0, Math.min(v.duration - 0.3, v.currentTime + d));
+  };
+  function keySeek(delta, fraction) {
+    if (!isFinite(v.duration)) return true;
+    if (fraction != null) v.currentTime = v.duration * fraction;
+    else seekBy(delta);
+    drawTime();
+    flash(fraction != null ? fmtTime(v.currentTime) : `${delta > 0 ? '+' : '−'}${Math.abs(delta)} с`);
+    clearTimeout(seekTimer);
+    clearTimeout(idleT);
+    // Панель остаётся скрытой весь цикл. Временно показываем только шкалу.
+    shell.classList.add('idle', 'key-seek');
+    seekTimer = setTimeout(() => {
+      if (v.paused || menuKind || scrub) wake();
+      else endKeySeek();
+    }, 1200);
+    return true;
+  }
   const setVol = (x) => {
     if (!volumeWritable) { flash('Громкость — кнопками устройства'); return false; }
     x = Math.max(0, Math.min(1, x));
@@ -219,6 +248,7 @@ export function makePlayer(root, h) {
     }
   };
   const drawPlay = () => {
+    endKeySeek();
     const playing = !v.paused && !v.ended;
     shell.classList.toggle('playing', playing);
     btn('play').innerHTML = playing ? IC.pause : IC.play;
@@ -625,9 +655,15 @@ export function makePlayer(root, h) {
     panel.setAttribute('aria-labelledby', `${shell.dataset.fsId}-eptitle`);
     panel.innerHTML = `
       <div class="vp-ep-head"><h2 id="${shell.dataset.fsId}-eptitle">Серии</h2><p class="vp-ep-count"></p>
-        <button class="vp-ep-close" type="button" aria-label="Закрыть список серий"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div>
+        <button class="vp-ep-close" type="button" aria-label="Закрыть список серий"><svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#x"/></svg></button></div>
       <div class="vp-ep-list" role="list"></div>`;
-    shell.append(panel);
+    const backdrop = document.createElement('div');
+    backdrop.className = 'vp-ep-backdrop';
+    backdrop.onclick = (event) => {
+      event.stopPropagation();
+      closeFsEpisodes(true);
+    };
+    shell.append(backdrop, panel);
     panel.querySelector('.vp-ep-close').onclick = () => closeFsEpisodes(true);
     panel.addEventListener('click', (e) => {
       const row = e.target.closest('[data-eid]');
@@ -637,14 +673,14 @@ export function makePlayer(root, h) {
       h.layout?.onEpisodePick(+row.dataset.eid);
     });
     panel.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
       const rows = [...panel.querySelectorAll('[data-eid]')];
       if (!rows.length) return;
       const i = rows.indexOf(document.activeElement);
       let n = i;
       if (e.key === 'Home') n = 0;
       else if (e.key === 'End') n = rows.length - 1;
-      else n = Math.max(0, Math.min(rows.length - 1, (i < 0 ? -1 : i) + (e.key === 'ArrowDown' ? 1 : -1)));
+      else n = Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
       e.preventDefault();
       rows[n].focus({ preventScroll: false });
     });
@@ -659,13 +695,14 @@ export function makePlayer(root, h) {
     count.textContent = data.countLabel || '';
     list.innerHTML = data.items.map(({ id, label, title, current, seen, percent }) => `
       <a class="vp-ep-row${current ? ' is-current' : ''}${seen ? ' seen' : ''}" role="listitem" href="#watch-${data.aid}-${id}"
-        data-eid="${id}" aria-current="${current ? 'true' : 'false'}">
+        data-eid="${id}" aria-current="${current ? 'true' : 'false'}" title="${esc(title || '')}">
         <b>${esc(label)}</b>
-        <span>${esc(title || '')}${percent ? `<small>Просмотрено ${percent}%</small>` : ''}</span>
+        <span><span class="vp-ep-name${title?.length > 32 ? ' long-name' : ''}">${esc(title || '')}</span>${percent ? `<small>Просмотрено ${percent}%</small>` : ''}</span>
       </a>`).join('');
   }
   function openFsEpisodes(focus) {
     if (!fsIn()) return false;
+    closeMenu();
     if (!epPanel) epPanel = buildEpPanel();
     epPanelOpen = true;
     shell.classList.add('has-ep-panel');
@@ -899,8 +936,7 @@ export function makePlayer(root, h) {
     if (!a) return;
     const act = a.dataset.a;
     if (act === 'play') toggle();
-    else if (act === 'back') seekBy(-10);
-    else if (act === 'fwd') seekBy(10);
+    else if (act === 'back' || act === 'fwd') { seekBy(act === 'back' ? -10 : 10); wake(); }
     else if (act === 'next') h.next && h.next();
     else if (act === 'mute') { if (v.muted || v.volume === 0) setVol(P().vol || 1); else { v.muted = true; setP({ muted: true }); } }
     else if (act === 'cc') toggleSubs();
@@ -1047,16 +1083,16 @@ export function makePlayer(root, h) {
     const inPlayer = shell.contains(document.activeElement);
     switch (e.code) {
       case 'Space': case 'KeyK': toggle(); flash(v.paused ? 'Пауза' : 'Воспроизведение'); return true;
-      case 'ArrowLeft': seekBy(-5); flash('−5 с'); return true;
-      case 'ArrowRight': seekBy(5); flash('+5 с'); return true;
-      case 'KeyJ': seekBy(-10); flash('−10 с'); return true;
-      case 'KeyL': seekBy(10); flash('+10 с'); return true;
+      case 'ArrowLeft': return keySeek(-5);
+      case 'ArrowRight': return keySeek(5);
+      case 'KeyJ': return keySeek(-10);
+      case 'KeyL': return keySeek(10);
       case 'ArrowUp': if (!inPlayer && !fsEl()) return false; setVol((v.muted ? 0 : v.volume) + 0.05); flash(`Громкость ${Math.round(v.volume * 100)}%`); return true;
       case 'ArrowDown': if (!inPlayer && !fsEl()) return false; setVol((v.muted ? 0 : v.volume) - 0.05); flash(`Громкость ${Math.round(v.volume * 100)}%`); return true;
       case 'KeyM': btn('mute').click(); flash(v.muted ? 'Без звука' : 'Звук включён'); return true;
       case 'KeyF': fullscreen(); return true;
       case 'KeyC': toggleSubs(); return true;
-      case 'KeyS': if (!e.shiftKey) { seekBy(85); flash('+85 с'); return true; } return false;
+      case 'KeyS': return !e.shiftKey && keySeek(85);
       case 'Period': if (e.shiftKey) { v.playbackRate = Math.min(2, v.playbackRate + 0.25); flash(`Скорость ${v.playbackRate}×`); return true; } return false;
       case 'Comma': if (e.shiftKey) { v.playbackRate = Math.max(0.5, v.playbackRate - 0.25); flash(`Скорость ${v.playbackRate}×`); return true; } return false;
       case 'Escape':
@@ -1065,7 +1101,7 @@ export function makePlayer(root, h) {
         if (fsFallback) { exitFallback(); return true; }   // нативный fullscreen Escape гасит сам браузер
         return false;
       default:
-        if (/^Digit\d$/.test(e.code) && isFinite(v.duration)) { v.currentTime = v.duration * (+e.code.slice(5) / 10); return true; }
+        if (/^Digit\d$/.test(e.code) && isFinite(v.duration)) return keySeek(0, +e.code.slice(5) / 10);
         return false;
     }
   }
@@ -1123,6 +1159,7 @@ export function makePlayer(root, h) {
         Promise.resolve((document.exitFullscreen || document.webkitExitFullscreen).call(document)).catch(() => {});
       }
       cancelSurfaceMotion(menu);
+      endKeySeek();
       clearTimeout(idleT); clearTimeout(upT); clearTimeout(flashT);
       document.removeEventListener('fullscreenchange', onFs);
       document.removeEventListener('webkitfullscreenchange', onFs);
