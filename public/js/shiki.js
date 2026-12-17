@@ -268,6 +268,22 @@ export async function related(a) {
   return items.map((x) => ({ ...x, anime: cached(x.anime.id) || x.anime }));
 }
 
+// Хронология и карта используют один ответ, в том числе при одновременной загрузке.
+const franchises = new Map();
+export function franchise(id) {
+  if (franchises.has(id)) return franchises.get(id);
+  const request = rest(`/animes/${id}/franchise`).then(data => {
+    if (!Array.isArray(data?.nodes) || !Array.isArray(data.links)) throw new Error('Нет данных о франшизе');
+    return data;
+  }).catch(error => {
+    franchises.delete(id);
+    throw error;
+  });
+  if (franchises.size >= 24) franchises.delete(franchises.keys().next().value);
+  franchises.set(id, request);
+  return request;
+}
+
 // Хронология франшизы: все части по дате выхода. GraphQL `chronology`, при отсутствии — REST /franchise.
 const chronoCache = new Map();
 export async function chronology(a) {
@@ -276,7 +292,7 @@ export async function chronology(a) {
   if (Array.isArray(a.chronology)) list = a.chronology.map(norm);
   else {
     try {
-      const f = await rest(`/animes/${a.id}/franchise`);
+      const f = await franchise(a.id);
       const nodes = (f && f.nodes) || [];
       const items = await getAnimesByIds(nodes.map((n) => n.id));
       const date = new Map(nodes.map((n) => [+n.id, n.date]));

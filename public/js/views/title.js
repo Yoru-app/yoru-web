@@ -162,6 +162,7 @@ export async function renderTitle(id, host, paint, { onTabChange, onChronology, 
     if (!isCurrent()) return;
     tab = t;
     onTabChange(t);
+    if (t === 'franchise') return;
     $('#tPane').innerHTML = loadingBlock();
     tabs[t]();
   }

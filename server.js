@@ -185,7 +185,7 @@ const tmdbKey = () => ENV_TMDB || settings.tmdbKey || '';
 const allowedHosts = new Set([new URL(SITE).host, 'smotret-anime.org', 'smotret-anime.ru', 'smotret-anime.online', 'smotret-anime.app', 'anime-365.ru', 'anime365.ru']);
 const isShikiHost = (h) => /(^|\.)shikimori\.(io|one|me|org)$/i.test(h) || h === new URL(SHIKI).host;
 const isArtHost = (h) => /(^|\.)anilist\.co$/i.test(h) || /(^|\.)kitsu\.(app|io)$/i.test(h) || /(^|\.)tmdb\.org$/i.test(h) || h === new URL(TMDB_IMG).host;
-const imgHostAllowed = (h) => allowedHosts.has(h) || isShikiHost(h) || isArtHost(h);
+const imgHostAllowed = (h) => h === 'img.shikiimg.com' || allowedHosts.has(h) || isShikiHost(h) || isArtHost(h);
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json' };
 
@@ -2397,6 +2397,15 @@ const PUBLIC_FIELDS = new Set(('data id name russian english japanese title titl
 function publicMetadata(value, path) {
   if (Array.isArray(value)) return value.slice(0, 100).map((item) => publicMetadata(item, path));
   if (!value || typeof value !== 'object') return value;
+  if (/^\/api\/animes\/\d+\/franchise$/.test(path)) {
+    const { nodes, links } = value;
+    if (!Array.isArray(nodes) || !Array.isArray(links)) return null;
+    return {
+      nodes: nodes.map(({ id, date, name, image_url, year, kind, weight }) =>
+        ({ id, date, name, image_url, year, kind, weight })),
+      links: links.map(({ source_id, target_id, relation }) => ({ source_id, target_id, relation })),
+    };
+  }
   // Scoped public shapes for character screens: role cards and the character page.
   // Only these two paths widen the general filter; every other guest response stays on PUBLIC_FIELDS.
   if (/^\/api\/animes\/\d+\/roles$/.test(path)) return pickRole(value);

@@ -1,4 +1,5 @@
 <script setup>
+import FranchiseMap from './FranchiseMap.vue';
 import NotFound from './NotFound.vue';
 import { vActiveIndicator, vContentMotion } from './motion.js';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
@@ -36,7 +37,7 @@ const chronoMode = shallowRef(store.get('chronoMode', 'seasons_movies'));
 const chronoLayout = shallowRef(store.get('chronoLayout', 'horizontal'));
 let titleActions;
 const tabs = [
-  ['eps', 'Серии'], ['chrono', 'Хронология'], ['rel', 'Связанное'],
+  ['eps', 'Серии'], ['chrono', 'Хронология'], ['franchise', 'Франшиза'], ['rel', 'Связанное'],
   ['sim', 'Похожее'], ['chars', 'Персонажи'], ['media', 'Кадры и видео'],
 ];
 const anime = computed(() => screen.value?.anime);
@@ -235,7 +236,8 @@ onBeforeUnmount(() => {
             <span :class="{ 'layout-active': chronoLayout === 'vertical' }" aria-hidden="true">Вертикальный</span>
           </label>
         </div>
-        <div id="tPane" class="t-pane" :style="{ '--title-tab-shift': tabShift }" :class="{ 'chrono-vertical': !mobile && chronoLayout === 'vertical' }"><div class="loading"><span class="spin" aria-label="Загрузка"></span></div></div>
+        <FranchiseMap v-if="tab === 'franchise'" :key="anime.id" :anime="anime" />
+        <div v-show="tab !== 'franchise'" id="tPane" class="t-pane" :style="{ '--title-tab-shift': tabShift }" :class="{ 'chrono-vertical': !mobile && chronoLayout === 'vertical' }"><div class="loading"><span class="spin" aria-label="Загрузка"></span></div></div>
       </section>
     </template>
   </main>
