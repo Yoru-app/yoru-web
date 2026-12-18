@@ -18,8 +18,8 @@ const pages = ['home', 'catalog', 'schedule', 'library'];
     <PwaInstall v-if="guest" />
     <span v-if="!horizontal" class="spacer"></span>
     <ThemeToggle v-if="!horizontal && !compact" />
-    <a v-if="compact" class="nav-a mobile-profile" data-nav="profile" :href="account ? '#settings' : '/login'"
-      :aria-current="activePage === 'settings' ? 'page' : undefined" :aria-label="account ? 'Профиль' : 'Войти'">
+    <a v-if="compact" class="nav-a mobile-profile" data-nav="profile" :href="account ? '#profile' : '/login'"
+      :aria-current="['profile','settings'].includes(activePage) ? 'page' : undefined" :aria-label="account ? 'Профиль' : 'Войти'">
       <img v-if="account?.avatar" :src="imgSrc(account.avatar, state.shikiOrigin)" alt="">
       <svg v-else class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#user-round"/></svg>
       <span class="nav-l">{{ account ? 'Профиль' : 'Войти' }}</span>

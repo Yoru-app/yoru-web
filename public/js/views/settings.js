@@ -1,6 +1,6 @@
 // Настройки по разделам (#settings/<раздел>): аккаунт, главный экран, аниме, плеер, данные.
 import { $, $$, esc, store, state, toast, imgSrc, ICON, postJson, VIDEO_RU, mb, relTime } from '../core.js';
-import { refreshAuth, loggedIn, logout } from '../shiki.js';
+import { refreshAuth, loggedIn } from '../shiki.js';
 import { api365, token, lib } from '../api365.js';
 import { HOME_ROWS, HERO_SOURCES, ROW_MODES, rowMode, heroLook, homePrefs, dupRow, setRowVisible, orderedHomeRows, moveHomeRow } from './home.js';
 import { bindSelect, openModal } from '../ui.js';
@@ -74,18 +74,7 @@ const SECTION_HTML = {
     const cdn = store.get('cdnHost', '');
     const [vTitle, vText] = VIDEO_RU[me.video] || VIDEO_RU.direct;
     const capped = me.video !== 'direct' && me.dailyCapMB > 0;
-    const info = state.accountInfo || {};
-    const acc = info.account || {};
-    const shiki = info.shikimori;
-    const claim = info.claim;
     return `
-      <section class="set-card" id="yoruAccount">
-        <h2>Аккаунт Yoru</h2>
-        <p class="set-lead">Вы вошли через Shikimori. Видео и личные списки доступны после входа; пароль Shikimori вводится только на его сайте.</p>
-        <p class="status ok">Shikimori: <b>${esc(shiki?.nickname || me.nickname || '')}</b></p>
-        ${claim ? `<p class="set-note">${claim.conflict ? 'Обнаружен конфликт миграции: прежние записи сохранены без объединения.' : 'Прежние данные доступны по подтверждённому Shikimori ID без копирования.'}</p>` : ''}
-        <div class="set-actions"><button class="btn ghost small" type="button" id="yoruLogout">Выйти</button></div>
-      </section>
       <details class="set-card anime365-settings" id="set365">
         <summary><span><b>Anime365</b><small>${me.anime365 ? 'Токен сохранён' : me.sharedAnime365 ? 'Общий токен сервера' : 'Настроить доступ к видео'}</small></span><svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-down"/></svg></summary>
         <div class="anime365-settings-body">
@@ -259,7 +248,6 @@ const SECTION_HTML = {
 
 const SECTION_BIND = {
   account(refresh) {
-    on('#yoruLogout', 'onclick', logout);
     on('#saveToken', 'onclick', () => saveToken($('#setToken').value.trim(), refresh));
     on('#checkToken', 'onclick', () => checkToken(''));
     on('#delToken', 'onclick', async (e) => {

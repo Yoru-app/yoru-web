@@ -206,7 +206,7 @@ export function makePlayer(root, h) {
     mouseY = e.clientY;
     wake();
   });
-  shell.addEventListener('pointerleave', () => { if (!v.paused && !menuKind && !shell.classList.contains('key-seek')) shell.classList.add('idle'); });
+  shell.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !v.paused && !menuKind && !shell.classList.contains('key-seek')) shell.classList.add('idle'); });
   shell.addEventListener('focusin', wake);
 
   /* --- воспроизведение --- */
@@ -443,7 +443,7 @@ export function makePlayer(root, h) {
       wake();
       return;
     }
-    if (side === 'c') { toggle(); lastTap = { t: 0, side: '' }; wake(); return; }
+    if (side === 'c') { if (!shell.classList.contains('idle')) toggle(); lastTap = { t: 0, side: '' }; wake(); return; }
     lastTap = { t: now, side };
     // Касание по краю без пары на двойное: не прячем контролы, а показываем их сразу.
     wake();
@@ -874,7 +874,7 @@ export function makePlayer(root, h) {
       <h4>Скорость</h4>${seg('rate', [[0.75, '0.75×'], [1, '1×'], [1.25, '1.25×'], [1.5, '1.5×'], [2, '2×']], p.rate)}
       <h4>Размер субтитров</h4>${seg('ss', [[0.8, 'Мелкий'], [1, 'Обычный'], [1.25, 'Крупный']], p.subSize)}
       <label class="vp-mi vp-switch"><i></i><span>Следующая серия автоматически</span><input class="toggle" type="checkbox" data-vp="auto" ${store.get('autoNext', true) ? 'checked' : ''}></label>
-      ${isTouch ? `<p class="vp-keys">Касание по центру — пауза, двойное касание слева или справа — ±10 с, свайп вверх или вниз${volumeWritable ? ' — громкость' : ' — регулировка громкости кнопками устройства'}.</p>`
+      ${isTouch ? `<p class="vp-keys">Касание — показать управление, при открытом управлении по центру — пауза, двойное касание слева или справа — ±10 с, свайп вверх или вниз${volumeWritable ? ' — громкость' : ' — регулировка громкости кнопками устройства'}.</p>`
         : '<p class="vp-keys"><kbd>Пробел</kbd> пауза, <kbd>←</kbd> <kbd>→</kbd> 5 с, <kbd>J</kbd> <kbd>L</kbd> 10 с, <kbd>S</kbd> +85 с, <kbd>C</kbd> субтитры, <kbd>M</kbd> звук, <kbd>F</kbd> полный экран, <kbd>Shift</kbd>+<kbd>N</kbd> следующая серия</p>'}
       ${!volumeWritable ? '<p class="vp-keys">Громкость в этом браузере (iOS) меняют только аппаратные кнопки устройства. Кнопка звука в плеере по-прежнему выключает и включает его.</p>' : ''}`;
   }

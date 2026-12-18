@@ -62,9 +62,9 @@ onBeforeUnmount(() => { mounted = false; sequence++; });
 <template>
   <div v-content-motion ref="panel" class="settings settings-panel" :aria-busy="busy" @click="retry">
     <template v-if="section === 'account'">
-      <YoruDevices ref="devices" :logged-in="loggedIn" @revoked="onDeviceRevoked" />
-      <YoruDashboard ref="dashboard" />
       <ShikimoriDashboard />
+      <YoruDashboard ref="dashboard" />
+      <YoruDevices ref="devices" :logged-in="loggedIn" @revoked="onDeviceRevoked" />
     </template>
     <template v-if="section === 'appearance'">
       <ThemePicker />

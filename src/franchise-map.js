@@ -5,7 +5,7 @@ const relations = {
   other: 'Другая связь', full_story: 'Полная история',
 };
 const reverse = { prequel: 'sequel', parent_story: 'side_story' };
-const column = 174, row = 220;
+const column = 174, row = 244;
 
 // Раскладываем по дате только для вычисления позиций. Направление берём из API.
 export function layoutFranchise(data) {
@@ -36,6 +36,7 @@ export function layoutFranchise(data) {
     if (main) a.main = b.main = true;
   }
   const nodes = [...byId.values()].sort((a,b) => (+a.date || Infinity) - (+b.date || Infinity) || a.id - b.id);
+  nodes.forEach((node, i) => { node.order = i + 1; });
   const levels = [];
   for (const node of nodes) {
     const level = levels[node.rank] ||= [];
@@ -53,15 +54,20 @@ export function layoutFranchise(data) {
       node.y = 28 + j * row;
     });
   });
-  for (const edge of edges) {
-    const { a, b } = edge;
-    const sign = a.x < b.x ? 1 : -1;
-    const x = a.x + 54 + sign * 59, end = b.x + 54 - sign * 63;
-    const y = a.y + 75, dest = b.y + 75;
-    const m = (x + end) / 2;
-    edge.path = Math.abs(b.rank - a.rank) === 1
-      ? `M${x} ${y} H${m} V${dest} H${end}`
-      : `M${x} ${y} h${sign * 20} V${Math.min(a.y,b.y) - 16} H${end - sign * 20} V${dest} H${end}`;
-  }
   return { nodes, edges, width: levels.length * column + 2, height };
+}
+
+export function edgePath({ a, b }) {
+  if (Math.abs(a.x - b.x) < 120 && Math.abs(a.y - b.y) > 200) {
+    const down = b.y > a.y;
+    const start = a.y + (down ? 217 : -6), end = b.y + (down ? -10 : 220);
+    return `M${a.x + 54} ${start} V${(start + end)/2} H${b.x + 54} V${end}`;
+  }
+  const sign = a.x < b.x ? 1 : -1;
+  const x = a.x + 54 + sign * 59, end = b.x + 54 - sign * 63;
+  const y = a.y + 75, dest = b.y + 75;
+  const m = (x + end) / 2;
+  return Math.abs(b.x - a.x) < column * 1.5
+    ? `M${x} ${y} H${m} V${dest} H${end}`
+    : `M${x} ${y} h${sign * 20} V${Math.min(a.y,b.y) - 16} H${end - sign * 20} V${dest} H${end}`;
 }

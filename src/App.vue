@@ -1,6 +1,6 @@
 <script setup>
 import NotFound from './NotFound.vue';
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import BrandLogo from './BrandLogo.vue';
 import AppNavigation from './AppNavigation.vue';
 import NavItem from './NavItem.vue';
@@ -47,6 +47,7 @@ const sideNavigation = useTemplateRef('sideNavigation');
 const coverRoute = shallowRef(null);
 const nativePages = {
   home: HomePage, catalog: CatalogPage, schedule: SchedulePage, library: LibraryPage,
+  profile: defineAsyncComponent(() => import('./ProfilePage.vue')),
   settings: SettingsPage, notifications: NotificationsPage, watch: WatchPage, anime: TitlePage, character: CharacterPage,
   row: RowPage, cont: ContinuePage,
 };
@@ -334,15 +335,15 @@ onUnmounted(() => {
       <NavItem v-if="horizontal" name="settings" :active="route.name === 'settings'" horizontal />
       <NavItem v-if="compactMenu" name="notifications" :active="activePage === 'notifications'" :unread="unread" />
       <ThemeToggle v-if="horizontal || compactMenu" horizontal />
-      <a v-if="!compactMenu" id="me" class="me" :class="{ guest: !account }" :href="account ? '#settings' : '/login'"
-        :aria-label="account?.nickname || 'Войти в Yoru'" :title="account ? 'Аккаунт' : 'Войти в Yoru'">
+      <a v-if="!compactMenu" id="me" class="me" :class="{ guest: !account }" :href="account ? '#profile' : '/login'"
+        :aria-label="account?.nickname || 'Войти в Yoru'" :title="account ? 'Профиль' : 'Войти в Yoru'">
         <img v-if="account?.avatar" :src="imgSrc(account.avatar, state.shikiOrigin)" alt="">
         <span v-else-if="account" class="me-initial" aria-hidden="true">{{ account.nickname?.trim().charAt(0).toUpperCase() || 'Y' }}</span>
         <span>{{ account?.nickname || 'Войти' }}</span>
       </a>
     </header>
     <Transition name="route-shift" mode="out-in" @before-leave="leaveView" @before-enter="prepareView" @enter="enterView">
-      <section v-if="ready && state.guest && ['watch', 'library', 'cont', 'notifications', 'settings'].includes(route.name)" id="view" class="section">
+      <section v-if="ready && state.guest && ['watch', 'library', 'cont', 'notifications', 'profile', 'settings'].includes(route.name)" id="view" class="section">
         <h1>Войдите через Shikimori</h1>
         <p>Гостю доступны главная, каталог и страницы тайтлов. Для видео, списков и синхронизации нужен вход.</p>
         <a class="btn primary" href="/login">Войти через Shikimori</a>

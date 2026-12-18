@@ -1,10 +1,11 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, shallowRef, useId } from 'vue';
+import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue';
 import { imgSrc, relTime, state } from '../public/js/core.js';
 import { hasScope, loadRates, loggedIn, logout, rates, rest } from '../public/js/shiki.js';
 import ShikimoriActivity from './ShikimoriActivity.vue';
 import ShikimoriStats from './ShikimoriStats.vue';
 
+const props = defineProps({ detailed: Boolean });
 const account = state.auth.user || state.me || {};
 const connected = loggedIn();
 const yoruAccount = Boolean(state.me?.account?.login);
@@ -16,11 +17,8 @@ const profileError = shallowRef('');
 const listError = shallowRef('');
 const loading = shallowRef(connected);
 const profileLoading = shallowRef(connected);
-const expanded = shallowRef(false);
-const detailsId = useId();
 const age = new Intl.NumberFormat('ru-RU', { style: 'unit', unit: 'year', unitDisplay: 'long' });
 let active = true;
-let listRequested = false;
 
 const nickname = computed(() => profile.value.nickname || account.nickname || '');
 const activity = computed(() => {
@@ -61,7 +59,6 @@ async function refreshProfile() {
 
 async function refreshList(force = false) {
   if (!connected) return;
-  listRequested = true;
   loading.value = true;
   listError.value = '';
   try {
@@ -74,11 +71,6 @@ async function refreshList(force = false) {
   }
 }
 
-function toggleStatistics() {
-  expanded.value = !expanded.value;
-  if (expanded.value && !listRequested) refreshList();
-}
-
 function retry() {
   if (profileError.value) refreshProfile();
   if (listError.value) refreshList(true);
@@ -87,6 +79,7 @@ function retry() {
 onMounted(() => {
   window.addEventListener('yoru:rates', updateRates);
   refreshProfile();
+  if (props.detailed) refreshList();
 });
 onBeforeUnmount(() => {
   active = false;
@@ -102,6 +95,7 @@ onBeforeUnmount(() => {
           alt="" width="68" height="68" @error="avatarFailed = true">
         <span v-else class="shiki-avatar shiki-avatar-fallback" aria-hidden="true">{{ nickname.slice(0, 1) || 'S' }}</span>
         <div>
+          <small v-if="!detailed">Аккаунт Shikimori</small>
           <h2>{{ nickname || 'Аккаунт Shikimori' }}</h2>
           <p class="shiki-connection">
             <i :class="{ 'is-connected': connected }" aria-hidden="true"></i>
@@ -117,16 +111,12 @@ onBeforeUnmount(() => {
           <svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#square-arrow-up-right"/></svg>
         </a>
       </div>
-      <button class="btn ghost small shiki-disclosure" type="button" :aria-expanded="expanded"
-        :aria-controls="detailsId" @click="toggleStatistics">
-        {{ expanded ? 'Свернуть статистику' : 'Статистика Shikimori' }}
-        <svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-down"/></svg>
-      </button>
+      <a v-if="!detailed" class="btn ghost small shiki-disclosure" href="#profile">Открыть профиль
+        <svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-right"/></svg>
+      </a>
     </header>
 
-    <div :id="detailsId">
-    <Transition name="panel-shift">
-    <div v-if="expanded" class="shiki-board-details">
+    <div v-if="detailed" class="shiki-board-details">
     <ShikimoriStats v-if="entries" :entries="entries" />
     <div v-else-if="loading && !listError" class="shiki-grid shiki-skeleton" role="status">
       <span class="sr">Загружаем статистику Shikimori</span>
@@ -162,8 +152,6 @@ onBeforeUnmount(() => {
       <span v-if="connected && !hasScope('messages')">Уведомления Yoru собираются по списку Shikimori.</span>
     </footer>
     </div>
-    </Transition>
-    </div>
   </section>
 </template>
 
@@ -173,7 +161,6 @@ onBeforeUnmount(() => {
 .shiki-board > div:empty { display: none; }
 .shiki-board-details { display: grid; gap: var(--board-gap); }
 .shiki-disclosure { grid-column: 1 / -1; justify-self: start; gap: 8px; min-height: 36px; }
-.shiki-disclosure svg { width: 16px; height: 16px; transition: transform .2s ease; }
-.shiki-disclosure[aria-expanded="true"] svg { transform: rotate(180deg); }
-@media (prefers-reduced-motion: reduce) { .shiki-disclosure svg { transition: none; } }
+.shiki-disclosure svg { width:16px; height:16px; }
+.shiki-identity small { color:var(--board-muted); }
 </style>
