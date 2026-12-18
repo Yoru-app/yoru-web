@@ -1,4 +1,5 @@
 <script setup>
+import metadata from './achievement-groups.js';
 import PolarChart from './bklit/PolarChart.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { imgSrc, state } from '../public/js/core.js';
@@ -20,12 +21,28 @@ const labels = {
 };
 const favourites = ref(null);
 const awards = ref(null);
+const sections = { common:'Общие', genre:'Жанровые', franchise:'Франшизы', author:'Авторы' };
+const section = ref('common');
 const query = ref('');
+const bySection = computed(() => {
+  const groups = Object.fromEntries(Object.keys(sections).map(k => [k, []]));
+  for (const award of awards.value || []) {
+    const key = metadata[award.neko_id]?.group || 'common';
+    groups[key].push(award);
+  }
+  return groups;
+});
+function switchSection(key) {
+  section.value = key;
+  query.value = '';
+  page.value = 0;
+  picked.value = null;
+}
 const page = ref(0);
 const picked = ref(null);
 const colors = ['#e9bb71','#81c9ae','#90b7e5','#bd9edb','#ef978b','#76c9d1','#cad486'];
-const matches = computed(() => (awards.value || []).filter(a =>
-  badgeTitle(a).toLowerCase().includes(query.value.trim().toLowerCase())));
+const matches = computed(() => bySection.value[section.value].filter(a =>
+  (badgeTitle(a) + ' ' + a.neko_id.replaceAll('_',' ')).toLowerCase().includes(query.value.trim().toLowerCase())));
 const pages = computed(() => Math.ceil(matches.value.length / colors.length));
 const rings = computed(() => matches.value.slice(page.value*colors.length,(page.value+1)*colors.length)
   .map((a,i) => ({key:a.neko_id, label:badgeTitle(a), color:colors[i], value:a.progress, max:100})));
@@ -66,7 +83,7 @@ function poster(item) {
   return typeof url === 'string' && url ? imgSrc(url, state.shikiOrigin) : placeholder;
 }
 function badgeTitle(a) {
-  return a.title_ru || a.name || labels[a.neko_id] || a.neko_id.replaceAll('_',' ').replace(/^./, c => c.toUpperCase());
+  return a.title_ru || a.name || metadata[a.neko_id]?.name || labels[a.neko_id] || a.neko_id.replaceAll('_',' ').replace(/^./, c => c.toUpperCase());
 }
 onMounted(() => { load('favourites'); load('awards'); });
 </script>
@@ -97,6 +114,10 @@ onMounted(() => { load('favourites'); load('awards'); });
     <p v-else-if="!awards" role="status">Загружаем достижения…</p>
     <p v-else-if="!awards.length">Пока нет достижений Shikimori.</p>
     <div v-else class="awards">
+      <div class="award-tabs" role="group" aria-label="Категории достижений">
+        <button v-for="(label,key) in sections" :key="key" type="button" :aria-pressed="section===key"
+          @click="switchSection(key)">{{ label }} <span>{{ bySection[key].length }}</span></button>
+      </div>
       <div class="award-nav">
         <input v-model="query" class="input" type="search" aria-label="Поиск достижений" placeholder="Найти достижение">
         <div v-if="pages>1">
@@ -107,7 +128,7 @@ onMounted(() => { load('favourites'); load('awards'); });
       </div>
       <PolarChart v-if="rings.length" rings :items="rings" caption="Прогресс" :selected="picked ?? rings[0].key"
         @select="picked=$event" />
-      <p v-else>Достижений с таким названием нет.</p>
+      <p v-else>{{ query ? 'Достижений с таким названием нет.' : 'В этой категории пока нет достижений.' }}</p>
     </div>
   </section>
 </template>
@@ -131,4 +152,10 @@ img { display:block; width:100%; aspect-ratio:2/3; object-fit:cover; border-radi
 .award-nav button { font-size:20px; }
 .award-nav button:disabled { opacity:.4; }
 .awards :deep(.legend) { flex-basis:min(100%,285px); }
+.award-tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:18px; border-bottom:1px solid var(--line); padding-bottom:14px; }
+.award-tabs button { padding:0 14px; border-radius:24px; font-weight:600; }
+.award-tabs button[aria-pressed=false] { color:var(--muted); }
+.award-tabs button[aria-pressed=false]:is(:hover,:focus-visible) { background:var(--night-3); color:var(--text); }
+.award-tabs span { margin-left:5px; font-size:12px; opacity:.8; }
+@media(max-width:580px){ .award-tabs { display:grid; grid-template-columns:1fr 1fr; } .award-tabs button { font-size:13px; padding:0 5px; } }
 </style>
