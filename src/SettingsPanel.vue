@@ -5,7 +5,6 @@ import { prepareSettings, sectionHTML, bindSettings } from '../public/js/views/s
 import { state } from '../public/js/core.js';
 import { errorBlock } from '../public/js/core.js';
 import ThemePicker from './ThemePicker.vue';
-import YoruDashboard from './YoruDashboard.vue';
 import YoruDevices from './YoruDevices.vue';
 import PwaInstall from './PwaInstall.vue';
 
@@ -16,7 +15,6 @@ const error = shallowRef(null);
 const busy = shallowRef(false);
 const panel = ref(null);
 const devices = ref(null);
-const dashboard = ref(null);
 const loggedIn = ref(false);
 let sequence = 0;
 let mounted = true;
@@ -48,9 +46,6 @@ function retry(event) {
   if (event.target.closest('[data-retry-route]')) refresh();
 }
 
-function onDeviceRevoked() {
-  dashboard.value?.reload();
-}
 
 onMounted(() => {
   bindSettings(props.section, refresh);
@@ -63,8 +58,7 @@ onBeforeUnmount(() => { mounted = false; sequence++; });
   <div v-content-motion ref="panel" class="settings settings-panel" :aria-busy="busy" @click="retry">
     <template v-if="section === 'account'">
       <ShikimoriDashboard />
-      <YoruDashboard ref="dashboard" />
-      <YoruDevices ref="devices" :logged-in="loggedIn" @revoked="onDeviceRevoked" />
+      <YoruDevices ref="devices" :logged-in="loggedIn" />
     </template>
     <template v-if="section === 'appearance'">
       <ThemePicker />

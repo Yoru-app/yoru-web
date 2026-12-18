@@ -1,0 +1,1 @@
+Vue adaptations of Bklit UI Pie, Ring, Bar, Area and Heatmap charts. Original TypeScript geometry and label modules from https://bklit.com/r/{pie-chart,bar-chart,area-chart,heatmap-chart}.json. See LICENSE.

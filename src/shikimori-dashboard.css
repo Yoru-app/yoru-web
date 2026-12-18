@@ -188,85 +188,6 @@
 }
 
 .shiki-ratings { display: flex; flex-direction: column; }
-.shiki-plot {
-  --axis-width: 4ch;
-  display: grid;
-  position: relative;
-  grid-template-columns: var(--axis-width) minmax(0, 1fr);
-  margin-top: 9px;
-}
-.shiki-axis, .shiki-guide {
-  height: var(--plot-height);
-  grid-row: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  pointer-events: none;
-}
-.shiki-axis { grid-column: 1; align-items: start; font-size: .75rem; color: var(--board-muted); line-height: 1; }
-.shiki-axis span:first-child { translate: 0 -50%; }
-.shiki-axis span:last-child { translate: 0 50%; }
-.shiki-guide { grid-column: 2; }
-.shiki-guide i { border-top: 1px dashed var(--board-line); }
-.shiki-mobile-scale { display: none; }
-.shiki-bars { grid-area: 1 / 2; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); }
-.shiki-bar {
-  position: relative;
-  display: grid;
-  grid-template-rows: var(--plot-height) 30px;
-  justify-items: center;
-  align-items: end;
-  min-width: 0;
-  border-radius: 5px;
-  font-size: .8125rem;
-  color: var(--board-muted);
-}
-.shiki-bar-track { display: block; height: 100%; width: 63%; max-width: 28px; }
-.shiki-bar-track i {
-  display: block;
-  height: 100%;
-  background: var(--board-bar);
-  border-radius: 3px 3px 0 0;
-  transform: scaleY(var(--level));
-  transform-origin: center bottom;
-}
-.shiki-bar:is(:focus-visible, [aria-pressed="true"]) { color: var(--board-ink); background: var(--board-track); }
-.shiki-bar:is(:focus-visible, [aria-pressed="true"]) i { background: var(--board-accent); }
-.shiki-bar:disabled { cursor: default; }
-.shiki-plot-empty {
-  position: absolute;
-  inset: 0 0 30px 0;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 8px;
-  padding: 12px;
-  text-align: center;
-  font-size: .875rem;
-}
-.shiki-plot.is-empty :is(.shiki-axis, .shiki-bars, .shiki-guide) { visibility: hidden; }
-.shiki-plot.is-empty { background: var(--board-track); border-radius: 8px; }
-.shiki-plot-empty :is(a, button) {
-  color: var(--board-accent);
-  min-height: 34px;
-  align-content: center;
-  text-decoration: underline;
-  text-underline-offset: .22em;
-}
-.shiki-score-detail {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: center;
-  gap: 3px 10px;
-  min-height: 42px;
-  margin-top: auto;
-  padding-top: 8px;
-  border-top: 1px solid var(--board-line);
-  color: var(--board-muted);
-  font-size: .8125rem;
-}
-.shiki-score-detail strong { color: var(--board-accent); }
-
 .shiki-feedback, .shiki-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
 .shiki-feedback p { margin: 0; color: var(--board-muted); font-size: .875rem; overflow-wrap: anywhere; }
 .shiki-feedback strong { color: var(--board-ink); }
@@ -293,14 +214,13 @@
 
 @media (hover: hover) {
   .shiki-action:not(:disabled):hover { color: var(--board-ink); background: var(--board-track); }
-  .shiki-status-option:not([aria-pressed="true"]):hover, .shiki-bar:not(:disabled):hover { color: var(--board-ink); background: var(--board-track); }
+  .shiki-status-option:not([aria-pressed="true"]):hover { color: var(--board-ink); background: var(--board-track); }
   .shiki-profile-link:hover, .shiki-footer a:hover { text-decoration: underline; }
 }
 .shiki-action:not(:disabled):active { transform: scale(.98); }
 
 @container shiki-board (max-width: 620px) {
   .shiki-grid { --status-row-height: 44px; --plot-height: 142px; grid-template-columns: minmax(0, 1fr); }
-  .shiki-score-detail { min-height: 36px; }
   .shiki-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .shiki-metrics > div:nth-child(odd) { border-inline-start: 0; }
   .shiki-metrics > div:nth-child(n+3) { border-top: 1px solid var(--board-line); }
@@ -315,9 +235,6 @@
 }
 @container shiki-board (max-width: 335px) {
   .shiki-ratings { padding-inline: 12px; }
-  .shiki-plot { --axis-width: 0px; margin-top: 24px; }
-  .shiki-axis { display: none; }
-  .shiki-mobile-scale { display: block; position: absolute; inset: -20px auto auto 0; font-size: .75rem; color: var(--board-muted); }
 }
 @media (prefers-reduced-motion: reduce) {
   .shiki-board :is(button, a) { transition: none; }

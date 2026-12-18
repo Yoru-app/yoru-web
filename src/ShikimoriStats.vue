@@ -1,4 +1,7 @@
 <script setup>
+import PolarChart from './bklit/PolarChart.vue';
+import ChartSwitch from './bklit/ChartSwitch.vue';
+import SeriesChart from './bklit/SeriesChart.vue';
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue';
 import { gsap } from 'gsap';
 import { getAnimeDurations, LIST_STATUS } from '../public/js/shiki.js';
@@ -13,8 +16,8 @@ const scoreLabels = Array.from({ length: 10 }, (_, index) => index + 1);
 
 const root = shallowRef(null);
 const filter = shallowRef('all');
-const hoverScore = shallowRef(null);
-const focusedScore = shallowRef(null);
+const listMode = shallowRef('list');
+const scoreMode = shallowRef('bar');
 const pinnedScore = shallowRef(null);
 const durations = shallowRef(new Map());
 let motion;
@@ -74,21 +77,26 @@ const metrics = computed(() => [
     ? Math.round(selection.value.minutes / 60)
     : null],
 ]);
-const axisMax = computed(() => Math.max(2, Math.ceil(Math.max(...selection.value.scores) / 2) * 2));
-const scoreInView = computed(() => hoverScore.value ?? focusedScore.value ?? pinnedScore.value);
-const scoreCount = (score) => selection.value.scores[score - 1];
-const scoreShare = (score) => percent.format(selection.value.rated ? scoreCount(score) / selection.value.rated : 0);
-const scoreLabel = (score) => `Оценка ${score} из 10. Тайтлов: ${format(scoreCount(score))}, ${scoreShare(score)} от всех оценённых`;
+const statusItems = computed(() => LIST_STATUS.map(([key,label]) => ({
+  key, label, value: groups.value[key].total, color:'var(--status-' + key.replace('_','-') + ')',
+})));
+const colors = ['#e17b89','#ea8c81','#ea986e','#eda966','#efbb74','#e9ca76','#bacc84','#82cda3','#60bfb2','#7fb9db'];
+const scores = computed(() => scoreLabels.map(score => {
+  const value = selection.value.scores[score-1];
+  const share = percent.format(value / (selection.value.rated || 1));
+  return { key:score, label:score + ' / 10', tickLabel:score, value, color:colors[score-1],
+    detail:'Оценка ' + score + ' · Тайтлов: ' + format(value) + ' (' + share + ')' };
+}));
 
 function selectStatus(key) {
   if (filter.value === key) return;
   filter.value = key;
-  hoverScore.value = focusedScore.value = pinnedScore.value = null;
+  pinnedScore.value = null;
 }
 
 function resetStatus() {
   selectStatus('all');
-  root.value.querySelector('[data-status="all"]').focus();
+  root.value.querySelector('[data-status="all"]')?.focus();
 }
 
 function pinScore(score) {
@@ -99,14 +107,12 @@ onMounted(() => {
   const board = root.value;
   const numbers = [...board.querySelectorAll('[data-counter]')];
   const statusBars = [...board.querySelectorAll('[data-status-bar]')];
-  const scoreBars = [...board.querySelectorAll('[data-score-bar]')];
   const readout = board.querySelector('.shiki-rating-context');
   motion = gsap.matchMedia();
   motion.add('(prefers-reduced-motion: no-preference)', () => {
     let timeline;
     const counters = numbers.map(() => ({ value: 0 }));
     gsap.set(statusBars, { scaleX: 0 });
-    gsap.set(scoreBars, { scaleY: 0 });
 
     const stop = watch(metrics, () => {
       timeline?.kill();
@@ -121,14 +127,13 @@ onMounted(() => {
       timeline = gsap.timeline({ defaults: { duration: 0.4, ease: 'power3.out' } })
         .to(counters, { value: (index) => targets[index] ?? 0, onUpdate: updateCounters }, 0)
         .to(statusBars, { scaleX: (_, bar) => Number(bar.dataset.statusBar) }, 0)
-        .to(scoreBars, { scaleY: (_, bar) => Number(bar.dataset.scoreBar) }, 0.035)
         .fromTo(readout, { opacity: 0.64, y: 3 }, { opacity: 1, y: 0, duration: 0.22, clearProps: 'opacity,transform' }, 0);
     }, { immediate: true, flush: 'post' });
 
     return () => {
       stop();
       timeline?.kill();
-      gsap.set([...statusBars, ...scoreBars], { clearProps: 'transform' });
+      gsap.set(statusBars, { clearProps: 'transform' });
       gsap.set(readout, { clearProps: 'opacity,transform' });
       numbers.forEach((element, index) => { element.textContent = format(metrics.value[index][1], index); });
     };
@@ -154,7 +159,11 @@ onBeforeUnmount(() => motion?.revert());
     <section class="shiki-tile shiki-statuses" aria-labelledby="shiki-status-heading">
       <h3 id="shiki-status-heading">Мой список</h3>
       <p>Статус фильтрует показатели и оценки.</p>
-      <div class="shiki-status-options" role="group" aria-label="Фильтр по статусу">
+      <ChartSwitch v-model="listMode" name="Мой список" :options="[['list','Список'],['pie','Круговая']]" />
+      <PolarChart v-if="listMode==='pie' && total" :items="statusItems" :total="total" :selected="filter"
+        @select="selectStatus(filter===$event?'all':$event)" />
+      <button v-if="listMode==='pie' && filter!=='all'" class="shiki-action" @click="resetStatus">Весь список</button>
+      <div v-show="listMode==='list' || !total" class="shiki-status-options" role="group" aria-label="Фильтр по статусу">
         <button v-for="[key, label] in statuses" :key="key" type="button" class="shiki-status-option"
           :data-status="key" :aria-pressed="filter === key" @click="selectStatus(key)">
           <span class="shiki-status-label"><i class="shiki-status-dot" aria-hidden="true"></i>{{ label }}</span>
@@ -173,37 +182,20 @@ onBeforeUnmount(() => motion?.revert());
         {{ selectionLabel }} <span aria-hidden="true">·</span> Оценено {{ format(selection.rated) }} из {{ format(selection.total) }}
       </p>
       <p class="sr" role="status">{{ selectionLabel }}. Оценено {{ format(selection.rated) }} из {{ format(selection.total) }}.</p>
-      <div class="shiki-plot" :class="{ 'is-empty': !selection.rated }" @keydown.esc="pinnedScore = null">
-        <span v-if="selection.rated" class="shiki-mobile-scale" aria-hidden="true">Шкала: 0–{{ format(axisMax) }}</span>
-        <div class="shiki-axis" aria-hidden="true">
-          <span>{{ format(axisMax) }}</span><span>{{ format(axisMax / 2) }}</span><span>0</span>
-        </div>
-        <div class="shiki-guide" aria-hidden="true"><i></i><i></i><i></i></div>
-        <div class="shiki-bars" role="group" aria-label="Распределение оценок от 1 до 10">
-          <button v-for="score in scoreLabels" :key="score" type="button" class="shiki-bar"
-            :aria-label="scoreLabel(score)" :aria-pressed="pinnedScore === score" :disabled="!selection.rated"
-            @pointerenter="hoverScore = score" @pointerleave="hoverScore = null"
-            @focus="focusedScore = score" @blur="focusedScore = null" @click="pinScore(score)">
-            <span class="shiki-bar-track" aria-hidden="true">
-              <i :data-score-bar="scoreCount(score) / axisMax" :style="{ '--level': scoreCount(score) / axisMax }"></i>
-            </span>
-            <span class="rating-value" aria-hidden="true">{{ score }}</span>
-          </button>
-        </div>
-        <div v-if="!selection.rated" class="shiki-plot-empty">
-          <strong>{{ !total ? 'Список пока пуст' : 'В этой выборке нет оценок' }}</strong>
-          <a v-if="!total" href="#catalog">Перейти в каталог</a>
-          <button v-else-if="filter !== 'all'" type="button" @click="resetStatus">Показать весь список</button>
-          <a v-else href="#library">Открыть мой список</a>
-        </div>
+      <ChartSwitch v-model="scoreMode" name="Ваши оценки" :options="[['bar','Столбцы'],['pie','Круговая']]" />
+      <div v-if="!selection.rated" class="empty-ratings">
+        <p>{{ total ? 'В этой выборке нет оценок' : 'Список пока пуст' }}</p>
+        <a v-if="!total" href="#catalog">Перейти в каталог</a>
+        <button v-else-if="filter !== 'all'" @click="resetStatus">Показать весь список</button>
+        <a v-else href="#library">Открыть мой список</a>
       </div>
-      <div class="shiki-score-detail" aria-hidden="true">
-        <template v-if="selection.rated && scoreInView != null">
-          <strong class="rating-value">{{ scoreInView }} / 10</strong>
-          <span>Тайтлов: {{ format(scoreCount(scoreInView)) }} · {{ scoreShare(scoreInView) }}</span>
-        </template>
-        <span v-else-if="selection.rated">Тайтлы по оценкам</span>
-      </div>
+      <SeriesChart v-else-if="scoreMode==='bar'" mode="bar" :items="scores" label="Ваши оценки" />
+      <PolarChart v-else :items="scores" :total="selection.rated" :selected="pinnedScore" @select="pinScore" />
     </section>
   </div>
 </template>
+
+<style scoped>
+.empty-ratings { margin:auto; text-align:center; }
+.empty-ratings :is(button,a) { color:var(--accent-text); }
+</style>

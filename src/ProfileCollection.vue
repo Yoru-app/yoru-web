@@ -1,4 +1,5 @@
 <script setup>
+import PolarChart from './bklit/PolarChart.vue';
 import { computed, onMounted, ref } from 'vue';
 import { imgSrc, state } from '../public/js/core.js';
 import { rest } from '../public/js/shiki.js';
@@ -19,6 +20,18 @@ const labels = {
 };
 const favourites = ref(null);
 const awards = ref(null);
+const groupKey = ref(null);
+const earned = computed(() => awards.value?.filter(a => a.level > 0).length || 0);
+const rings = computed(() => [
+  ['high','Уровень 3 и выше','#e9bb71', a => a.level >= 3],
+  ['middle','Уровень 2','#81c9ae', a => +a.level === 2],
+  ['first','Уровень 1','#90b7e5', a => +a.level === 1],
+  ['pending','В процессе','#bd9edb', a => +a.level === 0],
+].map(([key,label,color,match]) => {
+  const members = awards.value.filter(match);
+  return {key,label,color,members,value:members.length,max:awards.value.length};
+}).filter(d => d.value));
+const current = computed(() => rings.value.find(d => d.key === groupKey.value));
 const selected = ref('');
 const groups = computed(() => Object.keys(favourites.value || {}).filter(k => favourites.value[k]?.length));
 const group = computed(() => selected.value || groups.value[0]);
@@ -84,12 +97,13 @@ onMounted(() => { load('favourites'); load('awards'); });
     <p v-else-if="!awards" role="status">Загружаем достижения…</p>
     <p v-else-if="!awards.length">Пока нет достижений Shikimori.</p>
     <div v-else class="awards">
-      <article v-for="a in awards" :key="a.neko_id">
-        <svg class="yl" aria-hidden="true"><use href="/yoru-icons.svg#star"/></svg>
-        <div><b>{{ badgeTitle(a) }}</b>
+      <PolarChart rings :items="rings" :total="earned" caption="Получено" :selected="groupKey"
+        @select="groupKey = groupKey === $event ? null : $event" />
+      <ul v-if="current" :aria-label="current.label">
+        <li v-for="a in current.members" :key="a.neko_id">{{ badgeTitle(a) }}
           <small>{{ +a.level ? 'Уровень ' + a.level : 'В процессе' }}<template v-if="a.progress > 0"> · {{ a.progress }}%</template></small>
-        </div>
-      </article>
+        </li>
+      </ul>
     </div>
   </section>
 </template>
@@ -101,11 +115,13 @@ p,small { color:var(--muted); }
 p button,.posters a:is(:hover,:focus-visible),svg { color:var(--accent-text); }
 .groups { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
 [aria-pressed=true] { background:var(--lantern); color:var(--lantern-ink); }
-.posters,.awards { display:grid; gap:16px; grid-template-columns:repeat(auto-fill,minmax(min(126px,44%),1fr)); }
+.posters { display:grid; gap:16px; grid-template-columns:repeat(auto-fill,minmax(min(126px,44%),1fr)); }
 .posters a { font-size:14px; font-weight:600; overflow-wrap:anywhere; }
 img { display:block; width:100%; aspect-ratio:2/3; object-fit:cover; border-radius:14px; margin-bottom:8px; }
-.awards { grid-template-columns:repeat(auto-fit,minmax(min(226px,100%),1fr)); gap:10px; }
-article { display:flex; align-items:center; gap:12px; padding:16px; background:var(--night-2); border:1px solid var(--line); border-radius:14px; overflow-wrap:anywhere; }
-svg { flex:none; width:24px; height:24px; }
+.awards { padding:clamp(12px,3vw,30px); background:var(--night-2); border:1px solid var(--line); border-radius:var(--r-lg); }
+.awards :deep(.polar) { max-width:760px; margin:auto; gap:clamp(16px,5vw,70px); }
+.awards :deep(button) { font-size:15px; min-height:44px; }
+ul { padding:0; list-style:none; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:12px; }
+li { padding:12px; border-top:1px solid var(--line); overflow-wrap:anywhere; }
 small { display:block; margin-top:4px; }
 </style>
