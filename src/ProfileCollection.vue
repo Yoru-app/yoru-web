@@ -1,6 +1,6 @@
 <script setup>
 import PolarChart from './bklit/PolarChart.vue';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { imgSrc, state } from '../public/js/core.js';
 import { rest } from '../public/js/shiki.js';
 import placeholder from '../public/brand/cover-placeholder.png';
@@ -20,18 +20,17 @@ const labels = {
 };
 const favourites = ref(null);
 const awards = ref(null);
-const groupKey = ref(null);
-const earned = computed(() => awards.value?.filter(a => a.level > 0).length || 0);
-const rings = computed(() => [
-  ['high','Уровень 3 и выше','#e9bb71', a => a.level >= 3],
-  ['middle','Уровень 2','#81c9ae', a => +a.level === 2],
-  ['first','Уровень 1','#90b7e5', a => +a.level === 1],
-  ['pending','В процессе','#bd9edb', a => +a.level === 0],
-].map(([key,label,color,match]) => {
-  const members = awards.value.filter(match);
-  return {key,label,color,members,value:members.length,max:awards.value.length};
-}).filter(d => d.value));
-const current = computed(() => rings.value.find(d => d.key === groupKey.value));
+const query = ref('');
+const page = ref(0);
+const picked = ref(null);
+const colors = ['#e9bb71','#81c9ae','#90b7e5','#bd9edb','#ef978b','#76c9d1','#cad486'];
+const matches = computed(() => (awards.value || []).filter(a =>
+  badgeTitle(a).toLowerCase().includes(query.value.trim().toLowerCase())));
+const pages = computed(() => Math.ceil(matches.value.length / colors.length));
+const rings = computed(() => matches.value.slice(page.value*colors.length,(page.value+1)*colors.length)
+  .map((a,i) => ({key:a.neko_id, label:badgeTitle(a), color:colors[i], value:a.progress, max:100})));
+watch(query, () => { page.value = 0; picked.value = null; });
+watch(page, () => { picked.value = null; });
 const selected = ref('');
 const groups = computed(() => Object.keys(favourites.value || {}).filter(k => favourites.value[k]?.length));
 const group = computed(() => selected.value || groups.value[0]);
@@ -48,10 +47,11 @@ async function load(key) {
       if (!Array.isArray(data)) throw new Error();
       const best = new Map();
       for (const a of data) {
-        if (!a.neko_id || !(a.level > 0 || a.progress > 0)) continue;
+        if (!a.neko_id || a.progress == null || !Number.isFinite(+a.progress)) continue;
+        a.progress = Math.max(0, Math.min(100, +a.progress));
         if ((best.get(a.neko_id)?.level ?? -1) < +a.level) best.set(a.neko_id, a);
       }
-      awards.value = [...best.values()].sort((a,b) => b.level - a.level || b.progress - a.progress);
+      awards.value = [...best.values()].sort((a,b) => b.progress - a.progress || badgeTitle(a).localeCompare(badgeTitle(b), "ru"));
     }
   } catch { errors.value[key] = true; }
 }
@@ -97,13 +97,17 @@ onMounted(() => { load('favourites'); load('awards'); });
     <p v-else-if="!awards" role="status">Загружаем достижения…</p>
     <p v-else-if="!awards.length">Пока нет достижений Shikimori.</p>
     <div v-else class="awards">
-      <PolarChart rings :items="rings" :total="earned" caption="Получено" :selected="groupKey"
-        @select="groupKey = groupKey === $event ? null : $event" />
-      <ul v-if="current" :aria-label="current.label">
-        <li v-for="a in current.members" :key="a.neko_id">{{ badgeTitle(a) }}
-          <small>{{ +a.level ? 'Уровень ' + a.level : 'В процессе' }}<template v-if="a.progress > 0"> · {{ a.progress }}%</template></small>
-        </li>
-      </ul>
+      <div class="award-nav">
+        <input v-model="query" class="input" type="search" aria-label="Поиск достижений" placeholder="Найти достижение">
+        <div v-if="pages>1">
+          <button class="btn ghost small" :disabled="!page" aria-label="Предыдущие достижения" @click="page--">‹</button>
+          <span>{{ page+1 }} / {{ pages }}</span>
+          <button class="btn ghost small" :disabled="page+1>=pages" aria-label="Следующие достижения" @click="page++">›</button>
+        </div>
+      </div>
+      <PolarChart v-if="rings.length" rings :items="rings" caption="Прогресс" :selected="picked ?? rings[0].key"
+        @select="picked=$event" />
+      <p v-else>Достижений с таким названием нет.</p>
     </div>
   </section>
 </template>
@@ -121,7 +125,10 @@ img { display:block; width:100%; aspect-ratio:2/3; object-fit:cover; border-radi
 .awards { padding:clamp(12px,3vw,30px); background:var(--night-2); border:1px solid var(--line); border-radius:var(--r-lg); }
 .awards :deep(.polar) { max-width:760px; margin:auto; gap:clamp(16px,5vw,70px); }
 .awards :deep(button) { font-size:15px; min-height:44px; }
-ul { padding:0; list-style:none; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:12px; }
-li { padding:12px; border-top:1px solid var(--line); overflow-wrap:anywhere; }
-small { display:block; margin-top:4px; }
+.award-nav,.award-nav div { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.award-nav { justify-content:space-between; margin-bottom:14px; }
+.award-nav input { max-width:320px; }
+.award-nav button { font-size:20px; }
+.award-nav button:disabled { opacity:.4; }
+.awards :deep(.legend) { flex-basis:min(100%,285px); }
 </style>

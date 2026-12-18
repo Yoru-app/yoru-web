@@ -96,7 +96,7 @@ function selectStatus(key) {
 
 function resetStatus() {
   selectStatus('all');
-  root.value.querySelector('[data-status="all"]')?.focus();
+  if (listMode.value === 'list') root.value.querySelector('[data-status="all"]')?.focus();
 }
 
 function pinScore(score) {
@@ -160,7 +160,7 @@ onBeforeUnmount(() => motion?.revert());
       <h3 id="shiki-status-heading">Мой список</h3>
       <p>Статус фильтрует показатели и оценки.</p>
       <ChartSwitch v-model="listMode" name="Мой список" :options="[['list','Список'],['pie','Круговая']]" />
-      <PolarChart v-if="listMode==='pie' && total" :items="statusItems" :total="total" :selected="filter"
+      <PolarChart compact v-if="listMode==='pie' && total" :items="statusItems" :total="total" :selected="filter"
         @select="selectStatus(filter===$event?'all':$event)" />
       <button v-if="listMode==='pie' && filter!=='all'" class="shiki-action" @click="resetStatus">Весь список</button>
       <div v-show="listMode==='list' || !total" class="shiki-status-options" role="group" aria-label="Фильтр по статусу">

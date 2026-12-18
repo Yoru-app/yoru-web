@@ -1,4 +1,5 @@
 <script setup>
+import MonthlyHistory from './MonthlyHistory.vue';
 import SeriesChart from './bklit/SeriesChart.vue';
 import ChartSwitch from './bklit/ChartSwitch.vue';
 import { computed, shallowRef } from 'vue';
@@ -43,18 +44,17 @@ const range = computed(() => periods.value.length
   <section class="shiki-tile shiki-activity" aria-labelledby="shiki-activity-heading" :aria-busy="loading">
     <header class="activity-head">
       <h3 id="shiki-activity-heading">Активность</h3>
-      <p v-if="maximum">{{ range }}</p>
+      <p v-if="maximum && mode==='area'">{{ range }}</p>
     </header>
-    <div v-if="loading" class="activity-placeholder" role="status">
+    <ChartSwitch v-model="mode" name="Активность" :options="[['heat','Тепловая карта'],['area','Область']]" />
+    <MonthlyHistory v-if="mode==='heat'" />
+    <div v-else-if="loading" class="activity-placeholder" role="status">
       <span class="sr">Загружаем активность Shikimori</span>
     </div>
     <p v-else-if="!maximum" class="activity-empty">
       {{ unavailable ? 'Не удалось загрузить активность Shikimori.' : 'На Shikimori пока нет данных об активности.' }}
     </p>
-    <template v-else>
-      <ChartSwitch v-model="mode" name="Активность" :options="[['heat','Тепловая карта'],['area','Область']]" />
-      <SeriesChart :mode="mode" :items="items" label="Активность по периодам" />
-    </template>
+    <SeriesChart v-else mode="area" :items="items" label="Активность по периодам" />
   </section>
 </template>
 <style scoped>

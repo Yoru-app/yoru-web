@@ -59,7 +59,7 @@ function toggle(i){ pinned.value=pinned.value===i?null:i; }
           :fill-opacity="p.opacity" :stroke="i===index?'var(--text)':'none'"/>
         <template v-else>
           <template v-if="mode==='bar'">
-            <rect class="bar" :x="p.x-p.bw/2" :y="p.y" :width="p.bw" :height="164-p.y" :rx="Math.min(6,p.bw/3)" :fill="p.color" :opacity="hover==null || index===i ? 1 : .55"/>
+            <rect class="rating-column" :x="p.x-p.bw/2" :y="p.y" :width="p.bw" :height="164-p.y" :rx="Math.min(6,p.bw/3)" :fill="p.color" :opacity="hover==null || index===i ? 1 : .55"/>
             <text :x="p.x" :y="p.label.fits?p.label.y+4:p.y-6" :fill="p.label.fits?'#191718':'var(--text)'">{{ p.value }}</text>
           </template>
           <template v-else-if="i===index">
@@ -84,7 +84,7 @@ output,.scale { display:flex; align-items:center; gap:8px; color:var(--muted); f
 .scale { justify-content:flex-end; font-size:12px; }
 i { width:68px; height:9px; border-radius:3px; background:linear-gradient(90deg,transparent,var(--lantern)); }
 @media(prefers-reduced-motion:no-preference) {
-  .bar,.area { transform-origin:0 164px; animation:grow .35s ease-out; }
+  .rating-column,.area { transform-origin:0 164px; animation:grow .35s ease-out; }
   rect { transition:fill-opacity .2s,opacity .2s; }
 }
 @keyframes grow { from { transform:scaleY(.04); opacity:.5; } }
