@@ -136,8 +136,9 @@ let unwatchHero = () => {};
 function layoutHero() {
   unwatchHero();
   if (isMobileHero()) return;
-  const media = $('#hero .hero-media:not(.hero-media-outgoing)');
-  unwatchHero = watchFit(media, media && media.querySelector('img.hero-bn:not(.blur)'), heroLook);
+  const cleanups = $$('#hero .hero-media:not(.hero-media-outgoing)').map(media =>
+    watchFit(media, media.querySelector('img.hero-bn:not(.blur)'), heroLook));
+  unwatchHero = () => cleanups.forEach(stop => stop());
 }
 
 /* ---------- данные ---------- */
@@ -334,7 +335,10 @@ function bindPagination(el) {
 function frameHero(el) {
   const stage = document.createElement('div');
   stage.className = 'hero-stage';
-  el.prepend(stage);
+  const belt = document.createElement('div');
+  belt.className = 'hero-belt';
+  el.prepend(belt);
+  belt.append(stage);
   stage.append($('.hero-media', el), $('.hero-inner', el));
   if (heroList.length < 2) return;
   for (const step of [-1, 1]) {
@@ -342,7 +346,7 @@ function frameHero(el) {
     button.type = 'button';
     button.className = 'hero-neighbor ' + (step < 0 ? 'prev' : 'next');
     button.onclick = () => drawHero((heroIndex + step + heroList.length) % heroList.length, false, step);
-    el.append(button);
+    belt.append(button);
   }
 }
 
@@ -350,15 +354,86 @@ function updateNeighbors(el, index) {
   for (const button of el.querySelectorAll('.hero-neighbor')) {
     const step = button.classList.contains('prev') ? -1 : 1;
     const { anime } = heroList[(index + step + heroList.length) % heroList.length];
-    const src = bannerOf(anime.id) || anime.posterBig || anime.poster;
     button.setAttribute('aria-label', (step < 0 ? 'Предыдущий' : 'Следующий') + ' тайтл — ' + anime.title);
-    button.innerHTML = src ? `<img alt="" src="/img?u=${encodeURIComponent(src)}">` : '';
+    if (!button.firstElementChild) {
+      button.innerHTML = `<span class="hero-media">${heroMediaHTML(anime, bannerOf(anime.id))}</span>`;
+    }
   }
+}
+
+// Move one strip. The previous centre becomes the side preview, retaining its fitted image.
+const rotations = new WeakMap();
+function rotateHero(el, content, previous, index, step, oldText) {
+  const belt = $('.hero-belt', el);
+  const stage = $('.hero-stage', belt);
+  const forward = (index - previous + heroList.length) % heroList.length;
+  const dir = step || (forward <= heroList.length / 2 ? 1 : -1);
+  const entering = $(dir > 0 ? '.next' : '.prev', belt);
+  const leaving = $(dir > 0 ? '.prev' : '.next', belt);
+  const tail = document.createElement('div');
+  tail.className = 'hero-tail ' + (dir > 0 ? 'prev' : 'next');
+  tail.setAttribute('aria-hidden', 'true');
+  tail.append(leaving.firstElementChild);
+  belt.append(tail);
+  leaving.append($('.hero-media', stage));
+  const adjacent = (previous + dir + heroList.length) % heroList.length === index;
+  const media = adjacent ? entering.firstElementChild : $('.hero-media', content);
+  entering.replaceChildren();
+  stage.prepend(media);
+  updateNeighbors(el, index);
+  function settle() {
+    tail.remove();
+    oldText.remove();
+    // A direct jump via a dot can skip titles. Restore the actual neighbour.
+    if (!adjacent) {
+      leaving.replaceChildren();
+      updateNeighbors(el, index);
+      layoutHero();
+    }
+  }
+  if (reducedMotion.matches || !belt.animate) { settle(); return; }
+
+  oldText.inert = true;
+  oldText.setAttribute('aria-hidden', 'true');
+  oldText.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+  oldText.className = 'hero-inner hero-departing';
+  leaving.append(oldText);
+  animateMotion(oldText, [{ opacity: 1 }, { opacity: 0 }], 235, { fill: 'forwards', done: () => oldText.remove() });
+  animateMotion($('.hero-inner', stage), [{ opacity: 0 }, { opacity: 1 }], 280, { delay: 100, fill: 'both' });
+
+  const offset = dir > 0 ? 'calc(100% + var(--slide-gap))' : 'calc(-100% - var(--slide-gap))';
+  const rotation = { next: null };
+  rotations.set(el, rotation);
+  const slide = animateMotion(belt, [{ translate: offset }, { translate: '0px' }], 480, {
+    easing: 'cubic-bezier(.32,0,.18,1)',
+    done: () => {
+      settle();
+      rotations.delete(el);
+      heroSlides.delete(el);
+      if (rotation.next && el.isConnected) drawHero(...rotation.next);
+    },
+  });
+  rotation.slide = slide;
+  heroSlides.set(el, () => {
+    rotation.next = null;
+    slide.cancel();
+    tail.remove();
+    rotations.delete(el);
+  });
 }
 
 function drawHero(i, instant = false, step = 0) {
   const el = $('#hero');
   if (!el || !heroList[i]) return;
+  const rotation = rotations.get(el);
+  if (rotation && !instant && i !== heroIndex) {
+    // Finish the current step before moving the belt again on rapid clicks.
+    const target = step && rotation.next
+      ? (rotation.next[0] + step + heroList.length) % heroList.length : i;
+    rotation.next = [target, false, step];
+    rotation.slide.playbackRate = 2.5;
+    return;
+  }
   const banners = store.get('heroPicker', 'dots') === 'banners';
   const entry = heroList[i];
   const { anime: a, details, kicker, href, cta } = entry;
@@ -411,8 +486,11 @@ function drawHero(i, instant = false, step = 0) {
     // Меняем только большой баннер и текст. Лента сохраняет DOM, фокус и scrollLeft.
     const incoming = content.content.querySelector('.hero-inner');
     incoming.classList.remove('hero-swap');
-    $('.hero-inner', el).replaceWith(incoming);
-    if (i !== previous) {
+    const oldText = $('.hero-inner', el);
+    oldText.replaceWith(incoming);
+    if (framed && i !== previous) {
+      rotateHero(el, content.content, previous, i, step, oldText);
+    } else if (i !== previous) {
       heroSlides.get(el)?.();
       heroSlides.delete(el);
       $('.hero-media-outgoing', el)?.remove();
