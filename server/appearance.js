@@ -29,6 +29,7 @@ module.exports = function appearance(input = {}) {
     home: {
       heroOn: flag(home.heroOn, true),
       hero: rows.includes(home.hero) ? home.hero : 'ongoing',
+      metaOnHover: flag(home.metaOnHover, false),
       titlesOnPoster: flag(home.titlesOnPoster, false),
       rows: Object.fromEntries(rows.map(key => [key, flag(home.rows?.[key], true)])),
     },

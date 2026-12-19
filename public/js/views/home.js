@@ -87,7 +87,7 @@ export function homePrefs() {
   const order = [...new Set([...savedOrder.filter((key) => keys.includes(key)), ...keys])];
   const rows = {}; HOME_ROWS.forEach(([k]) => { rows[k] = !(p.rows && p.rows[k] === false); });
   const hero = HERO_SOURCES.some(([key]) => key === p.hero) ? p.hero : 'ongoing';
-  return { hero, heroOn: p.heroOn !== false, titlesOnPoster: p.titlesOnPoster === true, rows, order };
+  return { hero, heroOn: p.heroOn !== false, metaOnHover: p.metaOnHover === true, titlesOnPoster: p.titlesOnPoster === true, rows, order };
 }
 export const orderedHomeRows = (prefs) => prefs.order.map((key) => HOME_ROWS.find(([id]) => id === key));
 export function moveHomeRow(key, direction) {
@@ -690,6 +690,10 @@ export function mountHome(host, prefs, refresh) {
       if (k === 'continue' && state.me?.tmdb) void loadContinueStills(box);
       for (const card of $$('a.card', box)) {
         card.setAttribute('aria-keyshortcuts', 'Shift+F10');
+        if (prefs.metaOnHover && matchMedia('(hover: hover)').matches) {
+          const meta = $('.card-meta', card);
+          if (meta) $('.poster', card)?.append(meta);
+        }
         if (prefs.titlesOnPoster) {
           const caption = $('.card-title', card);
           if (caption) $('.poster', card)?.append(caption);

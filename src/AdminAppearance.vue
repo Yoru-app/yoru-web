@@ -87,7 +87,8 @@ async function submit() {
       <legend>Главная</legend>
       <div class="adm-pair">
         <label class="adm-check"><input v-model="draft.home.heroOn" type="checkbox">Большой баннер наверху</label>
-        <label class="adm-check"><input v-model="draft.home.titlesOnPoster" type="checkbox">Названия на постерах</label>
+        <label class="adm-check"><input v-model="draft.home.titlesOnPoster" type="checkbox">Названия на постерах главной</label>
+        <label class="adm-check"><input v-model="draft.home.metaOnHover" type="checkbox">Детали на постере при наведении</label>
         <label v-if="draft.home.heroOn">Что показывать в баннере
           <FilterSelect v-model="draft.home.hero" :items="HOME_ROWS" label="Источник баннера" />
         </label>

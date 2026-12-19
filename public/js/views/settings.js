@@ -187,6 +187,7 @@ const SECTION_HTML = {
         <h3>Как показывать</h3>
         ${choice('rowsMode', ROW_MODES, rowMode())}
         ${toggle('setPosterTitles', 'Названия на постерах', 'Показывать название внизу вертикального постера вместо подписи под ним', prefs.titlesOnPoster)}
+        ${toggle('setMetaHover', 'Детали при наведении', 'Показывать тип, год и число серий на постере при наведении или фокусе с клавиатуры', prefs.metaOnHover)}
         <h3>Порядок и видимость</h3>
         <p class="set-note" style="margin-top:0">Перемещайте ряды стрелками или перетаскивайте за ручку со стрелками во все стороны. Порядок сохраняется автоматически. Большой блок всегда остаётся наверху.</p>
         <div id="rowsBox">${rowsHTML(prefs)}</div>
@@ -195,6 +196,9 @@ const SECTION_HTML = {
 
   anime() {
     return `
+      <section class="set-card">
+        ${toggle('setTitlePoster', 'Постер на странице тайтла', 'Показывать вертикальный постер рядом с описанием на широком экране', store.get('titlePoster', true))}
+      </section>
       <section class="set-card">
         <h2>Номер в хронологии</h2>
         <p class="set-lead">Как считать номер на постере («Сезон 2 из 4»). Вкладка «Хронология» показывает всё, но отмечает части, которые учитываются.</p>
@@ -362,6 +366,8 @@ const SECTION_BIND = {
     });
     radios('heroPicker', value => store.set('heroPicker', value));
     radios('rowsMode', (v) => { store.set('rowsMode', v); toast('Вид рядов сохранён'); });
+    on('#setTitlePoster', 'onchange', e => store.set('titlePoster', e.target.checked));
+    on('#setMetaHover', 'onchange', e => store.set('home', { ...store.get('home', {}), metaOnHover: e.target.checked }));
     on('#setPosterTitles', 'onchange', (e) => {
       store.set('home', { ...store.get('home', {}), titlesOnPoster: e.target.checked });
     });

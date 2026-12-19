@@ -28,6 +28,7 @@ const desktopBanner = useTemplateRef('desktopBanner');
 const tab = shallowRef('eps');
 const tabShift = shallowRef('0px');
 const hasChronology = shallowRef(false);
+const showPoster = store.get('titlePoster', true);
 const chronoModes = [
   ['seasons', 'Сезоны'],
   ['seasons_movies', 'Сезоны и фильмы'],
@@ -151,8 +152,8 @@ onBeforeUnmount(() => {
       <div v-if="mobile" class="t-media title-loading-media" data-title-cover aria-hidden="true">
         <img v-if="preview" :src="preview" alt="">
       </div>
-      <div class="t-grid" aria-hidden="true">
-        <div v-if="!mobile" class="poster t-poster skel" data-title-cover><img v-if="preview" :src="preview" alt=""></div>
+      <div class="t-grid" :class="{ 'no-poster': !showPoster }" aria-hidden="true">
+        <div v-if="!mobile && showPoster" class="poster t-poster skel" data-title-cover><img v-if="preview" :src="preview" alt=""></div>
         <div class="title-loading-copy">
           <span class="skel"></span><span class="skel"></span><span class="skel"></span>
         </div>
@@ -167,9 +168,9 @@ onBeforeUnmount(() => {
           <img v-else-if="!mobile && (anime.posterBig || anime.poster)" class="blur" :src="imgSrc(anime.posterBig || anime.poster)" alt="">
           <div v-else class="ph" :style="{ '--h': hue(anime.id) }"></div>
         </div>
-        <div class="t-grid">
+        <div class="t-grid" :class="{ 'no-poster': !showPoster }">
           <div class="t-poster-wrap">
-            <div v-if="!mobile" class="poster t-poster" data-title-cover v-html="posterHTML(anime, true)"></div>
+            <div v-if="!mobile && showPoster" class="poster t-poster" data-title-cover v-html="posterHTML(anime, true)"></div>
             <button id="chronoBadge" class="chrono-badge" type="button" hidden></button>
           </div>
           <div class="t-info">
