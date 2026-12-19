@@ -28,7 +28,10 @@ const desktopBanner = useTemplateRef('desktopBanner');
 const tab = shallowRef('eps');
 const tabShift = shallowRef('0px');
 const hasChronology = shallowRef(false);
-const showPoster = store.get('titlePoster', true);
+const showPoster = ref(store.get('titlePoster', true));
+function syncPoster(event) {
+  if (!event.key || event.key.endsWith('.titlePoster')) showPoster.value = store.get('titlePoster', true);
+}
 const chronoModes = [
   ['seasons', 'Сезоны'],
   ['seasons_movies', 'Сезоны и фильмы'],
@@ -132,11 +135,13 @@ function selectChronoLayout(layout) {
 }
 function filterGenre(id) { Object.assign(catalog, { genres: [+id], search: '' }); }
 onMounted(() => {
+  window.addEventListener('storage', syncPoster);
   mobileMenu.addEventListener('change', updateViewport);
   window.scrollTo({ top: 0, behavior: 'instant' });
   refresh();
 });
 onBeforeUnmount(() => {
+  window.removeEventListener('storage', syncPoster);
   mobileMenu.removeEventListener('change', updateViewport);
   active = false;
   cleanup();

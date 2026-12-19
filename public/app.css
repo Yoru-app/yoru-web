@@ -1233,9 +1233,10 @@ select.input{cursor:pointer}
   color:#fff; font-size:clamp(11px,.9vw,13px); line-height:1.35;
   transition:opacity .18s, max-height .18s, margin .18s;
 }
-.card:is(:hover,:focus-within) .poster > .card-meta { opacity:1; max-height:4.1em; margin-top:4px; }
-.poster:has(> .card-meta):not(:has(> .card-title)) { padding-bottom:10px; }
-.card:is(:hover,:focus-within) .poster:has(> .card-meta):not(:has(> .card-title))::after {
+:is(.card:is(:hover,:focus-within), .poster-hover-layer[data-active]) > .poster > .card-meta {
+  opacity:1; max-height:4.1em; margin-top:4px;
+}
+.poster:has(> .card-meta):not(:has(> .card-title)) > .card-meta::before {
   content:""; position:absolute; inset:40% 0 0; z-index:-1;
   background:linear-gradient(transparent,rgba(0,0,0,.92));
 }

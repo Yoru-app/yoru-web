@@ -366,7 +366,6 @@ const SECTION_BIND = {
     });
     radios('heroPicker', value => store.set('heroPicker', value));
     radios('rowsMode', (v) => { store.set('rowsMode', v); toast('Вид рядов сохранён'); });
-    on('#setTitlePoster', 'onchange', e => store.set('titlePoster', e.target.checked));
     on('#setMetaHover', 'onchange', e => store.set('home', { ...store.get('home', {}), metaOnHover: e.target.checked }));
     on('#setPosterTitles', 'onchange', (e) => {
       store.set('home', { ...store.get('home', {}), titlesOnPoster: e.target.checked });
@@ -379,6 +378,7 @@ const SECTION_BIND = {
     bindRows();
   },
   anime() {
+    on('#setTitlePoster', 'onchange', e => store.set('titlePoster', e.target.checked));
     radios('chronoMode', (v) => { store.set('chronoMode', v); toast('Номер в хронологии обновлён'); });
     radios('chronoLayout', (v) => { store.set('chronoLayout', v); toast('Вид хронологии сохранён'); });
   },

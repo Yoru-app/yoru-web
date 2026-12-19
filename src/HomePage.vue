@@ -22,11 +22,18 @@ async function refresh() {
   await nextTick();
   if (host.value && revision.value === request) dispose = mountHome(host.value, prefs.value, refresh);
 }
+function syncCards(event) {
+  if (event.key && !event.key.endsWith('.home')) return;
+  const next = homePrefs();
+  if (next.metaOnHover !== prefs.value.metaOnHover || next.titlesOnPoster !== prefs.value.titlesOnPoster) refresh();
+}
 onMounted(() => {
+  window.addEventListener('storage', syncCards);
   window.scrollTo({ top: 0, behavior: 'instant' });
   dispose = mountHome(host.value, prefs.value, refresh);
 });
 onBeforeUnmount(() => {
+  window.removeEventListener('storage', syncCards);
   revision.value++;
   dispose?.();
 });
