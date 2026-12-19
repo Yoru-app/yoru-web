@@ -121,6 +121,16 @@ export async function renderWatch(aid, eid, host, paint, layout) {
   const goNext = () => { if (next) { state.forcePlay = true; location.hash = `watch-${aid}-${next.id}`; } };
   const player = makePlayer(host.querySelector('#vp'), {
     layout,
+    async findSubtitles(mode, signal) {
+      const params = new URLSearchParams({
+        mal: aid, eid, tr: cur.id, mode, episode: epNum(ep), aired: anime.airedOn || '',
+        type: anime.kind === 'movie' ? 'movie' : ep.episodeType || anime.kind
+      });
+      const response = await fetch('/episode-subtitles?' + params, { signal, headers: { 'X-Yoru': '1' } });
+      if (!response.ok) throw new ApiError(response.status, 'Субтитры недоступны');
+      const text = await response.text();
+      return text.startsWith('WEBVTT') ? text : null;
+    },
     groups: () => groups,
     cur: () => cur,
     pickTr: (t) => select(t),
@@ -268,7 +278,7 @@ export async function renderWatch(aid, eid, host, paint, layout) {
         if (my !== playSeq) return;
         if (text && !/^WEBVTT/.test(text.trim())) text = assToVtt(text);
         player.setSubs(text || null);
-      } catch { player.setSubs(null); }
+      } catch { if (my === playSeq) player.setSubs(null); }
     }
   }
   player.el.addEventListener('click', (e) => { if (e.target.closest('[data-retry]')) play(player.video.currentTime, true); });

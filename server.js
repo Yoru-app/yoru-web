@@ -26,6 +26,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { Readable, Transform } = require('stream');
+const { subtitles } = require('./server/subtitles.js');
 const account = require('./server/account.js');
 const ogBanner = require('./server/og-banner.js');
 const { createMetaService, previewText, bannerFacts } = require('./server/og-meta.js');
@@ -36,6 +37,9 @@ const HOST = env.HOST || '127.0.0.1';
 const SITE = (env.ANIME365_SITE || 'https://smotret-anime.org').replace(/\/+$/, '');
 const SHARED_365 = (env.ANIME365_TOKEN || '').trim(); // необязательный общий токен
 const SHIKI = (env.SHIKIMORI_ORIGIN || 'https://shikimori.io').replace(/\/+$/, '');
+const { createRouting, authorizePage } = require('./server/shiki-routing.js');
+const shikiRoute = createRouting(SHIKI, env.SHIKIMORI_MIRROR !== '0');
+const shikiImages = createRouting(SHIKI, !!shikiRoute.mirror);
 const ANILIST = env.ANILIST_URL || 'https://graphql.anilist.co';
 const KITSU = (env.KITSU_URL || 'https://kitsu.app/api/edge').replace(/\/+$/, '');
 const UA365 = env.ANIME365_UA || 'Yoru-WEB/2.8.2 (Anime365 web client)';
@@ -183,7 +187,7 @@ const tmdbKey = () => ENV_TMDB || settings.tmdbKey || '';
 
 /* ------------------------------------------------------------- утилиты HTTP */
 const allowedHosts = new Set([new URL(SITE).host, 'smotret-anime.org', 'smotret-anime.ru', 'smotret-anime.online', 'smotret-anime.app', 'anime-365.ru', 'anime365.ru']);
-const isShikiHost = (h) => /(^|\.)shikimori\.(io|one|me|org)$/i.test(h) || h === new URL(SHIKI).host;
+const isShikiHost = (h) => /(^|\.)shikimori\.(io|one|me|org)$/i.test(h) || h === new URL(SHIKI).host || (shikiRoute.mirror && h === 'shiki-mori.com');
 const isArtHost = (h) => /(^|\.)anilist\.co$/i.test(h) || /(^|\.)kitsu\.(app|io)$/i.test(h) || /(^|\.)tmdb\.org$/i.test(h) || h === new URL(TMDB_IMG).host;
 const imgHostAllowed = (h) => h === 'img.shikiimg.com' || allowedHosts.has(h) || isShikiHost(h) || isArtHost(h);
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -466,10 +470,18 @@ async function handleApi365(req, res, url) {
   const text = await up.text();
   if (url.pathname.startsWith('/api/translations/embed/')) {
     try {
-      const d = JSON.parse(text).data;
+      const payload = JSON.parse(text);
+      const d = payload.data;
       if (d) {
+        for (const field of ['subtitlesUrl', 'subtitlesVttUrl']) {
+          if (d[field]) {
+            d[field] = new URL(d[field], SITE).href;
+            grantMedia(req.user.id, d[field]);
+          }
+        }
         for (const s of d.stream || []) for (const u of s.urls || []) grantMedia(req.user.id, u);
         for (const s of d.download || []) if (s.url) grantMedia(req.user.id, s.url);
+        if (d.subtitlesUrl || d.subtitlesVttUrl) return sendJson(res, up.status, payload);
       }
     } catch { /* не JSON */ }
   }
@@ -523,7 +535,7 @@ async function handleImg(req, res, url) {
   if (!imgHostAllowed(target.host)) return send(res, 403, 'host not allowed');
   const headers = { 'User-Agent': isShikiHost(target.host) ? shikiUA() : UA365 };
   if (allowedHosts.has(target.host)) headers.Referer = SITE + '/';
-  const up = await fetch(target, { headers, redirect: 'follow' });
+  const up = await shikiImages.upstream(target, { headers, redirect: 'follow' });
   if (!up.ok) return send(res, up.status, 'upstream ' + up.status);
   if (!(up.headers.get('content-type') || '').startsWith('image/')) return send(res, 415, 'not an image');
   pipeResponse(up, res);
@@ -555,10 +567,10 @@ async function refreshToken(u) {
   if (!t || !t.refresh_token || !app) throw Object.assign(new Error('not logged in'), { code: 401 });
   if (!refreshing.has(u.id)) {
     refreshing.set(u.id, (async () => {
-      const r = await throttle(() => fetch(SHIKI + '/oauth/token', {
+      const r = await shikiRoute.upstream(SHIKI + '/oauth/token', {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': shikiUA() },
         body: JSON.stringify({ grant_type: 'refresh_token', client_id: app.client_id, client_secret: app.client_secret, refresh_token: t.refresh_token }),
-      }));
+      }, throttle);
       const body = await r.text();
       if (!r.ok) {
         if (r.status === 401 || (r.status === 400 && body.includes('invalid_grant'))) {
@@ -586,7 +598,7 @@ async function shikiFetch(url, { method = 'GET', body, user = null, token: given
     if (body != null) headers['Content-Type'] = 'application/json';
     if (token) headers.Authorization = 'Bearer ' + token;
     for (let attempt = 0; ; attempt++) {
-      const r = await throttle(() => fetch(url, { method, headers, body }));
+      const r = await shikiRoute.upstream(url, { method, headers, body }, throttle);
       if (r.status === 429 && attempt < 3) {
         await r.body?.cancel().catch(() => {});
         await new Promise((ok) => setTimeout(ok, Math.min(Number(r.headers.get('retry-after')) || 1, 10) * 1000));
@@ -900,7 +912,8 @@ body{margin:0;background:#0e0d0e;color:#faf3e6;font:16px/1.58 "Segoe UI",system-
         <a class="login-button" href="/auth/shikimori/login${url.searchParams.get('next') ? '?next=' + encodeURIComponent(url.searchParams.get('next')) : ''}">
           <span>Войти через Shikimori</span>
           <span aria-hidden="true">→</span>
-        </a>` : `<p class="yoru-note">Вход через Shikimori появится, когда администратор подключит приложение. <a href="/admin_panel">Панель администратора</a></p>`}
+        </a>
+        ${shikiRoute.mirror ? `<p class="yoru-note"><a href="/auth/shikimori/login?mirror=1${url.searchParams.get('next') ? '&amp;next=' + encodeURIComponent(url.searchParams.get('next')) : ''}">Войти через зеркало shiki-mori.com</a></p>` : ''}` : `<p class="yoru-note">Вход через Shikimori появится, когда администратор подключит приложение. <a href="/admin_panel">Панель администратора</a></p>`}
         <p class="login-services">Shikimori <span>·</span> Anime365 <span>·</span> Yoru Sync</p>
       </div>
     </section>
@@ -975,7 +988,15 @@ async function handleOAuth(req, res, url) {
     for (const [k, v] of pendingStates) if (Date.now() - v.at > 15 * 60e3) pendingStates.delete(k);
     const scope = ['user_rates', ...((app.scopes || []).includes('messages') ? ['messages'] : [])].join(' ');
     const q = new URLSearchParams({ client_id: app.client_id, redirect_uri: ru, response_type: 'code', scope, state });
-    res.writeHead(302, { Location: `${SHIKI}/oauth/authorize?${q}`, 'Set-Cookie': oauthCookie(req, nonce), ...NO_STORE });
+    const primary = SHIKI + '/oauth/authorize?' + q;
+    const backup = shikiRoute.mirror && shikiRoute.mirror + '/oauth/authorize?' + q;
+    const manual = backup && url.searchParams.get('mirror') === '1';
+    if (backup && !manual && req.headers.accept?.includes('text/html')) {
+      return send(res, 200, authorizePage(primary, backup, esc), HTML, {
+        ...NO_STORE, 'Set-Cookie': oauthCookie(req, nonce), 'Referrer-Policy': 'no-referrer'
+      });
+    }
+    res.writeHead(302, { Location: manual ? backup : primary, 'Set-Cookie': oauthCookie(req, nonce), ...NO_STORE });
     return res.end();
   }
   // /oauth/shikimori — возврат с Shikimori
@@ -996,10 +1017,10 @@ async function handleOAuth(req, res, url) {
     const providerCode = url.searchParams.get('code');
     if (url.searchParams.getAll('code').length !== 1 || !providerCode || providerCode.length > 2048 || /[\x00-\x20\x7f]/.test(providerCode)) return sendJson(res, 400, { error: 'invalid_request' });
   }
-  const r = await throttle(() => fetch(SHIKI + '/oauth/token', {
+  const r = await shikiRoute.upstream(SHIKI + '/oauth/token', {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': shikiUA() },
     body: JSON.stringify({ grant_type: 'authorization_code', client_id: app.client_id, client_secret: app.client_secret, code: url.searchParams.get('code'), redirect_uri: st.ru }),
-  }));
+  }, throttle);
   if (!r.ok) { console.warn('[yoru] OAuth token:', r.status); return redirect(res, '/login?e=token'); }
   const token = await r.json();
   const who = await shikiFetch(SHIKI + '/api/users/whoami', { token: token.access_token });
@@ -2383,7 +2404,7 @@ async function serveGuest(req, res, url) {
   if (p === '/img') return await handleImg(req, res, url);
   if (p.startsWith('/api/') || p.startsWith('/shiki/')) {
     const target = p.startsWith('/shiki/') ? SHIKI + '/api/' + p.slice(7) + url.search : SITE + p + url.search;
-    const up = await fetch(target, { headers: { Accept: 'application/json', 'User-Agent': UA365 } });
+    const up = p.startsWith('/shiki/') ? await shikiFetch(target) : await fetch(target, { headers: { Accept: 'application/json', 'User-Agent': UA365 } });
     if (!up.ok && /^\/shiki\/(?:animes|characters)\/\d+$/.test(p)) {
       return sendJson(res, up.status === 404 ? 404 : 502, { error: up.status === 404 ? 'Не найдено на Shikimori.' : 'Shikimori временно недоступен.' });
     }
@@ -2540,6 +2561,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'method not allowed');
     if (p.startsWith('/api/')) return await handleApi365(req, res, url);
     if (p === '/img') return await handleImg(req, res, url);
+    if (p === '/episode-subtitles') return await subtitles(req, res, url, {
+      site: SITE, agent: UA365, token: anime365Token(req.user), send
+    });
     if (p === '/fwd') return await handleFwd(req, res, url);
     if (p === '/episode-titles' || p === '/episode-still' || p === '/episode-cards') return await handleEpisodeMetadata(res, url);
     if (p === '/art') return await handleArt(req, res, url);

@@ -197,6 +197,11 @@ const SECTION_HTML = {
   anime() {
     return `
       <section class="set-card">
+        <h2>Вид обложки</h2>
+        ${choice('titleCover', [
+          ['blend', 'Плавный переход', 'Обложка переходит в фон страницы'],
+          ['card', 'Чёткие края', 'Отдельный баннер со скруглёнными углами и отступами от меню'],
+        ], store.get('titleCover', 'blend'), 'choice choice-row')}
         ${toggle('setTitlePoster', 'Постер на странице тайтла', 'Показывать вертикальный постер рядом с описанием на широком экране', store.get('titlePoster', true))}
       </section>
       <section class="set-card">
@@ -378,6 +383,7 @@ const SECTION_BIND = {
     bindRows();
   },
   anime() {
+    radios('titleCover', value => store.set('titleCover', value));
     on('#setTitlePoster', 'onchange', e => store.set('titlePoster', e.target.checked));
     radios('chronoMode', (v) => { store.set('chronoMode', v); toast('Номер в хронологии обновлён'); });
     radios('chronoLayout', (v) => { store.set('chronoLayout', v); toast('Вид хронологии сохранён'); });

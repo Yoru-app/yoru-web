@@ -29,7 +29,9 @@ const tab = shallowRef('eps');
 const tabShift = shallowRef('0px');
 const hasChronology = shallowRef(false);
 const showPoster = ref(store.get('titlePoster', true));
-function syncPoster(event) {
+const framedCover = ref(store.get('titleCover', 'blend') === 'card');
+function syncCoverSettings(event) {
+  if (!event.key || event.key.endsWith('.titleCover')) framedCover.value = store.get('titleCover', 'blend') === 'card';
   if (!event.key || event.key.endsWith('.titlePoster')) showPoster.value = store.get('titlePoster', true);
 }
 const chronoModes = [
@@ -135,13 +137,13 @@ function selectChronoLayout(layout) {
 }
 function filterGenre(id) { Object.assign(catalog, { genres: [+id], search: '' }); }
 onMounted(() => {
-  window.addEventListener('storage', syncPoster);
+  window.addEventListener('storage', syncCoverSettings);
   mobileMenu.addEventListener('change', updateViewport);
   window.scrollTo({ top: 0, behavior: 'instant' });
   refresh();
 });
 onBeforeUnmount(() => {
-  window.removeEventListener('storage', syncPoster);
+  window.removeEventListener('storage', syncCoverSettings);
   mobileMenu.removeEventListener('change', updateViewport);
   active = false;
   cleanup();
@@ -149,7 +151,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main v-content-motion id="view" ref="host" data-page="anime" :data-cover-opening="coverPreview !== undefined ? '' : undefined" tabindex="-1">
+  <main v-content-motion id="view" ref="host" data-page="anime" :class="{ 'framed-cover': framedCover }" :data-cover-opening="coverPreview !== undefined ? '' : undefined" tabindex="-1">
     <NotFound v-if="error?.code === 404" title="Тайтл не найден" />
     <div v-else-if="error" v-html="errorBlock(error)" @click="(event) => event.target.closest('[data-retry-route]') && refresh()"></div>
     <section v-else-if="!screen" class="t-head title-loading" role="status">

@@ -808,11 +808,38 @@ export function makePlayer(root, h) {
   };
   const drawCC = () => {
     const b = btn('cc');
-    b.disabled = !hasSubs;
+    b.disabled = !hasSubs && !h.findSubtitles;
     b.setAttribute('aria-pressed', hasSubs && P().subs);
-    b.title = hasSubs ? '' : (h.cur() && kindOf(h.cur()) === 'sub' ? 'Субтитры вшиты в видео' : 'У озвучки нет отдельных субтитров');
+    b.title = hasSubs ? 'Субтитры (C)' : 'Найти субтитры';
   };
+  let subtitleMode = 'native', search;
+  const tracks = new Map();
   function setSubs(vtt) {
+    tracks.set('native', vtt);
+    if (subtitleMode === 'native') applyTrack(vtt);
+  }
+  async function chooseTrack(mode) {
+    search?.abort();
+    const request = search = new AbortController();
+    try {
+      if (!tracks.has(mode) && mode !== 'native') {
+        flash('Ищем субтитры…');
+        const text = await h.findSubtitles(mode, request.signal);
+        if (request.signal.aborted) return;
+        if (text) tracks.set(mode, text);
+      }
+      const track = tracks.get(mode);
+      if (!track && mode !== 'native') return flash('Дорожка не найдена');
+      subtitleMode = mode;
+      if (track) setP({ subs: true });
+      applyTrack(track);
+      flash(!track ? 'Нет дорожки у выбранной озвучки' : mode === 'forced' ? 'Только надписи' : 'Субтитры включены');
+    } catch (e) {
+      if (!request.signal.aborted) flash(e.code === 429 ? 'Лимит поиска субтитров' :
+        e.code === 404 ? 'Дорожка не найдена' : 'Не удалось загрузить субтитры');
+    }
+  }
+  function applyTrack(vtt) {
     [...v.querySelectorAll('track')].forEach((t) => t.remove());
     if (subBlob) { URL.revokeObjectURL(subBlob); subBlob = null; }
     subsEl.innerHTML = '';
@@ -823,11 +850,11 @@ export function makePlayer(root, h) {
     const tr = document.createElement('track');
     Object.assign(tr, { kind: 'subtitles', label: 'Субтитры', srclang: 'ru', src: subBlob, default: true });
     v.append(tr);
-    const arm = () => { const t = v.textTracks[0]; if (!t) return; t.mode = 'hidden'; t.oncuechange = drawCues; };
+    const arm = () => { if (!tr.isConnected) return; const t = tr.track; if (!t) return; t.mode = 'hidden'; t.oncuechange = drawCues; };
     tr.addEventListener('load', arm); arm();
   }
   const toggleSubs = () => {
-    if (!hasSubs) return flash('Для этого перевода нет отдельных субтитров');
+    if (!hasSubs) return openMenu('set');
     setP({ subs: !P().subs }); drawCC(); drawCues();
     flash(P().subs ? 'Субтитры включены' : 'Субтитры выключены');
   };
@@ -865,13 +892,15 @@ export function makePlayer(root, h) {
     return `${compact ? `<h4>Звук и субтитры</h4>
         <button class="vp-mi vp-switch" type="button" data-vp="mute"><i></i><span>Звук${muted ? ' выключен' : ' включён'}${volumeWritable ? '' : ' (кнопки устройства)'}</span>
           <span class="vp-mini-toggle" aria-hidden="true">${muted ? IC.mute : IC.vol}</span></button>
-        <button class="vp-mi vp-switch" type="button" data-vp="cc" ${hasSubs ? '' : 'disabled'}><i></i><span>Субтитры${hasSubs ? (p.subs ? ' включены' : ' выключены') : ' недоступны'}</span>
+        <button class="vp-mi vp-switch" type="button" data-vp="cc"><i></i><span>Субтитры${hasSubs ? (p.subs ? ' включены' : ' выключены') : ' · поиск'}</span>
           <span class="vp-mini-toggle" aria-hidden="true">${IC.cc}</span></button>` : ''}
       ${compact ? `<h4>Воспроизведение</h4>
         <button class="vp-mi" type="button" data-vp="quality"${streams.length ? '' : ' disabled'}><i></i><span>Качество и канал</span>
           <em>${stream ? `${stream.height}p` : 'Авто'}</em></button>
         ${btn('next').disabled ? '' : `<button class="vp-mi" type="button" data-vp="next"><i></i><span>Следующая серия</span>${IC.next}</button>`}` : ''}
       <h4>Скорость</h4>${seg('rate', [[0.75, '0.75×'], [1, '1×'], [1.25, '1.25×'], [1.5, '1.5×'], [2, '2×']], p.rate)}
+      <h4>Субтитры</h4>
+      ${seg('track', [['native', 'Из видео'], ['full', 'Русские'], ['forced', 'Только надписи']], subtitleMode)}
       <h4>Размер субтитров</h4>${seg('ss', [[0.8, 'Мелкий'], [1, 'Обычный'], [1.25, 'Крупный']], p.subSize)}
       <label class="vp-mi vp-switch"><i></i><span>Следующая серия автоматически</span><input class="toggle" type="checkbox" data-vp="auto" ${store.get('autoNext', true) ? 'checked' : ''}></label>
       ${isTouch ? `<p class="vp-keys">Касание — показать управление, при открытом управлении по центру — пауза, двойное касание слева или справа — ±10 с, свайп вверх или вниз${volumeWritable ? ' — громкость' : ' — регулировка громкости кнопками устройства'}.</p>`
@@ -914,6 +943,8 @@ export function makePlayer(root, h) {
     if (e.target.closest('[data-speed]')) { runSpeedTest(); return; }
     if (e.target.closest('[data-vp="quality"]')) { openMenu('q'); return; }
     if (e.target.closest('[data-vp="next"]')) { closeMenu(); h.next?.(); return; }
+    const track = e.target.closest('[data-track]');
+    if (track) { closeMenu(); chooseTrack(track.dataset.track); return; }
     const vpAction = e.target.closest('[data-vp="mute"],[data-vp="cc"]');
     if (vpAction) {
       if (vpAction.dataset.vp === 'cc') { toggleSubs(); }
@@ -1137,10 +1168,14 @@ export function makePlayer(root, h) {
       if (hls) { try { hls.destroy(); } catch { /* ignore */ } hls = null; }
       v.pause(); v.removeAttribute('src'); v.load();
       streams = []; stream = null; q('.vp-q span').textContent = 'Авто'; q('.vp-q').disabled = true;
-      setSubs(null);
+      search?.abort();
+      subtitleMode = 'native';
+      tracks.clear();
+      applyTrack(null);
     },
     loading() { hideMsg(); q('.vp-spin').hidden = false; },
     destroy(keepFullscreen = false) {
+      search?.abort();
       // Отменяем «повисший» запрос: его then/catch увидит чужой fsPendingEl / устаревший fsReq и не тронет новый плеер.
       fsReq++; fsPending = false; fsPendingEl = null; clearTimeout(fsWatchdog); fsUserExited = false;
       if (fsFallback) {
@@ -1196,34 +1231,4 @@ export function loadHls() {
 }
 
 
-/* ASS/SSA → WebVTT: только текст и тайминги, без стилей и позиционирования */
-export function assToVtt(ass) {
-  const lines = String(ass).split(/\r?\n/);
-  let fmt = null, inEvents = false;
-  const cues = [];
-  const t = (x) => {
-    const m = String(x).trim().match(/(\d+):(\d\d):(\d\d)[.,](\d\d)/);
-    return m ? `${m[1].padStart(2, '0')}:${m[2]}:${m[3]}.${m[4]}0` : null;
-  };
-  for (const line of lines) {
-    if (/^\[events\]/i.test(line)) { inEvents = true; continue; }
-    if (/^\[/.test(line)) { inEvents = false; continue; }
-    if (!inEvents) continue;
-    if (/^format:/i.test(line)) { fmt = line.slice(7).split(',').map((x) => x.trim().toLowerCase()); continue; }
-    if (!/^dialogue:/i.test(line) || !fmt) continue;
-    const parts = line.slice(9).split(',');
-    const row = {};
-    fmt.forEach((f, i) => { row[f] = i === fmt.length - 1 ? parts.slice(i).join(',') : parts[i]; });
-    const start = t(row.start), end = t(row.end);
-    if (!start || !end) continue;
-    let text = String(row.text || '');
-    if (/\\p[1-9]/.test(text)) continue;                    // векторная графика
-    text = text.replace(/\{[^}]*\}/g, '').replace(/\\N/gi, '\n').replace(/\\h/g, ' ').trim();
-    if (!text) continue;
-    text = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    cues.push({ start, end, text });
-  }
-  cues.sort((a, b) => a.start.localeCompare(b.start));
-  return cues.length ? 'WEBVTT\n\n' + cues.map((c) => `${c.start} --> ${c.end}\n${c.text}`).join('\n\n') + '\n' : '';
-}
-
+export { assToVtt } from './subtitle-format.mjs';
