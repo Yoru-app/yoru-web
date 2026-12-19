@@ -437,6 +437,8 @@ html.vp-fs-lock,body.vp-fs-lock{overflow:hidden!important;overscroll-behavior:no
 .vp-ep-row:focus-visible{background:var(--night-3)}
 .vp-ep-row b{font-family:var(--display);font-weight:600;font-size:15px;color:var(--muted);text-align:center}
 .vp-ep-row span{font-size:14px}
+.vp-b[data-a="next"][hidden]{display:none}
+:is(.side-ep,.vp-ep-row).film-row{grid-template-columns:auto minmax(0,1fr)}
 .side-ep > span,.vp-ep-row > span,.watch-bar > div:first-child{min-width:0;overflow-wrap:anywhere}
 .vp-ep-name,.episode-link strong{white-space:normal;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .side-ep .vp-ep-name,.vp-ep-row .vp-ep-name{font-size:15px;line-height:1.35}
@@ -1234,11 +1236,23 @@ select.input{cursor:pointer}
   transition:opacity .18s, max-height .18s, margin .18s;
 }
 :is(.card:is(:hover,:focus-within), .poster-hover-layer[data-active]) > .poster > .card-meta {
-  opacity:1; max-height:4.1em; margin-top:4px;
+  opacity:1; max-height:var(--meta-height,4.1em); margin-top:4px;
+}
+.card-meta.card-description {
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3;
+  overflow:hidden; overflow-wrap:anywhere; line-height:1.35;
+}
+.poster > .card-description {
+  --meta-height:9.45em; -webkit-line-clamp:7; text-shadow:0 1px 3px #000;
+}
+:is(.card:is(:hover,:focus-within), .poster-hover-layer[data-active]) > .poster:has(> .card-description) {
+  --caption-top:8%;
+  --caption-shade:linear-gradient(transparent,rgba(0,0,0,.68) 35%,rgba(0,0,0,.95));
+
 }
 .poster:has(> .card-meta):not(:has(> .card-title)) > .card-meta::before {
-  content:""; position:absolute; inset:40% 0 0; z-index:-1;
-  background:linear-gradient(transparent,rgba(0,0,0,.92));
+  content:""; position:absolute; inset:var(--caption-top,40%) 0 0; z-index:-1;
+  background:var(--caption-shade,linear-gradient(transparent,rgba(0,0,0,.92)));
 }
 .poster > .card-title {
   order:1;
@@ -1248,9 +1262,9 @@ select.input{cursor:pointer}
 }
 .poster > .card-title::before {
   content:"";
-  position:absolute; inset:35% 0 0;
+  position:absolute; inset:var(--caption-top,35%) 0 0;
   z-index:-1;
-  background:linear-gradient(transparent,rgba(0,0,0,.62) 60%,rgba(0,0,0,.93));
+  background:var(--caption-shade,linear-gradient(transparent,rgba(0,0,0,.62) 60%,rgba(0,0,0,.93)));
 }
 .poster > .card-title,.card:is(:hover,:focus-visible) .poster > .card-title { color:white; }
 :is(.poster,.hero-poster,.cont-img,.wcard) > img[data-cover]:not([data-art-ready]){opacity:0}

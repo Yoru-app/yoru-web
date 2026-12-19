@@ -108,7 +108,7 @@ export function makePlayer(root, h) {
           <button class="vp-b" data-a="back" type="button" aria-label="Назад на 10 секунд (J)">${IC.back}</button>
           <button class="vp-b vp-play" data-a="play" type="button" aria-label="Воспроизведение (пробел)">${IC.play}</button>
           <button class="vp-b" data-a="fwd" type="button" aria-label="Вперёд на 10 секунд (L)">${IC.fwd}</button>
-          <button class="vp-b" data-a="next" type="button" aria-label="Следующая серия (Shift+N)">${IC.next}</button>
+          <button class="vp-b" ${h.layout?.singleFilm ? 'hidden' : ''} data-a="next" type="button" aria-label="Следующая серия (Shift+N)">${IC.next}</button>
         </div>
         <div class="vp-vol"><button class="vp-b" data-a="mute" type="button" aria-label="Звук (M)">${IC.vol}</button>
           <input class="vp-volr" type="range" min="0" max="1" step="0.02" aria-label="Громкость" aria-controls="${fsId}-video"></div>
@@ -120,8 +120,8 @@ export function makePlayer(root, h) {
           <button class="vp-b" data-a="cc" type="button" aria-label="Субтитры (C)" aria-pressed="false">${IC.cc}</button>
           <button class="vp-b" data-menu="set" type="button" aria-label="Настройки плеера">${IC.gear}</button>
           <button class="vp-b vp-hide-s" data-a="pip" type="button" aria-label="Картинка в картинке">${IC.pip}</button>
-          ${h.layout ? `<button class="vp-b vp-layout-control" data-a="episodes" type="button" aria-label="Список серий" aria-controls="watchEpisodes" aria-expanded="false"><svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#list"/></svg></button>
-          <button class="vp-b vp-layout-control vp-wide-control" data-a="wide" type="button" aria-label="Широкий режим" aria-pressed="false"><svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#rectangle-horizontal"/></svg></button>` : ''}
+          ${h.layout && !h.layout.singleFilm ? `<button class="vp-b vp-layout-control" data-a="episodes" type="button" aria-label="Список серий" aria-controls="watchEpisodes" aria-expanded="false"><svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#list"/></svg></button>` : ''}
+          ${h.layout ? `<button class="vp-b vp-layout-control vp-wide-control" data-a="wide" type="button" aria-label="Широкий режим" aria-pressed="false"><svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#rectangle-horizontal"/></svg></button>` : ''}
           <button class="vp-b" data-a="fs" type="button" aria-label="Полный экран (F)" aria-pressed="false">${IC.fs}</button>
         </div>
       </div>
@@ -694,11 +694,11 @@ export function makePlayer(root, h) {
     const count = epPanel.querySelector('.vp-ep-count');
     if (!data) { list.innerHTML = ''; count.textContent = ''; return; }
     count.textContent = data.countLabel || '';
-    list.innerHTML = data.items.map(({ id, label, title, current, seen, percent }) => `
-      <a class="vp-ep-row${current ? ' is-current' : ''}${seen ? ' seen' : ''}" role="listitem" href="#watch-${data.aid}-${id}"
+    list.innerHTML = data.items.map(({ id, label, title, current, seen, percent, film }) => `
+      <a class="vp-ep-row${film ? ' film-row' : ''}${current ? ' is-current' : ''}${seen ? ' seen' : ''}" role="listitem" href="#watch-${data.aid}-${id}"
         data-eid="${id}" aria-current="${current ? 'true' : 'false'}" title="${esc(title || '')}">
         <b>${esc(label)}</b>
-        <span><span class="vp-ep-name${title?.length > 32 ? ' long-name' : ''}">${esc(title || '')}</span>${percent ? `<small>Просмотрено ${percent}%</small>` : ''}</span>
+        <span>${film ? '' : `<span class="vp-ep-name${title?.length > 32 ? ' long-name' : ''}">${esc(title || '')}</span>`}${film && seen ? '<small>Просмотрено</small>' : percent ? `<small>Просмотрено ${percent}%</small>` : ''}</span>
       </a>`).join('');
   }
   function openFsEpisodes(focus) {

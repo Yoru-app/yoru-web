@@ -16,7 +16,7 @@ export function animeCard(a, opts = {}) {
       ${opts.progress ? `<span class="prog"><i style="width:${opts.progress}%"></i></span>` : ''}
     </div>
     <div class="card-title">${esc(a.title)}</div>
-    ${meta ? `<div class="card-meta">${esc(meta)}</div>` : ''}</a>`;
+    ${meta ? `<div class="card-meta${opts.description ? ' card-description' : ''}">${esc(meta)}</div>` : ''}</a>`;
 }
 
 // Широкая карточка с баннером. opts: href, kicker, sub, progress, action

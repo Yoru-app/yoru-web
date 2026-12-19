@@ -167,6 +167,24 @@ export async function listAnimes({ search, genre, kind, status, season, order = 
   return remember(list.map(norm));
 }
 
+// Запрашиваем описания только для карточек, прошедших отбор в подборку.
+export async function cardDescriptions(list) {
+  const descriptions = new Map(list.map(a => [a.id, a.description || cached(a.id)?.description || '']));
+  const ids = list.filter(a => !descriptions.get(a.id)).map(a => a.id);
+  if (!ids.length || state.guest) return descriptions;
+  try {
+    const query = args({ ids: ids.join(','), limit: ids.length });
+    const data = await gql(`{ animes(${query}) { id descriptionHtml description } }`);
+    for (const item of data.animes || []) {
+      const anime = norm(item);
+      descriptions.set(anime.id, anime.description);
+    }
+  } catch (e) {
+    console.warn('[yoru] descriptions', e.message);
+  }
+  return descriptions;
+}
+
 export async function getAnimesByIds(ids) {
   ids = [...new Set(ids.map(Number).filter(Boolean))];
   const missing = ids.filter((id) => !cardCache.has(id) || !cardCache.get(id).poster);

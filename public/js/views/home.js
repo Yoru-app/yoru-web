@@ -3,7 +3,7 @@ export { HOME_ROWS, ROW_MODES };
 // Главная: хиро (онгоинги / новые серии из списка / досмотреть) и ряды, которые включаются в настройках.
 import { gsap } from 'gsap';
 import { $, $$, esc, hue, store, state, view, untilText, ICON, toast, relTime, parseDate, imgSrc } from '../core.js';
-import { listAnimes, getAnime, loadRates, rates, loggedIn, canEdit, hydratePosters, recommendations, KIND, saveRate, rateOf, listLabel, getAnimesByIds } from '../shiki.js';
+import { cardDescriptions, listAnimes, getAnime, loadRates, rates, loggedIn, canEdit, hydratePosters, recommendations, KIND, saveRate, rateOf, listLabel, getAnimesByIds } from '../shiki.js';
 import { loadBanners, bannerOf, posterHTML, posterArtwork, heroCoverOf, loadHeroCovers, logosFor, logoCached } from '../art.js';
 import { freshTranslations, lib, seriesByMal, sortEpisodes, epLabel, epNum } from '../api365.js';
 import { isWatchedProgress, planContinue } from '../progress-target.js';
@@ -513,7 +513,11 @@ async function loadContinueStills(box) {
 const ROWS = {
   ...Object.fromEntries(DISCOVERY_ROWS.map(([key, title, kind, recent]) => [key, async (_, full) => {
     const list = await discoveryAnimes(kind, full ? 50 : 20, recent);
-    return list.length ? section(title, row(list.map((anime) => animeCard(anime, { meta: statusLine(anime) })))) : '';
+    if (!list.length) return '';
+    const descriptions = await cardDescriptions(list);
+    return section(title, row(list.map(anime => animeCard(anime, {
+      meta: descriptions.get(anime.id), description: true,
+    }))));
   }])),
   async continue(hero, full) {
     const list = await continueCards(lib.continueHistory(), full ? 40 : 12);
