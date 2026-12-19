@@ -331,6 +331,31 @@ function bindPagination(el) {
   };
 }
 
+function frameHero(el) {
+  const stage = document.createElement('div');
+  stage.className = 'hero-stage';
+  el.prepend(stage);
+  stage.append($('.hero-media', el), $('.hero-inner', el));
+  if (heroList.length < 2) return;
+  for (const step of [-1, 1]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'hero-neighbor ' + (step < 0 ? 'prev' : 'next');
+    button.onclick = () => drawHero((heroIndex + step + heroList.length) % heroList.length, false, step);
+    el.append(button);
+  }
+}
+
+function updateNeighbors(el, index) {
+  for (const button of el.querySelectorAll('.hero-neighbor')) {
+    const step = button.classList.contains('prev') ? -1 : 1;
+    const { anime } = heroList[(index + step + heroList.length) % heroList.length];
+    const src = bannerOf(anime.id) || anime.posterBig || anime.poster;
+    button.setAttribute('aria-label', (step < 0 ? 'Предыдущий' : 'Следующий') + ' тайтл — ' + anime.title);
+    button.innerHTML = src ? `<img alt="" src="/img?u=${encodeURIComponent(src)}">` : '';
+  }
+}
+
 function drawHero(i, instant = false, step = 0) {
   const el = $('#hero');
   if (!el || !heroList[i]) return;
@@ -341,6 +366,9 @@ function drawHero(i, instant = false, step = 0) {
   const poster = a.posterBig || a.poster;
   const mobile = isMobileHero();
   // На мобильном фон — портрет: свой постер или (для гостя) обложка AniList.
+  const framed = !mobile && store.get('heroCover', 'blend') === 'card';
+  if (framed !== el.classList.contains('hero-framed')) instant = true;
+  el.classList.toggle('hero-framed', framed);
   const portraitBg = mobile && !!(poster || heroCoverOf(a.id));
   const r = rateOf(a.id);
   const previous = heroIndex;
@@ -419,6 +447,10 @@ function drawHero(i, instant = false, step = 0) {
   } else {
     el.replaceChildren(content.content);
     bindPagination(el);
+  }
+  if (framed) {
+    if (!$('.hero-stage', el)) frameHero(el);
+    updateNeighbors(el, i);
   }
   const track = $('.hero-track', el);
   if (track) {
@@ -754,6 +786,10 @@ export function mountHome(host, prefs, refresh) {
       if (isCurrent() && isMobileHero() && heroList.length) drawHero(Math.max(0, heroIndex), true);
     });
   };
+  const onHeroSettings = event => {
+    if (!event.key || /\.(heroCover|heroPicker)$/.test(event.key)) onHeroBreakpoint();
+  };
+  window.addEventListener('storage', onHeroSettings);
   heroMobile.addEventListener('change', onHeroBreakpoint);
   const dispose = () => {
     active = false;
@@ -762,6 +798,7 @@ export function mountHome(host, prefs, refresh) {
     entrances.dispose();
     rowCleanups.forEach((cleanup) => cleanup());
     window.removeEventListener('yoru:rates', onRates);
+    window.removeEventListener('storage', onHeroSettings);
     heroMobile.removeEventListener('change', onHeroBreakpoint);
     unwatchHero();
   };

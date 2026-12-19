@@ -108,10 +108,20 @@ footer.foot { color: var(--muted); }
   .title-actions #tActions .btn { max-width: 100%; padding-inline: 16px; }
 }
 
+#view[data-page="anime"] {
+  --title-inset: max(12px, var(--pad) - 24px);
+}
+#view.solid-content {
+  background: linear-gradient(var(--night), var(--night)) center / calc(100% - 2 * var(--title-inset)) 100% no-repeat;
+}
+@media (max-width: 760px) {
+  #view.solid-content { background-size: 100% 100%; }
+}
+
 /* Шапка остаётся в потоке, поэтому отступ отсчитывается от её нижнего края. */
 #view.framed-cover .t-head {
-  margin: 8px var(--pad) 0;
-  padding: clamp(32px, 3.5vw, 56px) clamp(20px, 2.4vw, 40px) clamp(20px, 2vw, 32px);
+  margin: 8px var(--title-inset) 0;
+  padding: clamp(54px, 5vw, 88px) clamp(20px, 2.4vw, 40px) clamp(32px, 3vw, 52px);
   border-radius: var(--r-md);
   background: var(--night-2);
 }
@@ -125,11 +135,4 @@ body.menu-h #view.framed-cover .t-head { margin-top: 20px; }
     linear-gradient(0deg, color-mix(in srgb, var(--night) 78%, transparent), transparent 68%);
   box-shadow: inset 0 0 0 1px var(--line);
   border-radius: inherit;
-}
-@media (max-width: 760px) {
-  #view.framed-cover .t-head { padding: clamp(172px, 53vw, 288px) 14px 14px; }
-  #view.framed-cover .t-head::after {
-    background: linear-gradient(transparent 8%, color-mix(in srgb, var(--night) 88%, transparent) 50%, var(--night-2));
-  }
-  #view.framed-cover .t-media img { object-position: center 24%; }
 }

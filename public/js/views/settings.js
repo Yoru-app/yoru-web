@@ -173,6 +173,11 @@ const SECTION_HTML = {
       <section class="set-card">
         <h2>Большой блок</h2>
         ${toggle('setHeroOn', 'Показывать большой блок наверху', 'Баннер с тайтлом и кнопками переключения', prefs.heroOn)}
+        <h3>Вид обложки на широком экране</h3>
+        ${choice('heroCover', [
+          ['blend', 'Плавный переход', 'Баннер переходит в фон страницы'],
+          ['card', 'Чёткие края', 'По бокам видны соседние баннеры'],
+        ], store.get('heroCover', 'blend'), 'choice choice-row')}
         <h3>Переключатель слайдов</h3>
         ${choice('heroPicker', [['dots', 'Индикаторы', 'Точки и стрелки'], ['banners', 'Баннеры', 'Миниатюры с названиями тайтлов']], store.get('heroPicker', 'dots'), 'choice choice-row')}
         <h3>Что в нём показывать</h3>
@@ -197,11 +202,12 @@ const SECTION_HTML = {
   anime() {
     return `
       <section class="set-card">
-        <h2>Вид обложки</h2>
+        <h2>Вид обложки на широком экране</h2>
         ${choice('titleCover', [
           ['blend', 'Плавный переход', 'Обложка переходит в фон страницы'],
           ['card', 'Чёткие края', 'Отдельный баннер со скруглёнными углами и отступами от меню'],
         ], store.get('titleCover', 'blend'), 'choice choice-row')}
+        ${toggle('setTitleSolid', 'Сплошной фон под контентом', 'Показывать узор только по бокам страницы тайтла', store.get('titleSolid', false))}
         ${toggle('setTitlePoster', 'Постер на странице тайтла', 'Показывать вертикальный постер рядом с описанием на широком экране', store.get('titlePoster', true))}
       </section>
       <section class="set-card">
@@ -369,6 +375,7 @@ const SECTION_BIND = {
       $('#rowsBox').innerHTML = rowsHTML(homePrefs()); bindRows();
       toast(e.target.checked ? 'Большой блок включён' : 'Большой блок скрыт');
     });
+    radios('heroCover', value => store.set('heroCover', value));
     radios('heroPicker', value => store.set('heroPicker', value));
     radios('rowsMode', (v) => { store.set('rowsMode', v); toast('Вид рядов сохранён'); });
     on('#setMetaHover', 'onchange', e => store.set('home', { ...store.get('home', {}), metaOnHover: e.target.checked }));
@@ -384,6 +391,7 @@ const SECTION_BIND = {
   },
   anime() {
     radios('titleCover', value => store.set('titleCover', value));
+    on('#setTitleSolid', 'onchange', e => store.set('titleSolid', e.target.checked));
     on('#setTitlePoster', 'onchange', e => store.set('titlePoster', e.target.checked));
     radios('chronoMode', (v) => { store.set('chronoMode', v); toast('Номер в хронологии обновлён'); });
     radios('chronoLayout', (v) => { store.set('chronoLayout', v); toast('Вид хронологии сохранён'); });

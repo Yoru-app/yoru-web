@@ -29,8 +29,10 @@ const tab = shallowRef('eps');
 const tabShift = shallowRef('0px');
 const hasChronology = shallowRef(false);
 const showPoster = ref(store.get('titlePoster', true));
+const solidContent = ref(store.get('titleSolid', false));
 const framedCover = ref(store.get('titleCover', 'blend') === 'card');
 function syncCoverSettings(event) {
+  if (!event.key || event.key.endsWith('.titleSolid')) solidContent.value = store.get('titleSolid', false);
   if (!event.key || event.key.endsWith('.titleCover')) framedCover.value = store.get('titleCover', 'blend') === 'card';
   if (!event.key || event.key.endsWith('.titlePoster')) showPoster.value = store.get('titlePoster', true);
 }
@@ -151,7 +153,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main v-content-motion id="view" ref="host" data-page="anime" :class="{ 'framed-cover': framedCover }" :data-cover-opening="coverPreview !== undefined ? '' : undefined" tabindex="-1">
+  <main v-content-motion id="view" ref="host" data-page="anime" :class="{ 'framed-cover': framedCover && !mobile, 'solid-content': solidContent }" :data-cover-opening="coverPreview !== undefined ? '' : undefined" tabindex="-1">
     <NotFound v-if="error?.code === 404" title="Тайтл не найден" />
     <div v-else-if="error" v-html="errorBlock(error)" @click="(event) => event.target.closest('[data-retry-route]') && refresh()"></div>
     <section v-else-if="!screen" class="t-head title-loading" role="status">

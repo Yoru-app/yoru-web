@@ -171,3 +171,67 @@
   .with-banners .hero-arrow { display: none; }
   .hero-thumb span { inset: auto 8px 7px; font-size: 12px; }
 }
+
+/* The side slides share the active slide's row, even when its text wraps. */
+#hero.hero-framed {
+  --slide-gap: clamp(12px, 1.5vw, 30px);
+  --slide-width: min(1540px, max(74%, min(90%, 940px)));
+  display: grid;
+  grid-template-columns: 1fr var(--slide-width) 1fr;
+  gap: 18px var(--slide-gap);
+  margin: 8px 0 0;
+  padding: 0 0 24px;
+  height: auto;
+  min-height: 0;
+  container-type: inline-size;
+}
+body.menu-h #hero.hero-framed { margin-top: 20px; }
+#hero.hero-framed::after { display: none; }
+.hero-stage, .hero-neighbor {
+  position: relative;
+  grid-row: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: clamp(18px, 1.8vw, 32px);
+  background: var(--night-2);
+}
+.hero-stage {
+  grid-column: 2;
+  isolation: isolate;
+  display: grid;
+  align-items: end;
+  min-height: clamp(430px, 32cqw, 640px);
+  padding: clamp(24px, 3cqw, 56px);
+}
+.hero-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--night) 86%, transparent), transparent 86%),
+    linear-gradient(0deg, color-mix(in srgb, var(--night) 80%, transparent), transparent 68%);
+}
+.hero-stage .hero-text { max-width: min(100%, 660px); min-width: 0; }
+.hero-stage .hero-poster { height: clamp(240px, 24cqw, 360px); }
+#hero.hero-framed .hero-actions { flex-wrap: wrap; max-height: none; }
+.hero-neighbor.prev { grid-column: 1; border-radius: 0 24px 24px 0; }
+.hero-neighbor.next { grid-column: 3; border-radius: 24px 0 0 24px; }
+.hero-neighbor img {
+  position: absolute;
+  top: 0;
+  width: min(1540px, max(74cqw, min(90cqw, 940px)));
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+  opacity: .8;
+  transition: opacity .2s ease;
+}
+.hero-neighbor.prev img { right: 0; }
+.hero-neighbor.next img { left: 0; }
+.hero-neighbor:is(:hover, :focus-visible) img { opacity: 1; }
+.hero-framed .hero-pagination {
+  grid-area: 2 / 2;
+  justify-self: center;
+  margin-top: 0;
+}
