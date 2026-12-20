@@ -175,7 +175,6 @@
 /* The side slides share the active slide's row, even when its text wraps. */
 #hero.hero-framed {
   --slide-gap: clamp(12px, 1.5vw, 30px);
-  --slide-width: min(1900px, max(82%, min(90%, 980px)));
   display: grid;
   grid-template-columns: 1fr var(--slide-width) 1fr;
   gap: 18px var(--slide-gap);
@@ -207,12 +206,11 @@ body.menu-h #hero.hero-framed { margin-top: 20px; }
 .hero-stage {
   isolation: isolate;
   display: grid;
-  align-items: end;
+  align-items: stretch;
   padding: var(--hero-inset);
 }
 .hero-belt > :is(.hero-stage, .hero-neighbor, .hero-tail)::after {
   border-radius: inherit;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lantern) 52%, var(--line));
   content: "";
   position: absolute;
   inset: 0;
@@ -254,3 +252,7 @@ body.menu-h #hero.hero-framed { margin-top: 20px; }
   text-align: left;
   pointer-events: none;
 }
+
+#hero .hero-text { align-self: stretch; }
+#hero .hero-kicker { margin-bottom: auto; padding-bottom: 14px; }
+#hero:has(.with-banners) .hero-inner { flex: 1 0 auto; }

@@ -1,6 +1,6 @@
 // Страница тайтла: данные Shikimori, баннер, список пользователя, серии Anime365.
 import { $, $$, esc, store, view, state, loadingBlock, emptyBlock, toast, untilText, fmtDate, imgSrc, ICON, epWord } from '../core.js';
-import { getAnime, titleMetadata, isMainCharacter, related, similar, chronology, chronoPosition, chronoFilter, rateOf, saveRate, loggedIn, canEdit, loadRates, LIST_STATUS, KIND, listLabel } from '../shiki.js';
+import { getAnime, titleMetadata, isMainCharacter, related, similar, chronology, chronoFilter, rateOf, saveRate, loggedIn, canEdit, loadRates, LIST_STATUS, KIND, listLabel } from '../shiki.js';
 import { loadBanners, bannerOf, posterHTML, logosFor, logoCached } from '../art.js';
 import { bannerLook } from '../fitart.js';
 import { seriesByMal, sortEpisodes, epShort, epLabel, epNum, lib } from '../api365.js';
@@ -320,22 +320,9 @@ export async function renderTitle(id, host, paint, { onTabChange, onChronology, 
 
   series = undefined;
   openTab('eps');
-  // номер в хронологии
-  async function drawBadge() {
-    const list = await chronology(a).catch(() => []);
-    if (!isCurrent()) return;
-    onChronology(list.length > 1);
-    const pos = chronoPosition(list, a, store.get('chronoMode', 'seasons_movies'));
-    const b = $('#chronoBadge');
-    if (!b) return;
-    b.hidden = !pos;
-    if (!pos) return;
-    const word = pos.mode === 'seasons' ? 'Сезон' : 'Часть';
-    b.innerHTML = `<b>${pos.n}</b><span>из ${pos.total}</span>`;
-    b.setAttribute('aria-label', `${word} ${pos.n} из ${pos.total}. Открыть хронологию`);
-    b.onclick = () => { openTab('chrono'); $('#tTabs').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-  }
-  drawBadge();
+  chronology(a).catch(() => []).then(list => {
+    if (isCurrent()) onChronology(list.length > 1);
+  });
   seriesByMal(id).then((s) => { series = s; eps = s ? sortEpisodes(s.episodes) : []; })
     .catch((e) => { console.warn('[yoru] Anime365', e); series = null; })
     .finally(() => {
@@ -360,7 +347,6 @@ export async function renderTitle(id, host, paint, { onTabChange, onChronology, 
     refreshChronology() {
       if (!isCurrent()) return;
       drawChrono();
-      drawBadge();
     },
   };
 }

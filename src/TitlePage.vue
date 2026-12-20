@@ -50,7 +50,9 @@ const tabs = [
 ];
 const anime = computed(() => screen.value?.anime);
 const preview = props.coverPreview;
-const facts = computed(() => animeFacts(anime.value));
+const allFacts = computed(() => animeFacts(anime.value));
+const facts = computed(() => allFacts.value.filter(fact => fact.key !== 'next'));
+const nextEpisode = computed(() => allFacts.value.find(fact => fact.key === 'next'));
 const mobileCover = computed(() => {
   const title = anime.value;
   return title ? coverOf(title.id) || title.posterBig || title.poster : '';
@@ -177,10 +179,13 @@ onBeforeUnmount(() => {
           <img v-else-if="!mobile && (anime.posterBig || anime.poster)" class="blur" :src="imgSrc(anime.posterBig || anime.poster)" alt="">
           <div v-else class="ph" :style="{ '--h': hue(anime.id) }"></div>
         </div>
+        <div v-if="nextEpisode" class="title-next anime-fact fact-next">
+          <svg class="anime-fact-icon" viewBox="0 0 24 24" aria-hidden="true"><use :href="nextEpisode.icon" /></svg>
+          <span class="sr">{{ nextEpisode.label }}: </span><span>{{ nextEpisode.value }}</span>
+        </div>
         <div class="t-grid" :class="{ 'no-poster': !showPoster }">
-          <div class="t-poster-wrap">
-            <div v-if="!mobile && showPoster" class="poster t-poster" data-title-cover v-html="posterHTML(anime, true)"></div>
-            <button id="chronoBadge" class="chrono-badge" type="button" hidden></button>
+          <div v-if="!mobile && showPoster" class="t-poster-wrap">
+            <div class="poster t-poster" data-title-cover v-html="posterHTML(anime, true)"></div>
           </div>
           <div class="t-info">
             <h1 v-if="screen.logo" class="t-name is-logo"><img class="t-logo" :src="imgSrc(screen.logo)" alt=""><span>{{ anime.title }}</span></h1>
@@ -191,7 +196,7 @@ onBeforeUnmount(() => {
               <div id="rateBox"></div>
             </div>
             <ul v-if="facts.length" class="anime-facts" aria-label="Информация о тайтле">
-              <li v-for="{ key, label, value, tone, iconTone, icon } in facts" :key="key" :class="{ 'fact-next-row': key === 'next' }">
+              <li v-for="{ key, label, value, tone, iconTone, icon } in facts" :key="key">
                 <span class="anime-fact" :class="[`fact-${key}`, iconTone]" :title="label">
                   <svg class="anime-fact-icon" viewBox="0 0 24 24" aria-hidden="true"><use :href="icon" /></svg>
                   <span class="sr">{{ label }}: </span><span :class="tone">{{ value }}</span>

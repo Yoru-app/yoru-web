@@ -734,8 +734,6 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;back
 .t-head::after{content:"";position:absolute;left:0;right:0;top:0;height:min(70vh,560px);z-index:-1;background:linear-gradient(180deg,color-mix(in srgb,var(--night) 45%,transparent) 0%,color-mix(in srgb,var(--night) 15%,transparent) 35%,color-mix(in srgb,var(--night) 75%,transparent) 70%,var(--night) 100%)}
 .t-grid{display:grid;grid-template-columns:clamp(170px,19vw,250px) minmax(0,1fr);gap:clamp(22px,4vw,48px);align-items:start}
 .t-grid.no-poster{grid-template-columns:minmax(0,1fr);gap:8px}
-.no-poster .t-poster-wrap:not(:has(.chrono-badge:not([hidden]))){display:none}
-.no-poster .t-poster-wrap .chrono-badge{position:static}
 .t-grid .t-name{margin-top:0}
 .t-poster{border-radius:var(--r-lg);box-shadow:0 30px 70px -24px rgba(0,0,0,.85);outline:1px solid rgba(255,255,255,.08)}
 .t-info{padding-bottom:6px}
@@ -895,8 +893,6 @@ select.input{cursor:pointer}
   .t-grid{grid-template-columns:1fr;align-items:start;gap:8px}
   .t-head{padding-top:clamp(175px,48vw,240px)}
   .t-head::after{background:linear-gradient(180deg,color-mix(in srgb,var(--night) 40%,transparent) 0%,color-mix(in srgb,var(--night) 19%,transparent) 14%,color-mix(in srgb,var(--night) 86%,transparent) 36%,var(--night) 100%)}
-  .t-poster-wrap:not(:has(.chrono-badge:not([hidden]))){display:none}
-  .t-poster-wrap .chrono-badge{position:static}
   .wide-grid{grid-template-columns:1fr}
   .row.wide{grid-auto-columns:82vw}
   .nick-form{flex-direction:column}
@@ -1014,14 +1010,6 @@ select.input{cursor:pointer}
 .pop-link{color:var(--rose);font-size:13px;font-weight:600}
 .pop-link:hover,.pop-link:focus-visible{text-decoration:underline;outline:none}
 
-/* номер в хронологии на постере */
-.t-poster-wrap{position:relative}
-.chrono-badge{position:absolute;left:12px;bottom:12px;display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:999px;
-  background:var(--night-2);color:var(--text);transition:background .15s}
-.chrono-badge[hidden]{display:none}
-.chrono-badge:hover{background:var(--night-3)}
-.chrono-badge b{font-family:var(--display);font-size:20px;line-height:1;color:var(--accent-text)}
-.chrono-badge span{font-size:13px;font-weight:700}
 
 /* вкладка «Хронология» */
 .chrono-lead{color:var(--muted);font-size:14px;margin:0 0 14px}

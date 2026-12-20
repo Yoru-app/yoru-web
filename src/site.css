@@ -118,6 +118,16 @@ footer.foot { color: var(--muted); }
   #view.solid-content { background-size: 100% 100%; }
 }
 
+.main { --slide-width: min(1900px, max(82%, min(90%, 980px))); }
+#view[data-page="anime"] .t-grid { align-items: end; }
+.t-head .title-next { position: absolute; top: 96px; left: var(--pad); }
+body.menu-h .t-head .title-next { top: 108px; }
+#view.framed-cover .title-next {
+  position: static;
+  justify-self: start;
+  margin-bottom: 12px;
+}
+#view.framed-cover .t-grid { align-self: end; grid-row: 2; }
 #view.framed-cover { container-type: inline-size; }
 #hero.hero-framed .hero-stage .hero-title { height: var(--hero-heading); }
 #hero.hero-framed .hero-stage,
@@ -130,11 +140,11 @@ footer.foot { color: var(--muted); }
 
 /* Шапка остаётся в потоке, поэтому отступ отсчитывается от её нижнего края. */
 #view.framed-cover .t-head {
-  --bleed: min(110px, 7vw, var(--pad) - 12px);
-  margin: 8px calc(var(--pad) - var(--bleed)) 0;
+  --gutter: calc((100% - var(--slide-width)) / 2);
+  margin: 8px var(--gutter) 0;
   display: grid;
-  align-content: center;
-  padding: clamp(20px, 1.5cqw, 36px) var(--bleed);
+  grid-template-rows: auto 1fr;
+  padding: clamp(16px, 1.5cqw, 36px) max(24px, var(--pad) - var(--gutter));
   border-radius: clamp(18px, 1.8vw, 32px);
   background: var(--night-2);
   grid-template-columns: minmax(0, 1fr);
@@ -147,6 +157,5 @@ body.menu-h #view.framed-cover .t-head { margin-top: 20px; }
     linear-gradient(90deg, color-mix(in srgb, var(--night) 91%, transparent),
       color-mix(in srgb, var(--night) 60%, transparent) 46%, transparent 85%),
     linear-gradient(0deg, color-mix(in srgb, var(--night) 78%, transparent), transparent 68%);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lantern) 52%, var(--line));
   border-radius: inherit;
 }
