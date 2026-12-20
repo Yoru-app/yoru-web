@@ -194,7 +194,8 @@ body.menu-h #hero.hero-framed { margin-top: 20px; }
   min-width: 0;
   --stride: calc(100% + var(--slide-gap));
 }
-.hero-belt .hero-media img { animation: none; }
+/* The belt moves the entire card. Its logo must stay visible throughout. */
+#hero .hero-belt :is(.hero-media img, .hero-logo, .hero-swap) { animation: none; }
 .hero-stage, .hero-neighbor, .hero-tail {
   position: relative;
   grid-row: 1;
@@ -207,8 +208,7 @@ body.menu-h #hero.hero-framed { margin-top: 20px; }
   isolation: isolate;
   display: grid;
   align-items: end;
-  min-height: clamp(430px, 32cqw, 640px);
-  padding: clamp(24px, 3cqw, 56px);
+  padding: var(--hero-inset);
 }
 .hero-belt > :is(.hero-stage, .hero-neighbor, .hero-tail)::after {
   border-radius: inherit;
@@ -248,7 +248,7 @@ body.menu-h #hero.hero-framed { margin-top: 20px; }
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: clamp(24px, 5vw, 72px);
-  padding-bottom: 74px;
+  padding-bottom: 72px; /* 46px action row + 26px margin */
   position: absolute;
   inset: clamp(24px, 3cqw, 56px);
   text-align: left;

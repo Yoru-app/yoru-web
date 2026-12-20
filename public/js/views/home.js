@@ -380,7 +380,7 @@ function updateNeighbors(el, index) {
 
 // Move one strip. The previous centre becomes the side preview, retaining its fitted image.
 const rotations = new WeakMap();
-function rotateHero(el, content, previous, index, step) {
+function rotateHero(el, content, previous, index, step, oldText) {
   const belt = $('.hero-belt', el);
   const stage = $('.hero-stage', belt);
   const forward = (index - previous + heroList.length) % heroList.length;
@@ -395,9 +395,12 @@ function rotateHero(el, content, previous, index, step) {
   leaving.append($('.hero-media', stage));
   const adjacent = (previous + dir + heroList.length) % heroList.length === index;
   const media = adjacent ? entering.firstElementChild : $('.hero-media', content);
+  // Keep the decoded title artwork attached to its slide in both directions.
+  if (adjacent) $('.hero-title', stage).replaceWith($('.hero-title', entering));
   entering.replaceChildren();
   stage.prepend(media);
   updateNeighbors(el, index);
+  $('.hero-title', leaving).replaceWith($('.hero-title', oldText));
   function settle() {
     tail.remove();
 
@@ -497,7 +500,7 @@ function drawHero(i, instant = false, step = 0) {
     const oldText = $('.hero-inner', el);
     oldText.replaceWith(incoming);
     if (framed && i !== previous) {
-      rotateHero(el, content.content, previous, i, step);
+      rotateHero(el, content.content, previous, i, step, oldText);
     } else if (i !== previous) {
       heroSlides.get(el)?.();
       heroSlides.delete(el);
@@ -551,7 +554,15 @@ function drawHero(i, instant = false, step = 0) {
   layoutHero();
   const logo = $('.hero-logo', el);
   // логотип не загрузился — обычное большое название
-  if (logo) logo.addEventListener('error', () => { const t = $('.hero-title', el); if (t) { t.outerHTML = `<h1 class="hero-title"><span>${esc(a.title)}</span></h1>`; fitTitle($('.hero-title', el)); } }, { once: true });
+  if (logo) logo.onerror = () => {
+    const title = logo.closest('.hero-title');
+    if (!title) return;
+    title.classList.remove('is-logo');
+    const label = document.createElement('span');
+    label.textContent = a.title;
+    title.replaceChildren(label);
+    fitTitle(title);
+  };
   const plan = $('#heroPlan');
   const watch = $('.hero-actions .btn.primary', el);
   if (watch && heroList[i].tr) watch.onclick = () => { state.pendingTr = heroList[i].tr; };

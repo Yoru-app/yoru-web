@@ -118,14 +118,23 @@ footer.foot { color: var(--muted); }
   #view.solid-content { background-size: 100% 100%; }
 }
 
+#view.framed-cover { container-type: inline-size; }
+#hero.hero-framed .hero-stage .hero-title { height: var(--hero-heading); }
+#hero.hero-framed .hero-stage,
+#view.framed-cover .t-head {
+  /* Учитываем высоту заголовка, двух отступов и остальных строк хиро. */
+  --hero-heading: calc(clamp(2.1rem, 5.4vw, 4.9rem) * 2.12);
+  --hero-inset: clamp(24px, 3cqw, 56px);
+  min-height: max(clamp(430px, 32cqw, 640px), 210px + var(--hero-heading) + 2 * var(--hero-inset));
+}
+
 /* Шапка остаётся в потоке, поэтому отступ отсчитывается от её нижнего края. */
 #view.framed-cover .t-head {
   --bleed: min(110px, 7vw, var(--pad) - 12px);
   margin: 8px calc(var(--pad) - var(--bleed)) 0;
-  min-height: clamp(490px, 31vw, 710px);
   display: grid;
   align-content: center;
-  padding: clamp(40px, 3vw, 60px) var(--bleed);
+  padding: clamp(20px, 1.5cqw, 36px) var(--bleed);
   border-radius: clamp(18px, 1.8vw, 32px);
   background: var(--night-2);
   grid-template-columns: minmax(0, 1fr);
