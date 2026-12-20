@@ -256,3 +256,14 @@ body.menu-h #hero.hero-framed { margin-top: 20px; }
 #hero .hero-text { align-self: stretch; }
 #hero .hero-kicker { margin-bottom: auto; padding-bottom: 14px; }
 #hero:has(.with-banners) .hero-inner { flex: 1 0 auto; }
+
+/* Reserve one line for metadata even when the translated title is long. */
+#hero .hero-meta-line { flex-wrap: nowrap; min-width: 0; }
+#hero .hero-meta-title { display: block; flex: 0 1 auto; }
+#hero .hero-meta-item { flex: none; }
+#hero .hero-title, #hero .hero-text { min-width: 0; }
+#hero .hero-title.is-logo .hero-name { min-width: 0; flex-shrink: 0; }
+@media (max-width: 420px) {
+  #hero .hero-meta-title { display: none; }
+  #hero .hero-meta-title + .hero-meta-item::before { display: none; }
+}

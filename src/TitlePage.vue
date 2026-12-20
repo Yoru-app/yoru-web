@@ -29,10 +29,10 @@ const tab = shallowRef('eps');
 const tabShift = shallowRef('0px');
 const hasChronology = shallowRef(false);
 const showPoster = ref(store.get('titlePoster', true));
-const solidContent = ref(store.get('titleSolid', false));
+const solidContent = ref(store.get('titleSolid', null));
 const framedCover = ref(store.get('titleCover', 'blend') === 'card');
 function syncCoverSettings(event) {
-  if (!event.key || event.key.endsWith('.titleSolid')) solidContent.value = store.get('titleSolid', false);
+  if (!event.key || event.key.endsWith('.titleSolid')) solidContent.value = store.get('titleSolid', null);
   if (!event.key || event.key.endsWith('.titleCover')) framedCover.value = store.get('titleCover', 'blend') === 'card';
   if (!event.key || event.key.endsWith('.titlePoster')) showPoster.value = store.get('titlePoster', true);
 }
@@ -81,8 +81,12 @@ function cleanup() {
   if (dispose) dispose();
 }
 function updateViewport(event) { mobile.value = event.matches; }
-watch([screen, mobile], ([data, isMobile], _, onCleanup) => {
-  if (data?.banner && !isMobile) onCleanup(watchFit(titleMedia.value, desktopBanner.value, data.look));
+const coverLook = computed(() => {
+  const hasFit = store.get('bannerFit', store.get('heroFit', null));
+  return framedCover.value && !hasFit ? { fit: 'stretch' } : screen.value?.look;
+});
+watch([screen, mobile, coverLook], ([data, isMobile, look], _, onCleanup) => {
+  if (data?.banner && !isMobile) onCleanup(watchFit(titleMedia.value, desktopBanner.value, look));
 }, { flush: 'post' });
 watch([descriptionBox, descriptionExpanded], ([box, expanded], _, onCleanup) => {
   if (!box || expanded) return;
@@ -155,7 +159,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main v-content-motion id="view" ref="host" data-page="anime" :class="{ 'framed-cover': framedCover && !mobile, 'solid-content': solidContent }" :data-cover-opening="coverPreview !== undefined ? '' : undefined" tabindex="-1">
+  <main v-content-motion id="view" ref="host" data-page="anime" :class="{ 'framed-cover': framedCover && !mobile, 'solid-content': solidContent ?? (framedCover && !mobile) }" :data-cover-opening="coverPreview !== undefined ? '' : undefined" tabindex="-1">
     <NotFound v-if="error?.code === 404" title="Тайтл не найден" />
     <div v-else-if="error" v-html="errorBlock(error)" @click="(event) => event.target.closest('[data-retry-route]') && refresh()"></div>
     <section v-else-if="!screen" class="t-head title-loading" role="status">
@@ -175,7 +179,7 @@ onBeforeUnmount(() => {
         <div :key="mobile" ref="titleMedia" class="t-media" :data-title-cover="mobile ? '' : undefined">
           <img v-if="mobile && mobileCover && !coverFailed" :src="imgSrc(mobileCover)" alt="" @error="coverFailed = true">
           <img v-else-if="!mobile && screen.banner" ref="desktopBanner"
-            :class="pendingAttr(screen.look).trim()" :src="imgSrc(screen.banner)" alt="">
+            :class="pendingAttr(coverLook).trim()" :src="imgSrc(screen.banner)" alt="">
           <img v-else-if="!mobile && (anime.posterBig || anime.poster)" class="blur" :src="imgSrc(anime.posterBig || anime.poster)" alt="">
           <div v-else class="ph" :style="{ '--h': hue(anime.id) }"></div>
         </div>

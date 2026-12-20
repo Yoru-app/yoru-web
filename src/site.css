@@ -122,16 +122,17 @@ footer.foot { color: var(--muted); }
 #view[data-page="anime"] .t-grid { align-items: end; }
 .t-head .title-next { position: absolute; top: 96px; left: var(--pad); }
 body.menu-h .t-head .title-next { top: 108px; }
+#view.framed-cover.solid-content {
+  background-position: center bottom;
+  background-size: calc(100% - 2 * var(--title-inset)) calc(100% - 60px);
+}
 #view.framed-cover .title-next {
   position: static;
-  justify-self: start;
-  margin-bottom: 12px;
+  margin: 0 0 16px var(--title-padding);
 }
-#view.framed-cover .t-grid { align-self: end; grid-row: 2; }
-#view.framed-cover { container-type: inline-size; }
+#view.framed-cover .t-grid { padding-inline: var(--title-padding); align-items: start; }
 #hero.hero-framed .hero-stage .hero-title { height: var(--hero-heading); }
-#hero.hero-framed .hero-stage,
-#view.framed-cover .t-head {
+#hero.hero-framed .hero-stage {
   /* Учитываем высоту заголовка, двух отступов и остальных строк хиро. */
   --hero-heading: calc(clamp(2.1rem, 5.4vw, 4.9rem) * 2.12);
   --hero-inset: clamp(24px, 3cqw, 56px);
@@ -140,22 +141,25 @@ body.menu-h .t-head .title-next { top: 108px; }
 
 /* Шапка остаётся в потоке, поэтому отступ отсчитывается от её нижнего края. */
 #view.framed-cover .t-head {
-  --gutter: calc((100% - var(--slide-width)) / 2);
-  margin: 8px var(--gutter) 0;
-  display: grid;
-  grid-template-rows: auto 1fr;
-  padding: clamp(16px, 1.5cqw, 36px) max(24px, var(--pad) - var(--gutter));
-  border-radius: clamp(18px, 1.8vw, 32px);
-  background: var(--night-2);
-  grid-template-columns: minmax(0, 1fr);
+  --title-padding: clamp(16px, 2vw, 24px);
+  margin: 8px var(--title-inset) 0;
+  padding: 0;
+  overflow: visible;
 }
 body.menu-h #view.framed-cover .t-head { margin-top: 20px; }
+#view.framed-cover .t-head::after { content: none; }
 #view.framed-cover .t-media,
-#view.framed-cover .t-head::after { height: 100%; }
-#view.framed-cover .t-head::after {
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--night) 91%, transparent),
-      color-mix(in srgb, var(--night) 60%, transparent) 46%, transparent 85%),
-    linear-gradient(0deg, color-mix(in srgb, var(--night) 78%, transparent), transparent 68%);
-  border-radius: inherit;
+#view.framed-cover .title-loading::before {
+  display: block;
+  position: relative;
+  z-index: auto;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2.11;
+  margin-bottom: var(--title-padding);
+  border-radius: clamp(18px, 1.8vw, 32px) clamp(18px, 1.8vw, 32px) 0 0;
+  background: var(--night-2);
 }
+#view.framed-cover .title-loading::before { content: ""; }
+#view.framed-cover .t-head:not(.has-banner) .t-media { display: none; }
+#view.framed-cover .t-head:not(.has-banner, .title-loading) { padding-top: var(--title-padding); }

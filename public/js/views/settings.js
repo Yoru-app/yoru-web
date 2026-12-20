@@ -205,9 +205,9 @@ const SECTION_HTML = {
         <h2>Вид обложки на широком экране</h2>
         ${choice('titleCover', [
           ['blend', 'Плавный переход', 'Обложка переходит в фон страницы'],
-          ['card', 'Чёткие края', 'Отдельный баннер со скруглёнными углами и отступами от меню'],
+          ['card', 'Чёткие края', 'Обложка над информацией о тайтле'],
         ], store.get('titleCover', 'blend'), 'choice choice-row')}
-        ${toggle('setTitleSolid', 'Сплошной фон под контентом', 'Показывать узор только по бокам страницы тайтла', store.get('titleSolid', false))}
+        ${toggle('setTitleSolid', 'Сплошной фон под контентом', 'Показывать узор только по бокам страницы тайтла', store.get('titleSolid', store.get('titleCover', 'blend') === 'card'))}
         ${toggle('setTitlePoster', 'Постер на странице тайтла', 'Показывать вертикальный постер рядом с описанием на широком экране', store.get('titlePoster', true))}
       </section>
       <section class="set-card">
@@ -390,7 +390,10 @@ const SECTION_BIND = {
     bindRows();
   },
   anime() {
-    radios('titleCover', value => store.set('titleCover', value));
+    radios('titleCover', value => {
+      store.set('titleCover', value);
+      if (store.get('titleSolid', null) == null) $('#setTitleSolid').checked = value === 'card';
+    });
     on('#setTitleSolid', 'onchange', e => store.set('titleSolid', e.target.checked));
     on('#setTitlePoster', 'onchange', e => store.set('titlePoster', e.target.checked));
     radios('chronoMode', (v) => { store.set('chronoMode', v); toast('Номер в хронологии обновлён'); });

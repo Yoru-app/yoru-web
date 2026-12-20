@@ -243,7 +243,7 @@ function heroMetaHTML(a) {
   const byKey = new Map(facts.map((fact) => [fact.key, fact]));
   const values = ['kind', 'year', 'score'].map((key) => byKey.get(key)).filter(Boolean);
   const parts = [];
-  if (english) parts.push(`<span class="hero-meta-title">${esc(english)}</span>`);
+  if (english) parts.push(`<span class="hero-meta-title" title="${esc(english)}">${esc(english)}</span>`);
   for (const fact of values) {
     parts.push(`<span class="hero-meta-item hero-meta-${fact.key} ${fact.iconTone || ''} ${fact.tone || ''}" title="${esc(fact.label)}">
         <svg class="hero-meta-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="${fact.icon}"/></svg>
