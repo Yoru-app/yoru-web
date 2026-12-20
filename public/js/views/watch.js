@@ -1,3 +1,4 @@
+import { observePlayback } from '../watch-journal.js';
 // Просмотр серии: Anime365 видео + отметка на Shikimori.
 import { $, $$, esc, store, state, view, toast, loadingBlock, absUrl, fmtTime, ApiError, imgSrc } from '../core.js';
 import { getAnime, rateOf, markWatched, loggedIn, canEdit } from '../shiki.js';
@@ -168,6 +169,10 @@ export async function renderWatch(aid, eid, host, paint, layout) {
         <a class="btn ghost small" href="${esc(siteUrl(cur))}" target="_blank" rel="noopener">Открыть на Anime365</a></div>`);
     },
   });
+  const stopJournal = observePlayback(player.video, {
+    aid: +aid, eid: +eid, title: anime.title, poster: anime.poster, aired: anime.airedOn,
+    ep: epLabel(ep), n: epNum(ep)
+  }, () => cur ? translationLabel(cur.authorsSummary) || KIND[kindOf(cur)] : '');
   player.setNext(!!next);
   player.setTitle(anime.title, epLabel(ep));
   logoOf(aid).then((url) => { if (url && isCurrent()) player.setLogo(imgSrc(url), anime.title); });
@@ -184,6 +189,7 @@ export async function renderWatch(aid, eid, host, paint, layout) {
     playSeq++;
     const v = player.video;
     if (v.duration && v.currentTime > 5) savePos(v.currentTime, v.duration);
+    stopJournal();
     player.destroy(keepFullscreen);
     document.removeEventListener('keydown', onKey);
   };

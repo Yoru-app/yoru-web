@@ -448,3 +448,34 @@ test('completion month is protected: first cm wins over routine newer metadata/s
     assert.equal(afterMonth[monthOf(now)].episodes, 0);
   } finally { await x.stop(); }
 });
+
+test('journal: four clients, retry, account isolation and deletion', async () => {
+  const web = await webLogin(client(s.base));
+  const other = await webLogin(client(s.base), 'good2');
+  const tv = await pairDevice(web, 'Journal TV');
+  const mobile = await pairDevice(web, 'Journal Mobile');
+  const desktop = await desktopLogin(web);
+  const clients = [
+    [web, {}, 'Web'], [tv.tv, tv.headers, 'TV'], [mobile.tv, mobile.headers, 'Mobile'],
+    [client(s.base), { Cookie: 'yoru_v3_s=' + desktop }, 'Desktop'],
+  ];
+  const url = '/api/sync?journal=1';
+  const start = Date.now() - 600000;
+  const entry = { start, end: start + 300000, ms: 190000, seq: 2, aid: 888, eid: 15, ep: 'Серия 1', voice: 'Test' };
+  const origin = 'https://yoru.example';
+  assert.equal((await client(s.base).get(url)).status, 401);
+  for (const [c, headers, device] of clients) {
+    const row = { ...entry, id: 'test-session-' + device, device };
+    const r = await c.post('/api/sync', { sessions: [row, row, { ...row, seq: 1, ms: 0 }] }, { headers, origin });
+    assert.equal(r.json?.journal, true, device + ': ' + r.status);
+  }
+  for (const [c, headers] of clients) {
+    const rows = (await c.get(url, { headers })).json.sessions;
+    assert.equal(rows.length, 4);
+    assert.ok(rows.every(row => row.ms === 190000));
+  }
+  assert.deepEqual((await other.get(url)).json.sessions, []);
+  await web.post('/me/progress/forget', { aid: entry.aid }, { origin });
+  await web.post('/api/sync', { sessions: [{ ...entry, id:'test-session-Web', device:'Web' }] }, { origin });
+  assert.deepEqual((await web.get(url)).json.sessions, []);
+});

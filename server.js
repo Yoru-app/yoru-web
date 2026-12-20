@@ -1356,6 +1356,18 @@ async function check365(tok) {
 
 /* ---- позиции просмотра: одни и те же на всех устройствах ----
  * progress.json: { [uid]: { [eid Anime365]: { t, d, at, aid, n, ep, tr, title, name, poster } } } */
+const journal = require('./server/watch-journal.cjs');
+const journals = readJson('watch-journal.json', {});
+const journalOf = u => journals[dataKey(u.id)] ||= { items: [] };
+let journalTimer;
+function saveJournal() {
+  if (journalTimer) return;
+  journalTimer = setTimeout(() => {
+    journalTimer = null;
+    try { writeJson('watch-journal.json', journals); }
+    catch (e) { console.error('[yoru] watch-journal:', e.message); }
+  }, 500);
+}
 const progress = readJson('progress.json', {});
 const saveProgress = () => saveLater('progress.json', () => progress);
 const PROGRESS_MAX = 1500;
@@ -1493,6 +1505,8 @@ function forgetTitles(u, aids, all, { at: devAt = 0, before = Infinity } = {}) {
   const p = prefs[dataKey(u.id)] || (prefs[dataKey(u.id)] = { trRank: {} });
   const f = p.forgotten || (p.forgotten = {});
   const info = p.forgottenInfo || (p.forgottenInfo = {});   // для Yoru TV: метки history[].del
+  journal.forget(journalOf(u), aids, all, Math.min(devAt || now, now));
+  saveJournal();
   if (all) aids = [...new Set(Object.values(box).map((x) => x.aid).filter(Boolean))];
   let n = 0;
   for (const aid of aids) {
@@ -1629,11 +1643,20 @@ function syncMerge(u, body) {
 }
 async function handleSync(req, res, url) {
   const u = req.user;
+  if (req.method === 'GET' && url.searchParams.get('journal') === '1') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return sendJson(res, 200, { sessions: journalOf(u).items });
+  }
   if (req.method === 'GET') return sendJson(res, 200, { now: Date.now(), ...syncView(u, Number(url.searchParams.get('since')) || 0), prefs: prefsOf(u), forgotten: forgottenSince(u, Number(url.searchParams.get('since')) || 0) });
   if (req.method !== 'POST' && req.method !== 'PUT') return sendJson(res, 405, { error: 'Method not allowed' });
   if (!req.bearer && !sameOriginWrite(req)) return sendJson(res, 403, { error: 'forbidden' });
   let body;
   try { body = JSON.parse((await readBody(req, 512 * 1024)) || '{}'); } catch { return sendJson(res, 400, { error: 'Bad JSON' }); }
+  if (Array.isArray(body?.sessions)) {
+    journal.merge(journalOf(u), body.sessions);
+    saveJournal();
+    return sendJson(res, 200, { ok: true, journal: true });
+  }
   if (body && body.prefs) putPrefs(u, body.prefs);
   sendJson(res, 200, { ok: true, now: syncMerge(u, body) });
 }
@@ -1917,6 +1940,7 @@ async function handleAdmin(req, res, url) {
     }
     if (b.forget) {
       delete users[key];
+      delete journals[key]; saveJournal();
       delete progress[key]; saveProgress();
       delete prefs[key]; savePrefs();
       if (acc) { delete accounts[key]; saveAccounts(); }

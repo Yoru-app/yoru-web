@@ -1,4 +1,6 @@
 <script setup>
+import DetailedHistory from './DetailedHistory.vue';
+const detailed = ref(false);
 import BrowseSkeleton from './BrowseSkeleton.vue';
 import { retireView, vContentMotion } from './motion.js';
 import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue';
@@ -189,7 +191,13 @@ defineExpose({ refresh });
     <Transition name="library-shift" mode="out-in" @before-leave="retireView">
     <section :key="tab" class="section library-panel" :style="{ '--library-shift': tabShift }">
       <template v-if="tab === 'history'">
-        <div v-if="history.length" v-card-entrance="'history'" class="wide-grid">
+        <div v-if="state.me" class="journal-tabs">
+          <button v-for="(label,i) in ['Обычная','Подробная история']" :key="label"
+            class="btn small" :class="detailed === !!i ? 'primary' : 'ghost'" :aria-pressed="detailed === !!i"
+            @click="detailed = !!i">{{ label }}</button>
+        </div>
+        <DetailedHistory v-if="detailed && state.me" />
+        <div v-else-if="history.length" v-card-entrance="'history'" class="wide-grid">
           <div v-for="item in history" :key="item.eid" class="history-card" v-html="historyCard(item)"></div>
         </div>
         <div v-else class="empty"><h3>Здесь появятся начатые серии</h3><p>Включите любую серию, и она будет ждать вас здесь с того же места.</p><a class="btn primary" href="#catalog">Выбрать аниме</a></div>
@@ -219,6 +227,7 @@ defineExpose({ refresh });
 </template>
 
 <style scoped>
+.journal-tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px; }
 .history-card, .plus-icon { display: contents; }
 .library-divider { border: 0; border-top: 1px solid var(--line); margin: 16px 0 0; }
 .library-shift-enter-active { transition: opacity 220ms var(--motion-ease), translate 220ms var(--motion-ease); }

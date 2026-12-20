@@ -1,4 +1,5 @@
 <script setup>
+import { flushJournal } from '../public/js/watch-journal.js';
 import SearchPalette from './SearchPalette.vue';
 import NotFound from './NotFound.vue';
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
@@ -286,6 +287,7 @@ onMounted(async () => {
     if (authed && config.me) {
       state.me = config.me;
       store.useUser(config.me.id, config.me.appearance);
+      void flushJournal();
       // One-time switch per account and browser. Later choices take precedence.
       if (!store.get('framedCoversV1', false)) {
         store.set('heroCover', 'card');
