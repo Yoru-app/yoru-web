@@ -128,9 +128,15 @@ body.menu-h .t-head .title-next { top: 108px; }
 }
 #view.framed-cover .title-next {
   position: static;
-  margin: 0 0 16px var(--title-padding);
+  grid-area: 1 / 1;
+  place-self: start;
+  margin: var(--title-padding) var(--title-padding) 16px;
 }
-#view.framed-cover .t-grid { padding-inline: var(--title-padding); align-items: start; }
+#view.framed-cover .t-grid {
+  grid-area: 2 / 1;
+  align-self: end;
+  margin: 0 var(--title-padding) var(--title-padding);
+}
 #hero.hero-framed .hero-stage .hero-title { height: var(--hero-heading); }
 #hero.hero-framed .hero-stage {
   /* Учитываем высоту заголовка, двух отступов и остальных строк хиро. */
@@ -141,25 +147,33 @@ body.menu-h .t-head .title-next { top: 108px; }
 
 /* Шапка остаётся в потоке, поэтому отступ отсчитывается от её нижнего края. */
 #view.framed-cover .t-head {
-  --title-padding: clamp(16px, 2vw, 24px);
   margin: 8px var(--title-inset) 0;
+  --title-padding: clamp(16px, 2vw, 24px);
+  display: grid;
+  grid-template: auto 1fr / minmax(0, 1fr);
   padding: 0;
   overflow: visible;
-}
-body.menu-h #view.framed-cover .t-head { margin-top: 20px; }
-#view.framed-cover .t-head::after { content: none; }
-#view.framed-cover .t-media,
-#view.framed-cover .title-loading::before {
-  display: block;
-  position: relative;
-  z-index: auto;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 2.11;
-  margin-bottom: var(--title-padding);
   border-radius: clamp(18px, 1.8vw, 32px) clamp(18px, 1.8vw, 32px) 0 0;
   background: var(--night-2);
 }
-#view.framed-cover .title-loading::before { content: ""; }
-#view.framed-cover .t-head:not(.has-banner) .t-media { display: none; }
-#view.framed-cover .t-head:not(.has-banner, .title-loading) { padding-top: var(--title-padding); }
+body.menu-h #view.framed-cover .t-head { margin-top: 20px; }
+/* The artwork sets the minimum height. Wrapped controls can expand the grid. */
+#view.framed-cover .t-head::before {
+  content: "";
+  grid-area: 1 / 1 / 3 / 2;
+  width: 100%;
+  aspect-ratio: 2.11;
+  align-self: start;
+  pointer-events: none;
+}
+#view.framed-cover .t-media,
+#view.framed-cover .t-head::after {
+  height: 100%;
+  border-radius: inherit;
+}
+#view.framed-cover .t-head::after {
+  pointer-events: none;
+  background:
+    linear-gradient(0deg, var(--night), color-mix(in srgb, var(--night) 68%, transparent) 25%, transparent 76%),
+    linear-gradient(90deg, color-mix(in srgb, var(--night) 68%, transparent), transparent 84%);
+}
