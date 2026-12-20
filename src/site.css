@@ -130,21 +130,22 @@ body.menu-h .t-head .title-next { top: 108px; }
   position: static;
   grid-area: 1 / 1;
   place-self: start;
-  margin: var(--title-padding) var(--title-padding) 16px;
+  margin: var(--title-padding) var(--title-padding) 8px;
 }
 #view.framed-cover .t-grid {
   grid-area: 2 / 1;
   align-self: end;
   margin: 0 var(--title-padding) var(--title-padding);
 }
-#hero.hero-framed .hero-stage .hero-title { height: var(--hero-heading); }
 #view.framed-cover { container-type: inline-size; }
 #view.framed-cover .t-head,
-#hero.hero-framed .hero-stage {
+#hero.hero-framed .hero-belt {
   /* Учитываем высоту заголовка, двух отступов и остальных строк хиро. */
-  --hero-heading: calc(clamp(2.1rem, 5.4vw, 4.9rem) * 2.12);
-  --hero-inset: clamp(24px, 3cqw, 56px);
-  --cover-height: max(clamp(430px, 32cqw, 640px), 210px + var(--hero-heading) + 2 * var(--hero-inset));
+  --hero-heading: calc(clamp(2rem, 4.3vw, 4rem) * 2.12);
+  --hero-inset: clamp(20px, 2.4cqw, 36px);
+  --cover-height: max(clamp(390px, 26cqw, 480px), 210px + var(--hero-heading) + 2 * var(--hero-inset));
+}
+#view.framed-cover .t-head, #hero.hero-framed .hero-stage {
   min-height: var(--cover-height);
 }
 
@@ -164,7 +165,7 @@ body.menu-h #view.framed-cover .t-head { margin-top: 20px; }
 #view.framed-cover .t-head:has(.title-next) .t-grid:not(.no-poster) {
   grid-template-columns: min(clamp(170px, 19vw, 250px), (var(--cover-height) - 2 * var(--title-padding) - 48px) * 2 / 3) minmax(0, 1fr);
 }
-@container (max-width: 1440px) {
+@container (max-width: 1800px) {
   #view.framed-cover .t-logo { max-height: 84px; }
   #view.framed-cover :is(.title-actions, .anime-facts) { margin-top: 10px; }
   #view.framed-cover .title-actions { gap: 8px; }
@@ -180,4 +181,57 @@ body.menu-h #view.framed-cover .t-head { margin-top: 20px; }
   background:
     linear-gradient(0deg, var(--night), color-mix(in srgb, var(--night) 68%, transparent) 25%, transparent 76%),
     linear-gradient(90deg, color-mix(in srgb, var(--night) 68%, transparent), transparent 84%);
+}
+
+#hero.hero-framed .hero-title { font-size: clamp(2rem, 4.3vw, 4rem); height: var(--hero-heading); }
+#hero.hero-framed .hero-title span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#hero.hero-framed .hero-title .hero-name { -webkit-line-clamp: 1; }
+#hero.hero-framed .hero-preview { inset: var(--hero-inset); }
+#hero.hero-framed .hero-poster { max-height: calc(var(--cover-height) - 2 * var(--hero-inset)); }
+
+/* Keep artwork under a dark scrim. Pagination and the rest of the page stay light. */
+:root[data-color-scheme="light"] :is(#view.framed-cover .t-head, #hero.hero-framed .hero-belt) {
+  --night: #100e10;
+  --night-2: #211e20;
+  --night-3: #302b2a;
+  --line: #ffffff38;
+  --text: #fffaf1;
+  --muted: #e2d9ce;
+  --faint: #cfbfa8;
+  --accent-text: #ffda96;
+  --score-high: #91dfaa;
+  --score-mid: #ffcf83;
+  --score-fair: #ffaf89;
+  --score-low: #ff91a9;
+  --lantern-ink: #271904;
+  color: var(--text);
+  color-scheme: dark;
+}
+:root[data-color-scheme="light"] #view.framed-cover .t-head::after {
+  background: linear-gradient(90deg, #0c0a0cc9, transparent 82%),
+    linear-gradient(0deg, #0c0a0ce0, transparent 78%);
+}
+:root[data-color-scheme="light"] :is(#view.framed-cover .t-head, #hero.hero-framed .hero-belt) :is(.t-logo,.hero-logo) {
+  filter: drop-shadow(0 3px 8px #0009);
+}
+:root[data-color-scheme="light"] :is(#view.framed-cover .t-head, #hero.hero-framed .hero-belt) :is(.anime-fact,.btn.ghost,.rate .dd,.rate .stepper) {
+  background: #171517df;
+  color: #fff7ea;
+}
+
+:root[data-color-scheme="light"] :is(#view.framed-cover .t-head, #hero.hero-framed .hero-belt) :is(.fact-kind, .hero-meta-kind) svg {
+  color: color-mix(in srgb, var(--kind-ink, #d6cbeb) 50%, white);
+}
+@media (min-width: 761px) {
+  /* Concentrate the soft transition around the copy and the lower seam. */
+  :root[data-color-scheme="light"] :is(#view:not(.framed-cover) .t-head, #hero:not(.hero-framed))::after {
+    background: linear-gradient(0deg, var(--night), transparent 44%),
+      linear-gradient(90deg, color-mix(in srgb, var(--night) 93%, transparent),
+      color-mix(in srgb, var(--night) 74%, transparent) 32%, transparent 76%);
+  }
 }

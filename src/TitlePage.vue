@@ -30,10 +30,10 @@ const tabShift = shallowRef('0px');
 const hasChronology = shallowRef(false);
 const showPoster = ref(store.get('titlePoster', true));
 const solidContent = ref(store.get('titleSolid', null));
-const framedCover = ref(store.get('titleCover', 'blend') === 'card');
+const framedCover = ref(store.get('titleCover', 'card') === 'card');
 function syncCoverSettings(event) {
   if (!event.key || event.key.endsWith('.titleSolid')) solidContent.value = store.get('titleSolid', null);
-  if (!event.key || event.key.endsWith('.titleCover')) framedCover.value = store.get('titleCover', 'blend') === 'card';
+  if (!event.key || event.key.endsWith('.titleCover')) framedCover.value = store.get('titleCover', 'card') === 'card';
   if (!event.key || event.key.endsWith('.titlePoster')) showPoster.value = store.get('titlePoster', true);
 }
 const chronoModes = [

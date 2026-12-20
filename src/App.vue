@@ -1,4 +1,5 @@
 <script setup>
+import SearchPalette from './SearchPalette.vue';
 import NotFound from './NotFound.vue';
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import BrandLogo from './BrandLogo.vue';
@@ -51,6 +52,11 @@ const nativePages = {
   settings: SettingsPage, notifications: NotificationsPage, watch: WatchPage, anime: TitlePage, character: CharacterPage,
   row: RowPage, cont: ContinuePage,
 };
+const palette = useTemplateRef('palette');
+function searchFromPalette(value) {
+  query.value = value;
+  submitSearch();
+}
 let searchTimer;
 let bellTimer;
 let bellRun = 0;
@@ -200,9 +206,8 @@ function onKeydown(event) {
     if ((event.code === 'KeyK' || event.key.toLowerCase() === 'k') &&
         !event.target.closest?.('[role="dialog"], .poster-quick')) {
       event.preventDefault();
-      const input = document.getElementById('q');
-      input?.focus();
-      input?.select();
+      clearTimeout(searchTimer);
+      palette.value?.open(query.value);
     }
     return;
   }
@@ -281,6 +286,12 @@ onMounted(async () => {
     if (authed && config.me) {
       state.me = config.me;
       store.useUser(config.me.id, config.me.appearance);
+      // One-time switch per account and browser. Later choices take precedence.
+      if (!store.get('framedCoversV1', false)) {
+        store.set('heroCover', 'card');
+        store.set('titleCover', 'card');
+        store.set('framedCoversV1', true);
+      }
       useInitialScheme(config.me.appearance?.colorScheme);
     }
     applyHoverMode();
@@ -325,6 +336,7 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <SearchPalette ref="palette" @search="searchFromPalette" />
   <AppNavigation v-if="!horizontal" ref="sideNavigation" :account="account" :compact="compactMenu" :active-page="activePage" :unread="unread" :guest="state.guest" />
   <div class="main">
     <header ref="topbar" class="topbar">

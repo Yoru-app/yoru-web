@@ -177,7 +177,7 @@ const SECTION_HTML = {
         ${choice('heroCover', [
           ['blend', 'Плавный переход', 'Баннер переходит в фон страницы'],
           ['card', 'Чёткие края', 'По бокам видны соседние баннеры'],
-        ], store.get('heroCover', 'blend'), 'choice choice-row')}
+        ], store.get('heroCover', 'card'), 'choice choice-row')}
         <h3>Переключатель слайдов</h3>
         ${choice('heroPicker', [['dots', 'Индикаторы', 'Точки и стрелки'], ['banners', 'Баннеры', 'Миниатюры с названиями тайтлов']], store.get('heroPicker', 'dots'), 'choice choice-row')}
         <h3>Что в нём показывать</h3>
@@ -206,8 +206,8 @@ const SECTION_HTML = {
         ${choice('titleCover', [
           ['blend', 'Плавный переход', 'Обложка переходит в фон страницы'],
           ['card', 'Чёткие края', 'Обложка над информацией о тайтле'],
-        ], store.get('titleCover', 'blend'), 'choice choice-row')}
-        ${toggle('setTitleSolid', 'Сплошной фон под контентом', 'Показывать узор только по бокам страницы тайтла', store.get('titleSolid', store.get('titleCover', 'blend') === 'card'))}
+        ], store.get('titleCover', 'card'), 'choice choice-row')}
+        ${toggle('setTitleSolid', 'Сплошной фон под контентом', 'Показывать узор только по бокам страницы тайтла', store.get('titleSolid', store.get('titleCover', 'card') === 'card'))}
         ${toggle('setTitlePoster', 'Постер на странице тайтла', 'Показывать вертикальный постер рядом с описанием на широком экране', store.get('titlePoster', true))}
       </section>
       <section class="set-card">
