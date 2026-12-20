@@ -1687,9 +1687,20 @@ img.fit-pending{opacity:0!important;animation:none!important}
 
 .search-key{display:none}
 @media(min-width:761px){
-  .search-key{display:grid;place-items:center;position:absolute;right:14px;top:50%;transform:translateY(-50%);width:22px;height:22px;border-radius:6px;border:1px solid var(--line);font-size:14px;color:var(--muted);pointer-events:none}
+  #searchForm{min-width:0}
+  #searchForm input:not(:focus){
+    border-radius:12px;border:1px solid var(--line);padding-right:82px;
+    background:color-mix(in srgb,var(--text) 5%,var(--night-2));
+    font-size:14px;text-overflow:ellipsis;
+  }
+  #searchForm input:not(:focus):hover{border-color:var(--accent-text)}
+  #searchForm input::placeholder{color:var(--muted)}
+  #searchForm:focus-within input{border-radius:12px}
+  .search-key{display:flex;gap:4px;position:absolute;right:10px;top:50%;transform:translateY(-50%);pointer-events:none}
+  .search-key kbd{display:grid;place-items:center;min-width:22px;height:23px;padding:0 5px;
+    border-radius:6px;border:1px solid var(--line);box-shadow:0 1px var(--line);
+    background:var(--night);font:500 12px var(--body);color:var(--muted)}
   .search:focus-within .search-key{display:none}
-  .search-key + input:not(:focus){padding-right:44px}
 }
 .filter-label,.shot-controls{display:flex;align-items:center;gap:10px}
 .filter-label .filter-icon,.dd .filter-icon{display:block;width:18px;height:18px;flex:none;color:var(--kind-ink,var(--accent-text));--icon-ink:currentColor;--icon-detail:currentColor}

@@ -267,7 +267,7 @@ let fitT = 0;
 addEventListener('resize', () => {
   clearTimeout(fitT);
   fitT = setTimeout(() => {
-    fitTitle(document.querySelector('#hero .hero-title'));
+    document.querySelectorAll('#hero .hero-title').forEach(fitTitle);
   }, 120);
 });
 let heroList = [];
@@ -350,20 +350,37 @@ function frameHero(el) {
   }
 }
 
+function heroCopy({ anime: a, kicker, details }, active = false) {
+  return `
+        <p class="hero-kicker">${heroKickerHTML(kicker, details || a)}</p>
+        ${heroTitle(a)}
+        <p class="hero-meta-line"${active ? ' id="heroMeta"' : ''}>${heroMetaHTML(details || a)}</p>
+        <p class="hero-desc"${active ? ' id="heroDesc"' : ''}>${esc(details?.description || a.description || '')}</p>
+  `;
+}
+
 function updateNeighbors(el, index) {
   for (const button of el.querySelectorAll('.hero-neighbor')) {
     const step = button.classList.contains('prev') ? -1 : 1;
-    const { anime } = heroList[(index + step + heroList.length) % heroList.length];
+    const entry = heroList[(index + step + heroList.length) % heroList.length];
+    const { anime } = entry;
     button.setAttribute('aria-label', (step < 0 ? 'Предыдущий' : 'Следующий') + ' тайтл — ' + anime.title);
     if (!button.firstElementChild) {
       button.innerHTML = `<span class="hero-media">${heroMediaHTML(anime, bannerOf(anime.id))}</span>`;
+    }
+    if (!button.querySelector('.hero-preview')) {
+      button.insertAdjacentHTML('beforeend', `<div class="hero-preview" aria-hidden="true" inert>
+        <div class="hero-text">${heroCopy(entry)}</div>
+        ${!bannerOf(anime.id) ? `<div class="hero-poster">${posterHTML(anime, true)}</div>` : ''}
+      </div>`);
+      fitTitle(button.querySelector('.hero-title'));
     }
   }
 }
 
 // Move one strip. The previous centre becomes the side preview, retaining its fitted image.
 const rotations = new WeakMap();
-function rotateHero(el, content, previous, index, step, oldText) {
+function rotateHero(el, content, previous, index, step) {
   const belt = $('.hero-belt', el);
   const stage = $('.hero-stage', belt);
   const forward = (index - previous + heroList.length) % heroList.length;
@@ -373,7 +390,7 @@ function rotateHero(el, content, previous, index, step, oldText) {
   const tail = document.createElement('div');
   tail.className = 'hero-tail ' + (dir > 0 ? 'prev' : 'next');
   tail.setAttribute('aria-hidden', 'true');
-  tail.append(leaving.firstElementChild);
+  tail.append(...leaving.children);
   belt.append(tail);
   leaving.append($('.hero-media', stage));
   const adjacent = (previous + dir + heroList.length) % heroList.length === index;
@@ -383,7 +400,7 @@ function rotateHero(el, content, previous, index, step, oldText) {
   updateNeighbors(el, index);
   function settle() {
     tail.remove();
-    oldText.remove();
+
     // A direct jump via a dot can skip titles. Restore the actual neighbour.
     if (!adjacent) {
       leaving.replaceChildren();
@@ -393,13 +410,7 @@ function rotateHero(el, content, previous, index, step, oldText) {
   }
   if (reducedMotion.matches || !belt.animate) { settle(); return; }
 
-  oldText.inert = true;
-  oldText.setAttribute('aria-hidden', 'true');
-  oldText.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
-  oldText.className = 'hero-inner hero-departing';
-  leaving.append(oldText);
-  animateMotion(oldText, [{ opacity: 1 }, { opacity: 0 }], 235, { fill: 'forwards', done: () => oldText.remove() });
-  animateMotion($('.hero-inner', stage), [{ opacity: 0 }, { opacity: 1 }], 280, { delay: 100, fill: 'both' });
+  animateMotion($('.hero-actions', stage), [{ opacity: 0 }, { opacity: 1 }], 220, { delay: 240, fill: 'both' });
 
   const offset = dir > 0 ? 'calc(100% + var(--slide-gap))' : 'calc(-100% - var(--slide-gap))';
   const rotation = { next: null };
@@ -457,10 +468,7 @@ function drawHero(i, instant = false, step = 0) {
     <div class="hero-media">${heroMediaHTML(a, b)}</div>
     <div class="hero-inner hero-swap">
       <div class="hero-text">
-        <p class="hero-kicker">${heroKickerHTML(kicker, details || a)}</p>
-        ${heroTitle(a)}
-        <p class="hero-meta-line" id="heroMeta">${heroMetaHTML(details || a)}</p>
-        <p class="hero-desc" id="heroDesc">${esc(details?.description || a.description || '')}</p>
+        ${heroCopy(entry, true)}
         <div class="hero-actions">
           <a class="btn primary hero-play" href="${href}" aria-label="${esc(cta)}">${ICON.play}<span class="hero-play-text">${esc(cta)}</span></a>
           <a class="btn ghost" href="#anime-${a.id}">Подробнее</a>
@@ -489,7 +497,7 @@ function drawHero(i, instant = false, step = 0) {
     const oldText = $('.hero-inner', el);
     oldText.replaceWith(incoming);
     if (framed && i !== previous) {
-      rotateHero(el, content.content, previous, i, step, oldText);
+      rotateHero(el, content.content, previous, i, step);
     } else if (i !== previous) {
       heroSlides.get(el)?.();
       heroSlides.delete(el);

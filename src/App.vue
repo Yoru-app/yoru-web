@@ -195,7 +195,17 @@ watch(() => catalog.search, (value) => {
 });
 
 function onKeydown(event) {
-  if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey) return;
+  if (event.ctrlKey || event.metaKey) {
+    if ((event.code === 'KeyK' || event.key.toLowerCase() === 'k') &&
+        !event.target.closest?.('[role="dialog"], .poster-quick')) {
+      event.preventDefault();
+      const input = document.getElementById('q');
+      input?.focus();
+      input?.select();
+    }
+    return;
+  }
   const target = event.target;
   if (target.closest?.('.pop, [contenteditable], textarea, select, [role="slider"]')) return;
   if (target.id === 'q' && event.key === 'Escape') {
@@ -206,11 +216,6 @@ function onKeydown(event) {
   const leaveSearch = target.id === 'q' && event.key === 'ArrowDown';
   if (!leaveSearch && target.matches?.('input:not([type="checkbox"])')) return;
   const dialog = target.closest?.('[role="dialog"], .poster-quick');
-  if (event.key === '/' && !dialog) {
-    event.preventDefault();
-    document.getElementById('q')?.focus();
-    return;
-  }
   if (route.value.name === 'watch' || !event.key.startsWith('Arrow')) return;
   if (moveFocus(target, event.key, dialog || document)) event.preventDefault();
 }
@@ -328,8 +333,8 @@ onUnmounted(() => {
       <form id="searchForm" class="search" role="search" @submit.prevent="submitSearch">
         <svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#search"/></svg>
         <label class="sr" for="q">Поиск аниме</label>
-        <kbd v-if="!compactMenu" class="search-key" aria-hidden="true">/</kbd>
-        <input id="q" aria-keyshortcuts="/" v-model="query" type="search" autocomplete="off" @input="queueSearch"
+        <span v-if="!compactMenu" class="search-key" aria-hidden="true"><kbd>Ctrl</kbd><kbd>K</kbd></span>
+        <input id="q" aria-keyshortcuts="Control+k Meta+k" v-model="query" type="search" autocomplete="off" @input="queueSearch"
           :placeholder="compactMenu ? 'Поиск' : horizontal ? 'Поиск аниме' : 'Найти аниме: «Фрирен», «Магическая битва», «Re:Zero»'">
       </form>
       <NavItem v-if="horizontal" name="settings" :active="route.name === 'settings'" horizontal />

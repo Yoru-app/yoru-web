@@ -186,6 +186,10 @@ onBeforeUnmount(() => {
             <h1 v-if="screen.logo" class="t-name is-logo"><img class="t-logo" :src="imgSrc(screen.logo)" alt=""><span>{{ anime.title }}</span></h1>
             <h1 v-else class="t-name">{{ anime.title }}</h1>
             <p class="t-alt">{{ [anime.name !== anime.title ? anime.name : '', anime.japanese].filter(Boolean).join(' / ') }}</p>
+            <div class="title-actions">
+              <div id="tActions"><span class="btn ghost" aria-busy="true">Ищем на Anime365…</span></div>
+              <div id="rateBox"></div>
+            </div>
             <ul v-if="facts.length" class="anime-facts" aria-label="Информация о тайтле">
               <li v-for="{ key, label, value, tone, iconTone, icon } in facts" :key="key" :class="{ 'fact-next-row': key === 'next' }">
                 <span class="anime-fact" :class="[`fact-${key}`, iconTone]" :title="label">
@@ -194,10 +198,6 @@ onBeforeUnmount(() => {
                 </span>
               </li>
             </ul>
-            <div class="title-actions">
-              <div id="tActions"><span class="btn ghost" aria-busy="true">Ищем на Anime365…</span></div>
-              <div id="rateBox"></div>
-            </div>
           </div>
         </div>
       </section>
