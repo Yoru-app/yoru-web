@@ -24,3 +24,19 @@ id_ed25519
 /.rollback-*/
 /.snapshot-*/
 /vite.yoru-temp.mjs
+
+# Локальные данные Yoru, SQLite и результаты проверок
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+backup-json-*
+backups/
+*.log
+*.tmp
+coverage/
+setup-code.txt
+.yoru-optimization-progress.md
+.yoru-fmt-*/

@@ -80,7 +80,7 @@ function loadVaultKey({ envKey, keyFile, fs }) {
   } catch { /* создадим ниже */ }
   const key = crypto.randomBytes(32);
   try {
-    fs.writeFileSync(keyFile, key.toString('base64'), { mode: 0o600 });
+    fs.writeFileSync(keyFile, key.toString('base64'), { mode: 0o600, flag:'wx' });
   } catch (e) {
     throw new Error('Не удалось сохранить ключ хранилища: ' + e.message);
   }

@@ -23,7 +23,7 @@ function createRouting(origin, enabled, request = fetch, now = Date.now) {
     const first = now() < retryAfter ? mirror : origin;
     async function run(base) {
       return schedule(() => request(base + path, {
-        ...options, redirect: options.redirect || 'error', signal: AbortSignal.timeout(read ? 7000 : 12000)
+        ...options, redirect: options.redirect || 'error', signal: AbortSignal.any([...(options.signal?[options.signal]:[]),AbortSignal.timeout(read ? 7000 : 12000)])
       }));
     }
     const blocked = r => r.status >= 500 || [408,451].includes(r.status) ||
@@ -37,6 +37,7 @@ function createRouting(origin, enabled, request = fetch, now = Date.now) {
         return response;
       }
     } catch (e) {
+      if(options.signal?.aborted)throw e;
       // A timeout after sending a write may mean the server already applied it.
       if (!read && !beforeSend.has(e.cause?.code)) {
         if (first === origin) retryAfter = now() + 60000;

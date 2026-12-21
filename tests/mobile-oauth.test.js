@@ -68,7 +68,9 @@ test('two mobile owners exchange once under race, use device config/account/sync
   assert.equal((await app.post('/api/sync',{progress:{[eid]:{t:30,d:100,at:Date.now(),mal:1}}},{headers})).status,200);
   assert.equal((await app.get('/api/sync',{headers})).json.progress[eid].t,30);
   assert.equal((await app.get('/api/sync',{headers})).json.progress[id===4242?702:701],undefined);
-  const disk=fs.readFileSync(path.join(s.dataDir,'devices.json'),'utf8');
+  const db=new (require('node:sqlite').DatabaseSync)(path.join(s.dataDir,'yoru.db'),{readOnly:true});
+  const disk=JSON.stringify(db.prepare('SELECT id,data FROM devices').all());
+  db.close();
   assert.ok(!disk.includes(r.json.deviceToken)); assert.ok(disk.includes(account.sha256(r.json.deviceToken)));
   assert.equal((await app.post('/api/mobile/oauth/exchange',proof)).status,400);
  }

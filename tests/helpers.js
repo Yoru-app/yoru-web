@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 // Тестовый стенд: поднимает сервер Yoru на случайном порту с временным DATA_DIR
 // и синтетическим upstream (Shikimori, Anime365, AniList, Kitsu, TMDB, ARM).
 // Реальные данные, .env, токены и аккаунты не читаются.
@@ -10,8 +10,14 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 
+const created=new Set();
+process.once('exit',()=>{
+  for(const dir of created)fs.rmSync(dir,{recursive:true,force:true,maxRetries:3});
+});
 function tempDir(prefix = 'yoru-test-') {
-  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  created.add(dir);
+  return dir;
 }
 
 // Синтетический upstream — принимает всё, отвечает заготовками.
@@ -100,7 +106,10 @@ async function startServer(envExtra = {}) {
   const dataDir = envExtra.DATA_DIR || tempDir();
   const upstream = await startUpstream();
   const upstreamHost = new URL(upstream.base).hostname;
-  const port = 20000 + Math.floor(Math.random() * 20000);
+  const listener=http.createServer();
+  await new Promise(resolve=>listener.listen(0,'127.0.0.1',resolve));
+  const port=listener.address().port;
+  await new Promise(resolve=>listener.close(resolve));
   const env = {
     ...process.env,
     DATA_DIR: dataDir,
@@ -129,7 +138,7 @@ async function startServer(envExtra = {}) {
     YORU_OG_IMG_HOSTS: upstreamHost,
     ...envExtra,
   };
-  const child = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe','ipc'] });
   let out = '';
   child.stdout.on('data', (c) => { out += c; });
   child.stderr.on('data', (c) => { out += c; });
@@ -141,16 +150,21 @@ async function startServer(envExtra = {}) {
       const r = await fetch(base + '/healthz');
       if (r.ok) break;
     } catch { /* ещё не поднялся */ }
-    if (Date.now() > deadline) { child.kill(); throw new Error('server did not start:\n' + out); }
+    if (child.exitCode!==null || Date.now() > deadline) { upstream.server.close(); child.kill(); throw new Error('server did not start:\n' + out); }
     await new Promise((r) => setTimeout(r, 100));
   }
   return {
     base, dataDir, upstream, child, log: () => out,
     stop: () => new Promise((resolve) => {
       upstream.server.close();
-      child.once('exit', () => resolve());
-      child.kill();
-      setTimeout(() => { try { child.kill('SIGKILL'); } catch { /* */ } resolve(); }, 1500);
+      if(child.exitCode!==null)return resolve();
+      const deadline=setTimeout(()=>child.kill('SIGKILL'),10000);
+      child.once('exit', () => {
+        clearTimeout(deadline);
+
+        resolve();
+      });
+      if(child.connected) child.send('shutdown');else child.kill();
     }),
   };
 }

@@ -18,8 +18,9 @@ function createMetaService({ shikiFetch, shikiBase, artworkCandidates = async ()
   // Публичный Shikimori REST: без пользователя, через общий троттлер.
   async function shikiJson(path) {
     const r = await shikiFetch(shikiBase + '/api/' + path);
-    if (!r.ok) return null;
-    try { return await r.json(); } catch { return null; }
+    if (r.status === 404) return null;
+    if (!r.ok) throw Error('Unavailable metadata');
+    return r.json();
   }
 
   function normalize(a) {
@@ -59,7 +60,7 @@ function createMetaService({ shikiFetch, shikiBase, artworkCandidates = async ()
     try {
       const raw = await shikiJson(`animes/${id}`);
       data = normalize(raw);
-    } catch { data = null; }
+    } catch { return null; }
     // Не кешируем отрицательный результат надолго: возможно, временный сбой upstream.
     cache.set(id, { until: Date.now() + (data ? ttl : 30e3), data });
     if (cache.size > 500) cache.delete(cache.keys().next().value);
@@ -135,12 +136,16 @@ function createMetaService({ shikiFetch, shikiBase, artworkCandidates = async ()
       const buf = await fetchImage(url);
       if (buf && buf.length) {
         artCache.set(key, { until: Date.now() + ART_TTL, buf });
-        if (artCache.size > 200) artCache.delete(artCache.keys().next().value);
+        let bytes = 0;
+        for (const entry of artCache.values()) bytes += entry.buf.length;
+        while (bytes > 16 * 1024 * 1024 || artCache.size > 64) {
+          const first = artCache.keys().next().value;
+          bytes -= artCache.get(first).buf.length;
+          artCache.delete(first);
+        }
         return buf;
       }
     }
-    // Отрицательный результат кешируем ненадолго, чтобы не долбить CDN.
-    artCache.set(key, { until: Date.now() + 30e3, buf: null });
     return null;
   }
 
