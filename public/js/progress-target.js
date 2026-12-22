@@ -61,6 +61,9 @@ export function planContinue({ currentEid, episodes, progress = {}, titleStatus 
   if (isFinishedTitle({ status: titleStatus, totalEpisodes, currentN, lastAvailableN: episodeNumber(list[list.length - 1]) })) {
     return { action: 'finished' };
   }
+  // Для онгоинга не предлагаем повторно последнюю вышедшую серию, когда она
+  // уже просмотрена: следующей доступной серии пока нет.
+  if (currentN > 0 && currentN >= episodeNumber(list[list.length - 1])) return { action: 'finished' };
   // Онгоинг или неполные данные — карточку не прячем и не угадываем новую серию.
   return { action: 'unknown', eid: currentEid };
 }
@@ -86,6 +89,16 @@ export function isFinishedHistoryEntry(entry, progress = {}) {
   const p = eid != null ? progress[eid] : null;
   if (!p || !isWatchedProgress(p)) return false;
   return isFinishedTitle({ status: anime.status, totalEpisodes: anime.episodes, currentN: n, lastAvailableN: n });
+}
+
+// Новый эпизод может быть в истории всего с несколькими секундами прогресса
+// сразу после перехода с предыдущего. Считаем это продолжением, если соседняя
+// серия того же тайтла уже досмотрена; случайный короткий запуск не проходит.
+export function followsWatchedEpisode(entry, progress = {}) {
+  const n = Number(entry?.n) || 0;
+  const aid = Number(entry?.aid) || 0;
+  if (!aid || n <= 1) return false;
+  return Object.values(progress).some(p => Number(p?.aid) === aid && Number(p?.n) === n - 1 && isWatchedProgress(p));
 }
 
 // Время просмотра записи: cat (момент просмотра), иначе at (легаси/курсор).

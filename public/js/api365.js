@@ -1,7 +1,7 @@
 // Anime365: серии, переводы, видео. Тайтл ищем по MyAnimeList id (у Shikimori тот же id).
 import { state, store, ApiError } from './core.js';
 import { authorGroup, normAuthor } from './translation-names.js';
-import { isFinishedHistoryEntry, viewTime, shouldAcceptView, historyEntryBeats } from './progress-target.js';
+import { isFinishedHistoryEntry, followsWatchedEpisode, viewTime, shouldAcceptView, historyEntryBeats } from './progress-target.js';
 export { authorGroup, normAuthor } from './translation-names.js';
 
 // Токен Anime365 хранится на сервере у каждого пользователя; здесь — только «задан ли он»
@@ -231,14 +231,15 @@ export const lib = {
   history: () => store.get('history2', []),
   continueHistory() {
     const progress = lib.progress();
-    // Начатое (тот же порог, что и раньше) и ещё не досмотренное до конца тайтла.
+    // Случайные запуски короче двух минут не попадают в ряд; короткий старт
+    // следующей серии после досмотренной серии считается продолжением.
     // Полностью завершённый released-тайтл уходит из «Продолжить», но остаётся в истории.
-    return lib.history().filter(({ eid }) => progress[eid]?.t >= 120)
+    return lib.history().filter((entry) => progress[entry.eid]?.t >= 120 || followsWatchedEpisode(entry, progress))
       .filter((entry) => !isFinishedHistoryEntry(entry, progress));
   },
   pushHistory(anime, ep) {
     const h = lib.history().filter((x) => x.aid !== anime.id);
-    h.unshift({ aid: anime.id, eid: ep.id, ep: epLabel(ep), n: epNum(ep), anime: { id: anime.id, title: anime.title, name: anime.name, poster: anime.poster, posterBig: anime.posterBig, kind: anime.kind, episodes: anime.episodes, year: anime.year, airedOn: anime.airedOn, status: anime.status }, at: Date.now() });
+    h.unshift({ aid: anime.id, eid: ep.id, ep: epLabel(ep), n: epNum(ep), anime: { id: anime.id, title: anime.title, name: anime.name, poster: anime.poster, posterBig: anime.posterBig, kind: anime.kind, episodes: anime.episodes, aired: anime.aired, year: anime.year, airedOn: anime.airedOn, status: anime.status }, at: Date.now() });
     store.set('history2', h.slice(0, 40));
   },
   // Освежить данные тайтла в истории (например, онгоинг стал released), не трогая
@@ -250,7 +251,7 @@ export const lib = {
     if (i < 0) return false;
     const anime = { ...(h[i].anime || {}) };
     let changed = false;
-    for (const k of ['status', 'episodes', 'poster']) {
+    for (const k of ['status', 'episodes', 'aired', 'poster']) {
       if (patch[k] != null && patch[k] !== '' && anime[k] !== patch[k]) { anime[k] = patch[k]; changed = true; }
     }
     if (!changed) return false;
