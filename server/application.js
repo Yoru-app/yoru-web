@@ -1879,6 +1879,7 @@ ${PUBLIC_URL ? `<meta property="og:url" content="${PUBLIC_URL}/"><meta property=
       .sort((a, b) => b.lastSeen - a.lastSeen);
     return {
       settings: {
+        downloads: settings.downloads === true,
         appearance: appearance(settings.appearance),
         access: settings.access,
         allow: settings.allow,
@@ -1940,6 +1941,7 @@ ${PUBLIC_URL ? `<meta property="og:url" content="${PUBLIC_URL}/"><meta property=
     const p = url.pathname;
     const LEVELS = ['direct', 'fallback', 'proxy'];
     if (p === '/admin/settings') {
+      if (typeof b.downloads === 'boolean') settings.downloads = b.downloads;
       if ('appearance' in b) {
         if (!b.appearance || typeof b.appearance !== 'object' || Array.isArray(b.appearance))
           return sendJson(res, 400, { error: 'Неверный формат настроек оформления' });
@@ -2277,8 +2279,10 @@ ${PUBLIC_URL ? `<meta property="og:url" content="${PUBLIC_URL}/"><meta property=
    * Гость видит: главную, каталог, расписание, карточку аниме, публичное описание
    * серии, публичные картинки/арт и bootstrap. Всё, что раскрывает аккаунт,
    * провайдерские секреты, sync, личные данные и видео, гостю закрыто. */
+  const serveDownloads = require('./downloads')(env.YORU_DOWNLOADS_DIR || path.join(__dirname, '..', 'downloads'), sendJson, redirect);
   function publicConfig() {
     return {
+      downloads: settings.downloads === true,
       site: SITE,
       shiki: SHIKI,
       proxy: true,
@@ -2480,6 +2484,8 @@ ${PUBLIC_URL ? `<meta property="og:url" content="${PUBLIC_URL}/"><meta property=
           Array.isArray(list) ? list.map(({ id, name, russian, kind }) => ({ id, name, russian, kind })) : [],
         );
       }
+      if (p === '/downloads' || p.startsWith('/downloads/'))
+        return await serveDownloads(req, res, p, settings.downloads === true);
       if (p === '/api/bootstrap' && !req.user && req.method === 'GET') {
         return sendJson(res, 200, publicConfig());
       }

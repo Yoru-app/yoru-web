@@ -2,6 +2,8 @@
 defineProps({ name: String, active: Boolean, horizontal: Boolean, unread: Number, fullLabel: Boolean });
 
 const links = {
+  history: { href: '#library/history', label: 'История', icon: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/list-status-icons.svg#history"/></svg>' },
+  downloads: { href: '#downloads', label: 'Скачать Yoru', icon: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#download"/></svg>' },
   home: { href: '#', label: 'Главная', icon: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#home"/></svg>' },
   catalog: { href: '#catalog', label: 'Каталог', icon: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#layout-grid"/></svg>' },
   schedule: { href: '#schedule', label: 'Расписание', icon: '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#calendar"/></svg>' },
@@ -15,9 +17,9 @@ const links = {
   <a class="nav-a" :class="{ 'nav-bell': name === 'notifications' }" :href="links[name].href"
     :data-nav="name" :aria-current="active ? 'page' : undefined"
     :aria-label="links[name].label"
-    :title="horizontal || name === 'settings' ? links[name].label : undefined">
+    :title="links[name].label">
     <span class="nav-icon" aria-hidden="true" v-html="links[name].icon"></span>
-    <span v-if="name !== 'settings' || fullLabel" class="nav-l">{{ links[name].label }}</span>
+    <span v-if="name !== 'downloads' && (name !== 'settings' || fullLabel)" class="nav-l">{{ links[name].label }}</span>
     <b v-if="name === 'notifications'" class="dot" id="bellCount" :hidden="!unread">{{ unread > 99 ? '99+' : unread }}</b>
   </a>
 </template>

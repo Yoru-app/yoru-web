@@ -58,6 +58,7 @@ function draw() {
 
       <section class="set-card">
         <h2>Доступ</h2>
+        <label class="choice-item"><input type="checkbox" id="admDownloads" ${st.downloads ? 'checked' : ''}><span><b>Страница загрузок ПО</b><small>Показать значок скачивания в меню всем, включая гостей. Платформы и установщики задаются в downloads/platforms.json.</small></span></label>
         <div class="choice" role="radiogroup" aria-label="Кто может войти">
           ${[['invite', 'По списку', 'Войти могут только пользователи из списка ниже'],
              ['open', 'Любой аккаунт Shikimori', 'Вход открыт всем, кроме заблокированных пользователей']].map(([v, t, d]) =>
@@ -216,6 +217,13 @@ function bind() {
       },
     });
   });
+  $('#admDownloads').onchange = async ({target}) => {
+    target.disabled = true;
+    if (!await act('/admin/settings', { downloads: target.checked }, 'Настройки загрузок сохранены')) {
+      target.checked = !target.checked;
+      target.disabled = false;
+    }
+  };
   $$('input[name="admAccess"]').forEach((r) => r.onchange = () => act('/admin/settings', { access: r.value }, r.value === 'open' ? 'Вход открыт для любого аккаунта Shikimori' : 'Вход только по списку'));
   $$('input[name="admDefault"]').forEach((r) => r.onchange = () => act('/admin/settings', { defaultVideo: r.value }, 'Правило для новых пользователей сохранено'));
   $('#admCapForm').onsubmit = (e) => { e.preventDefault(); act('/admin/settings', { dailyCapMB: Math.round((+$('#admCap').value || 0) * 1024) }, 'Лимит сохранён'); };

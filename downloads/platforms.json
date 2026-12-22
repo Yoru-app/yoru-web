@@ -1,0 +1,8 @@
+[
+  { "id": "windows", "name": "Windows", "status": "soon", "file": "Yoru-Setup.exe" },
+  { "id": "android", "name": "Android", "status": "soon", "file": "Yoru.apk" },
+  { "id": "tv", "name": "Android TV", "status": "soon", "file": "Yoru-TV.apk" },
+  { "id": "ios", "name": "iOS", "status": "hidden" },
+  { "id": "macos", "name": "macOS", "status": "hidden" },
+  { "id": "linux", "name": "Linux", "status": "hidden" }
+]

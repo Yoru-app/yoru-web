@@ -617,7 +617,7 @@ const ROWS = {
       const n = Number(plan.action === 'next' ? plan.n : x.n);
       return wideCard(x.anime, { href: `#watch-${x.aid}-${plan.eid}`, kicker: plan.label || x.ep, sub,
         progress: p, action: true, episode: !full && Number.isInteger(n) && n > 0 ? n : null });
-    }), true), '<a class="section-link" href="#library/history">История</a>');
+    }), true));
   },
   async newEps(hero, full) {
     if (!loggedIn() && !store.get('shikiNick', '')) return '';

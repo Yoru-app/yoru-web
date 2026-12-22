@@ -64,17 +64,17 @@ const counts = computed(() => {
   for (const rate of list.value || []) result[rate.status] = (result[rate.status] || 0) + 1;
   return result;
 });
-const pickerItems = computed(() => tabs.map(([id, name]) => ({
+const pickerItems = computed(() => LIST_STATUS.map(([id, name]) => ({
   id, name, count: counts.value[id], className: `st-${id}`, icon: `/list-status-icons.svg#${id}`,
 })));
 
 watch(() => props.route.tab, (requested) => {
   const saved = store.get('libTab', 'watching');
-  const next = [requested, saved].find((id) => tabs.some(([key]) => key === id)) || 'watching';
+  const next = [requested, saved === 'history' ? null : saved].find((id) => tabs.some(([key]) => key === id)) || 'watching';
   const step = tabs.findIndex(([key]) => key === next) - tabs.findIndex(([key]) => key === tab.value);
   tabShift.value = `${Math.sign(step) * 10}px`;
   tab.value = next;
-  store.set('libTab', tab.value);
+  if (next !== 'history') store.set('libTab', next);
 }, { immediate: true });
 watch(tab, () => { shown.value = 60; });
 function selectTab(id) { location.hash = `library/${id}`; }
@@ -181,16 +181,16 @@ defineExpose({ refresh });
   <main v-content-motion id="view" data-page="library" tabindex="-1">
     <div class="page-head lib-head">
       <div>
-        <h1 class="page-title">Моё</h1>
+        <h1 class="page-title">{{ tab === 'history' ? 'История' : 'Моё' }}</h1>
         <p v-if="!account" class="page-sub">История просмотра в этом браузере. Подключите Shikimori, чтобы видеть и вести свой список.</p>
       </div>
-      <div v-if="account" class="lib-tools">
+      <div v-if="account && tab !== 'history'" class="lib-tools">
         <FilterSelect id="libSort" v-model="sort" :items="sorts" default-value="updated" :width="240" />
         <CardSize />
         <button class="btn ghost small" type="button" :disabled="refreshing" @click="refresh(true)">Обновить</button>
       </div>
     </div>
-    <div class="section"><SectionPicker :model-value="tab" label="Мой список" :items="pickerItems"
+    <div v-if="tab !== 'history'" class="section"><SectionPicker :model-value="tab" label="Мой список" :items="pickerItems"
       @update:model-value="selectTab" /><hr class="library-divider"></div>
     <div v-if="account && tab !== 'history'" class="section library-filters">
       <AnimeFilters :filters="filters" prefix="lib" @change="Object.assign(filters, $event)">

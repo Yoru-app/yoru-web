@@ -33,7 +33,8 @@ import { applyHoverMode } from '../public/js/motion-prefs.js';
 import { moveFocus } from './directional-focus.js';
 
 const route = shallowRef(readRoute());
-const activePage = computed(() => route.value.name);
+const activePage = computed(() => route.value.name === 'library' && route.value.tab === 'history' ? 'history' : route.value.name);
+const downloads = ref(false);
 const page = ref(null);
 const ready = ref(false);
 const firstView = ref(false);
@@ -46,6 +47,7 @@ const topbar = useTemplateRef('topbar');
 const sideNavigation = useTemplateRef('sideNavigation');
 const coverRoute = shallowRef(null);
 const nativePages = {
+  downloads: defineAsyncComponent(() => import('./DownloadsPage.vue')),
   home: HomePage, catalog: CatalogPage, schedule: SchedulePage, library: LibraryPage,
   profile: defineAsyncComponent(() => import('./ProfilePage.vue')),
   settings: defineAsyncComponent(() => import('./SettingsPage.vue')),
@@ -253,7 +255,6 @@ const bootstrap = () => fetch('/api/bootstrap', { cache:'no-store', signal:Abort
 let refreshing = false;
 async function onVisible() {
   if (!ready.value || document.visibilityState !== 'visible') return;
-  if (state.guest) return; // гостю персональные данные недоступны
   if (refreshing) return;
   refreshing = true;
   try {
@@ -261,6 +262,8 @@ async function onVisible() {
     if (response.status === 401) { location.href = '/login'; return; }
     if (!response.ok) return;
     const config = await response.json();
+    downloads.value = config.downloads === true;
+    if (state.guest) return;
     if (!config.me) { location.href = '/login'; return; }
     if (config.me.id !== state.me?.id) { location.reload(); return; }
     state.me = config.me;
@@ -289,6 +292,7 @@ onMounted(async () => {
     if (!response.ok) throw new Error('Не удалось получить настройки');
     const config = await response.json();
     const authed = !!config.me;
+    downloads.value = config.downloads === true;
     state.site = config.site || state.site;
     state.shikiOrigin = config.shiki || state.shikiOrigin;
     state.auth = config.auth || { configured: false, loggedIn: false, expired: true, user: null, scope: '' };
@@ -353,11 +357,11 @@ onUnmounted(() => {
 
 <template>
   <SearchPalette ref="palette" @search="searchFromPalette" />
-  <AppNavigation v-if="!horizontal" ref="sideNavigation" :account="account" :compact="compactMenu" :active-page="activePage" :unread="unread" :guest="state.guest" />
+  <AppNavigation v-if="!horizontal" ref="sideNavigation" :downloads="downloads" :account="account" :compact="compactMenu" :active-page="activePage" :unread="unread" :guest="state.guest" />
   <div class="main">
     <header ref="topbar" class="topbar">
       <BrandLogo v-if="horizontal" />
-      <AppNavigation v-if="horizontal" :active-page="activePage" :unread="unread" horizontal :guest="state.guest" />
+      <AppNavigation v-if="horizontal" :downloads="downloads" :active-page="activePage" :unread="unread" horizontal :guest="state.guest" />
       <form id="searchForm" class="search" role="search" @submit.prevent="submitSearch">
         <svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#search"/></svg>
         <label class="sr" for="q">Поиск аниме</label>
@@ -381,7 +385,7 @@ onUnmounted(() => {
         <p>Гостю доступны главная, каталог и страницы тайтлов. Для видео, списков и синхронизации нужен вход.</p>
         <a class="btn primary" href="/login">Войти через Shikimori</a>
       </section>
-      <main v-else-if="ready && route.name === 'missing'" id="view" data-page="missing" tabindex="-1">
+      <main v-else-if="ready && (route.name === 'missing' || (route.name === 'downloads' && !downloads))" id="view" data-page="missing" tabindex="-1">
         <NotFound />
       </main>
       <component v-else-if="ready" :is="nativePages[route.name]" :key="pageKey(route)" ref="page" :route="route"

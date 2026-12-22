@@ -12,6 +12,7 @@ services:
       DATA_DIR: /app/data
     volumes:
       - ./data:/app/data
+      - ./downloads:/app/downloads:ro
     # Порт на хосте. По умолчанию только локально (127.0.0.1) — снаружи сайт доступен через ваш прокси.
     ports:
       - "${YORU_BIND:-127.0.0.1:5366}:5366"
