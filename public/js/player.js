@@ -683,9 +683,19 @@ export function makePlayer(root, h) {
       else if (e.key === 'End') n = rows.length - 1;
       else n = Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
       e.preventDefault();
-      rows[n].focus({ preventScroll: false });
+      focusEpisodeRow(rows[n]);
     });
     return panel;
+  }
+  // During the slide-in, scrollIntoView would also pan the player horizontally.
+  function focusEpisodeRow(row, center = false) {
+    const list = row.parentElement;
+    const bounds = row.getBoundingClientRect();
+    const viewport = list.getBoundingClientRect();
+    if (center) list.scrollTop += bounds.top - viewport.top + (bounds.height - list.clientHeight) / 2;
+    else if (bounds.top < viewport.top) list.scrollTop += bounds.top - viewport.top;
+    else if (bounds.bottom > viewport.bottom) list.scrollTop += bounds.bottom - viewport.bottom;
+    row.focus({ preventScroll: true });
   }
   function fillEpPanel() {
     if (!epPanel) return;
@@ -711,7 +721,7 @@ export function makePlayer(root, h) {
     fillEpPanel();
     if (focus) {
       const cur = epPanel.querySelector('[data-eid][aria-current="true"]') || epPanel.querySelector('[data-eid]');
-      if (cur) { cur.scrollIntoView({ block: 'center' }); cur.focus({ preventScroll: true }); }
+      if (cur) focusEpisodeRow(cur, true);
       else epPanel.querySelector('.vp-ep-close')?.focus({ preventScroll: true });
     }
     return true;

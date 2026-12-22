@@ -6,6 +6,7 @@ import { computed, shallowRef } from 'vue';
 
 const props = defineProps({
   activity: { type: Array, default: () => [] },
+  joined: String,
   loading: Boolean,
   unavailable: Boolean,
 });
@@ -47,7 +48,7 @@ const range = computed(() => periods.value.length
       <p v-if="maximum && mode==='area'">{{ range }}</p>
     </header>
     <ChartSwitch v-model="mode" name="Активность" :options="[['heat','Тепловая карта'],['area','Область']]" />
-    <MonthlyHistory v-if="mode==='heat'" />
+    <MonthlyHistory :joined="joined" v-if="mode==='heat'" />
     <div v-else-if="loading" class="activity-placeholder" role="status">
       <span class="sr">Загружаем активность Shikimori</span>
     </div>

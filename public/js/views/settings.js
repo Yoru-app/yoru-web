@@ -22,10 +22,6 @@ export const CHRONO_MODES = [
   ['seasons_movies', 'Сезоны и фильмы', 'Сезоны плюс полнометражные фильмы'],
   ['all', 'Вся хронология', 'Все части франшизы: OVA, спешлы, рекапы, клипы'],
 ];
-const CHRONO_LAYOUTS = [
-  ['horizontal', 'Горизонтально', 'Одна прокручиваемая строка'],
-  ['vertical', 'Вертикально', 'Карточки друг под другом на широком экране'],
-];
 
 async function refreshMe() {
   try { const r = await fetch('/me', { cache: 'no-store' }); if (r.ok) state.me = await r.json(); } catch { /* офлайн */ }
@@ -215,10 +211,6 @@ const SECTION_HTML = {
         <p class="set-lead">Какие части учитывать при нумерации. Вкладка «Хронология» показывает всё, но отмечает части, которые учитываются.</p>
         ${choice('chronoMode', CHRONO_MODES, store.get('chronoMode', 'seasons_movies'))}
         <p class="set-note">Спин-оффы-сериалы Shikimori помечает так же, как обычные сезоны, поэтому отсеять их по типу нельзя: они попадут в счёт в любом режиме, кроме случаев, когда это OVA или фильм.</p>
-      </section>
-      <section class="set-card">
-        <h2>Вид хронологии</h2>
-        ${choice('chronoLayout', CHRONO_LAYOUTS, store.get('chronoLayout', 'horizontal'))}
       </section>`;
   },
 
@@ -397,7 +389,6 @@ const SECTION_BIND = {
     on('#setTitleSolid', 'onchange', e => store.set('titleSolid', e.target.checked));
     on('#setTitlePoster', 'onchange', e => store.set('titlePoster', e.target.checked));
     radios('chronoMode', (v) => { store.set('chronoMode', v); toast('Номер в хронологии обновлён'); });
-    radios('chronoLayout', (v) => { store.set('chronoLayout', v); toast('Вид хронологии сохранён'); });
   },
   player() {
     on('#setAutoplay', 'onchange', (e) => store.set('autoplay', e.target.checked));

@@ -347,6 +347,17 @@ function heroCopy({ anime: a, kicker, details }, active = false) {
   `;
 }
 
+// Visual labels only: the neighbour itself is the sole focusable button.
+function previewActions({ anime, cta }) {
+  const rate = rateOf(anime.id);
+  const list = rate ? esc(listLabel(rate.status)) : canEdit() ? ICON.plus + 'Запланировать' : '';
+  return `<div class="hero-actions">
+    <span class="btn primary hero-play">${ICON.play}<span class="hero-play-text">${esc(cta)}</span></span>
+    <span class="btn ghost">Подробнее</span>
+    ${loggedIn() && list ? `<span class="btn ghost">${list}</span>` : ''}
+  </div>`;
+}
+
 function updateNeighbors(el, index) {
   for (const button of el.querySelectorAll('.hero-neighbor')) {
     const step = button.classList.contains('prev') ? -1 : 1;
@@ -358,7 +369,7 @@ function updateNeighbors(el, index) {
     }
     if (!button.querySelector('.hero-preview')) {
       button.insertAdjacentHTML('beforeend', `<div class="hero-preview" aria-hidden="true" inert>
-        <div class="hero-text">${heroCopy(entry)}</div>
+        <div class="hero-text">${heroCopy(entry)}${previewActions(entry)}</div>
         ${!bannerOf(anime.id) ? `<div class="hero-poster">${posterHTML(anime, true)}</div>` : ''}
       </div>`);
       fitTitle(button.querySelector('.hero-title'));
@@ -401,7 +412,7 @@ function rotateHero(el, content, previous, index, step, oldText) {
   }
   if (reducedMotion.matches || !belt.animate) { settle(); return; }
 
-  animateMotion($('.hero-actions', stage), [{ opacity: 0 }, { opacity: 1 }], 220, { delay: 240, fill: 'both' });
+  animateMotion($('.hero-actions', stage), [{ opacity: .46 }, { opacity: 1 }], 180, { delay: 240, fill: 'both' });
 
   const offset = dir > 0 ? 'calc(100% + var(--slide-gap))' : 'calc(-100% - var(--slide-gap))';
   const rotation = { next: null };

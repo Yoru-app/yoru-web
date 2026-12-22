@@ -149,7 +149,7 @@ onBeforeUnmount(() => motion?.revert());
         <dt :title="index === 4 ? 'Оценка по отмеченным сериям и их длительности на Shikimori' : null">{{ label }}</dt>
         <dd>
           <small v-if="index === 4 && value > 0" aria-label="Примерно">≈ </small>
-          <span aria-hidden="true" data-counter :class="{ 'rating-value': index === 3 && value != null }">{{ format(value, index) }}</span>
+          <span aria-hidden="true" data-counter>{{ format(value, index) }}</span>
           <span class="sr">{{ format(value, index) }}</span>
           <small v-if="index === 3 && value != null">/ 10</small>
         </dd>

@@ -75,7 +75,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', close));
       </div>
       <div id="suggestions" role="listbox" aria-label="Подсказки">
         <button id="suggest-0" type="submit" role="option" tabindex="-1" :aria-selected="active === 0" @mousemove="active = 0" @click.prevent="submit(0)">
-          <svg class="yl" aria-hidden="true"><use href="/yoru-icons.svg#grid"/></svg>
+          <svg class="yl" aria-hidden="true"><use href="/yoru-icons.svg#layout-grid"/></svg>
           <span>{{ term ? 'Искать «' + term + '» в каталоге' : 'Открыть каталог' }}</span><kbd>Enter</kbd>
         </button>
         <p v-if="options.length">{{ term ? 'Тайтлы' : 'Недавние запросы' }}</p>
@@ -88,6 +88,10 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', close));
           <small v-if="item.year">{{ item.year }}</small>
         </button>
       </div>
+      <footer class="keys" aria-hidden="true">
+        <span><kbd>↑</kbd><kbd>↓</kbd> Выбрать</span>
+        <span><kbd>Enter</kbd> Найти</span>
+      </footer>
     </form>
   </dialog>
 </template>
@@ -108,4 +112,30 @@ span { flex: 1; min-width: 0; }
 span, small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 small, p { display: block; color: var(--muted); font-size: 13px; }
 p { margin: 14px 12px 4px; }
+
+.palette {
+  width:min(660px,94vw); border-radius:var(--r-lg);
+  border-color:color-mix(in srgb,var(--lantern) 40%,var(--line));
+  box-shadow:0 24px 80px #0007,0 0 32px color-mix(in srgb,var(--lantern) 6%,transparent);
+}
+.palette::backdrop { background:#09060996; backdrop-filter:blur(8px); }
+.entry {
+  margin:16px 16px 0; padding:14px 16px; border:1px solid var(--line); border-radius:var(--r-md);
+  background:var(--night); color:var(--accent-text);
+}
+.entry:focus-within { border-color:var(--lantern); }
+.entry input { font:500 17px var(--body); }
+.entry input::placeholder { color:var(--faint); }
+kbd { background:var(--night-3); color:var(--muted); font-weight:600; }
+[role=listbox] { padding:12px 16px 16px; max-height:50dvh; overflow:auto; }
+[role=option] { min-height:48px; font-weight:600; border-radius:var(--r-md); }
+[role=option] svg, [aria-selected=true] { color:var(--accent-text); }
+[aria-selected=true] { box-shadow:none; background:color-mix(in srgb,var(--lantern) 13%,var(--night-2)); }
+img { width:38px; height:54px; border-radius:8px; }
+small { font-weight:400; margin-top:3px; }
+p { font:600 14px var(--display); margin:18px 12px 8px; }
+.keys { display:flex; gap:20px; align-items:center; padding:14px 20px; border-top:1px solid var(--line); position:relative; isolation:isolate; }
+.keys::before { content:""; position:absolute; inset:0; z-index:-1; background:var(--accent-text); opacity:.12; mask:url('/brand/pattern-fans.svg') right center / 100px auto repeat; }
+.keys span { flex:none; display:flex; align-items:center; gap:5px; font-size:12px; color:var(--muted); }
+@media (max-width:480px) { .keys { display:none; } }
 </style>

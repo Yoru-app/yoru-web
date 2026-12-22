@@ -396,7 +396,7 @@ kbd{font-family:var(--body);font-size:12px;border:1px solid var(--line);border-b
 .vp{position:relative;aspect-ratio:16/9;background:#000;border-radius:var(--r-lg);overflow:hidden;container-type:inline-size;user-select:none;-webkit-user-select:none;outline:none;color:#fff;--sub-scale:1}
 .vp:focus-visible,.vp :focus-visible{outline:none}
 .vp :is(button,a,input):focus-visible{background-color:rgba(255,255,255,.2)}
-.vp.fs,.vp:fullscreen{border-radius:0;aspect-ratio:auto;width:100vw;height:100vh}
+.vp.fs,.vp:fullscreen{border-radius:0;aspect-ratio:auto;width:100vw;height:100vh;overflow:clip}
 /* Fallback fullscreen: браузер без (или отказавший) Element.requestFullscreen. Класс режима — на стабильном
    владельце #vp; фиксируем его на весь viewport с учётом safe-area, чтобы контролы/панель серий не уходили за вырез. */
 #vp.vp-fs-mode{
@@ -738,7 +738,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;back
 .t-poster{border-radius:var(--r-lg);box-shadow:0 30px 70px -24px rgba(0,0,0,.85);outline:1px solid rgba(255,255,255,.08)}
 .t-info{padding-bottom:6px}
 .t-alt{min-height:1em}
-.t-body{padding-top:20px}
+.section.t-body{padding-top:0}
 .t-body .genres{margin-top:0}
 .t-body .genres + .t-desc{margin-top:12px}
 .t-src{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0}

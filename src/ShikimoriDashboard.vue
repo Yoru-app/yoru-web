@@ -132,7 +132,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <ShikimoriActivity v-if="connected" :activity="activity"
+    <ShikimoriActivity :joined="profile.created_at" v-if="connected" :activity="activity"
       :loading="profileLoading" :unavailable="!!profileError" />
 
     <div v-if="listError || profileError" class="shiki-tile shiki-feedback" role="status">

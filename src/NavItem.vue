@@ -19,7 +19,7 @@ const links = {
     :aria-label="links[name].label"
     :title="links[name].label">
     <span class="nav-icon" aria-hidden="true" v-html="links[name].icon"></span>
-    <span v-if="name !== 'downloads' && (name !== 'settings' || fullLabel)" class="nav-l">{{ links[name].label }}</span>
+    <span v-if="name !== 'downloads' && name !== 'notifications' && (name !== 'settings' || fullLabel)" class="nav-l">{{ links[name].label }}</span>
     <b v-if="name === 'notifications'" class="dot" id="bellCount" :hidden="!unread">{{ unread > 99 ? '99+' : unread }}</b>
   </a>
 </template>

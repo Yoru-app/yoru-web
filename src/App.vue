@@ -357,11 +357,11 @@ onUnmounted(() => {
 
 <template>
   <SearchPalette ref="palette" @search="searchFromPalette" />
-  <AppNavigation v-if="!horizontal" ref="sideNavigation" :downloads="downloads" :account="account" :compact="compactMenu" :active-page="activePage" :unread="unread" :guest="state.guest" />
+  <AppNavigation v-if="!horizontal" ref="sideNavigation" :account="account" :compact="compactMenu" :active-page="activePage" :guest="state.guest" />
   <div class="main">
     <header ref="topbar" class="topbar">
       <BrandLogo v-if="horizontal" />
-      <AppNavigation v-if="horizontal" :downloads="downloads" :active-page="activePage" :unread="unread" horizontal :guest="state.guest" />
+      <AppNavigation v-if="horizontal" :active-page="activePage" horizontal :guest="state.guest" />
       <form id="searchForm" class="search" role="search" @submit.prevent="submitSearch">
         <svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#search"/></svg>
         <label class="sr" for="q">Поиск аниме</label>
@@ -369,9 +369,10 @@ onUnmounted(() => {
         <input id="q" aria-keyshortcuts="Control+k Meta+k" v-model="query" type="search" autocomplete="off" @input="queueSearch"
           :placeholder="compactMenu ? 'Поиск' : horizontal ? 'Поиск аниме' : 'Найти аниме: «Фрирен», «Магическая битва», «Re:Zero»'">
       </form>
+      <NavItem v-if="downloads" name="downloads" :active="activePage === 'downloads'" horizontal />
       <NavItem v-if="horizontal" name="settings" :active="route.name === 'settings'" horizontal />
-      <NavItem v-if="compactMenu" name="notifications" :active="activePage === 'notifications'" :unread="unread" />
       <ThemeToggle v-if="horizontal || compactMenu" horizontal />
+      <NavItem name="notifications" :active="activePage === 'notifications'" :unread="unread" horizontal />
       <a v-if="!compactMenu" id="me" class="me" :class="{ guest: !account }" :href="account ? '#profile' : '/login'"
         :aria-label="account?.nickname || 'Войти в Yoru'" :title="account ? 'Профиль' : 'Войти в Yoru'">
         <img v-if="account?.avatar" :src="imgSrc(account.avatar, state.shikiOrigin)" alt="">

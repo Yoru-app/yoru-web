@@ -246,13 +246,14 @@ body.menu-h #hero.hero-framed { margin-top: 20px; }
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: clamp(24px, 5vw, 72px);
-  padding-bottom: 72px; /* 46px action row + 26px margin */
+  padding-bottom: 0;
   position: absolute;
   inset: clamp(24px, 3cqw, 56px);
   text-align: left;
   pointer-events: none;
 }
 
+.hero-preview .hero-actions { opacity:.46; pointer-events:none; }
 #hero .hero-text { align-self: stretch; }
 #hero .hero-kicker { margin-bottom: auto; padding-bottom: 14px; }
 #hero:has(.with-banners) .hero-inner { flex: 1 0 auto; }

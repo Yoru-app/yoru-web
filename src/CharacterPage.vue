@@ -1,6 +1,6 @@
 <script setup>
 import NotFound from './NotFound.vue';
-import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue';
+import { useTemplateRef, computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue';
 import { ApiError, errorBlock, hue, imgSrc, state, stripHtml } from '../public/js/core.js';
 import { KIND, rest } from '../public/js/shiki.js';
 
@@ -45,7 +45,21 @@ const animes = computed(() => {
     }));
 });
 
+const descriptionExpanded = shallowRef(false);
+const descriptionOverflows = shallowRef(false);
+const descriptionBox = useTemplateRef('descriptionBox');
+watch([descriptionBox, descriptionExpanded], ([box, expanded], _, onCleanup) => {
+  if (!box || expanded) return;
+  const measure = () => { descriptionOverflows.value = box.scrollHeight > box.clientHeight + 4; };
+  measure();
+  const observer = new ResizeObserver(measure);
+  observer.observe(box);
+  onCleanup(() => observer.disconnect());
+}, { flush: 'post' });
+
 async function refresh(id) {
+  descriptionExpanded.value = false;
+  descriptionOverflows.value = false;
   const request = ++sequence;
   screen.value = null;
   error.value = null;
@@ -104,9 +118,11 @@ onBeforeUnmount(() => { active = false; });
       </section>
       <section v-if="description.length" class="section">
 
-        <div class="t-desc character-desc">
+        <div ref="descriptionBox" id="character-desc" class="t-desc character-desc" :class="{ clamped: !descriptionExpanded }">
           <template v-for="(line, index) in description" :key="index"><template v-if="index"><br><br></template>{{ line }}</template>
         </div>
+        <button v-if="descriptionOverflows || descriptionExpanded" class="more" type="button" aria-controls="character-desc"
+          :aria-expanded="descriptionExpanded" @click="descriptionExpanded = !descriptionExpanded">{{ descriptionExpanded ? 'Свернуть' : 'Развернуть' }}</button>
       </section>
       <section v-if="animes.length" class="section">
         <h2 class="section-title">Аниме с персонажем</h2>
@@ -146,6 +162,8 @@ onBeforeUnmount(() => { active = false; });
 .character-anime-name { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
 .character-anime:is(:hover,:focus-visible) .character-anime-name { color: var(--accent-text); }
 .character-anime-meta { color: var(--faint); font-size: 13px; }
+.character-desc.t-desc.clamped { -webkit-line-clamp:10; }
+.character-desc + .more { display:block; margin:10px auto 0; }
 .character-desc { max-width: 760px; margin: auto; text-align: center; text-wrap: pretty; }
 .character-copy .t-name { font-size: clamp(26px,4vw,42px); line-height: 1.2; }
 .character-copy .t-alt { font-size: 15px; color: var(--muted); }

@@ -42,7 +42,6 @@ const chronoModes = [
   ['all', 'Все'],
 ];
 const chronoMode = shallowRef(store.get('chronoMode', 'seasons_movies'));
-const chronoLayout = shallowRef(store.get('chronoLayout', 'horizontal'));
 let titleActions;
 const tabs = [
   ['eps', 'Серии'], ['chrono', 'Хронология'], ['franchise', 'Франшиза'], ['rel', 'Связанное'],
@@ -138,10 +137,6 @@ function selectChronoMode(mode) {
   chronoMode.value = mode;
   store.set('chronoMode', mode);
   titleActions?.refreshChronology();
-}
-function selectChronoLayout(layout) {
-  chronoLayout.value = layout;
-  store.set('chronoLayout', layout);
 }
 function filterGenre(id) { Object.assign(catalog, { genres: [+id], search: '' }); }
 onMounted(() => {
@@ -248,15 +243,9 @@ onBeforeUnmount(() => {
             <button v-for="[id, name] in chronoModes" :key="id" type="button"
               :aria-pressed="chronoMode === id" @click="chronoMode !== id && selectChronoMode(id)">{{ name }}</button>
           </div>
-          <label v-if="!mobile" class="chronology-layout">
-            <span :class="{ 'layout-active': chronoLayout !== 'vertical' }" aria-hidden="true">Горизонтальный</span>
-            <input class="toggle" type="checkbox" role="switch" aria-label="Вертикальный вид хронологии"
-              :checked="chronoLayout === 'vertical'" @change="selectChronoLayout($event.target.checked ? 'vertical' : 'horizontal')">
-            <span :class="{ 'layout-active': chronoLayout === 'vertical' }" aria-hidden="true">Вертикальный</span>
-          </label>
         </div>
         <FranchiseMap v-if="tab === 'franchise'" :key="anime.id" :anime="anime" />
-        <div v-show="tab !== 'franchise'" id="tPane" class="t-pane" :style="{ '--title-tab-shift': tabShift }" :class="{ 'chrono-vertical': !mobile && chronoLayout === 'vertical' }"><div class="loading"><span class="spin" aria-label="Загрузка"></span></div></div>
+        <div v-show="tab !== 'franchise'" id="tPane" class="t-pane chrono-vertical" :style="{ '--title-tab-shift': tabShift }"><div class="loading"><span class="spin" aria-label="Загрузка"></span></div></div>
       </section>
     </template>
   </main>
@@ -276,8 +265,6 @@ onBeforeUnmount(() => {
 .chrono-count-toggle button { height: auto; min-height: 36px; padding: 4px clamp(8px, 2vw, 16px); }
 .chrono-count-toggle button[aria-pressed="true"] { color: var(--lantern); }
 .chrono-count-toggle > :deep(.active-indicator) { border-radius: 999px; }
-.chronology-layout { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; color: var(--muted); font-size: 13px; }
-.layout-active { color: var(--text); }
 @media (max-width: 760px) {
   .chronology-controls { flex-direction: column; align-items: stretch; }
 }
