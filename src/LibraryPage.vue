@@ -7,7 +7,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch } fr
 import { ICON, errorBlock, relTime, state, store, toast } from '../public/js/core.js';
 import { KIND, LIST_STATUS, canEdit, hydratePosters, listAnimes, loadRates, loggedIn, rates, saveRate } from '../public/js/shiki.js';
 import { lib } from '../public/js/api365.js';
-import { wideCard } from '../public/js/components.js';
+import { wideCard, loadEpisodeStills } from '../public/js/components.js';
 import AnimeCard from './AnimeCard.vue';
 import { vCardEntrance } from './card-entrance.js';
 import AnimeFilters from './AnimeFilters.vue';
@@ -26,6 +26,13 @@ const who = loggedIn() ? state.auth.user.nickname : store.get('shikiNick', '');
 const account = computed(() => loggedIn() || Boolean(who));
 const list = shallowRef(null);
 const history = shallowRef([]);
+const historyGrid = ref(null);
+watch([historyGrid, history], ([grid], _, cleanup) => {
+  if (!grid || !state.me?.tmdb) return;
+  const controller = new AbortController();
+  cleanup(() => controller.abort());
+  void loadEpisodeStills(grid, controller.signal);
+}, { flush: 'post' });
 const loading = ref(false);
 const refreshing = ref(false);
 const error = shallowRef(null);
@@ -147,6 +154,7 @@ function historyCard(item) {
   const percent = lib.pct(item.eid, positions.value);
   const at = relTime(new Date(item.at).toISOString());
   return wideCard(item.anime, { href: `#watch-${item.aid}-${item.eid}`, kicker: item.ep,
+    episode: item.n,
     sub: percent ? `Просмотрено ${percent}%, ${at}` : at, progress: percent, action: true });
 }
 async function increment(rate) {
@@ -199,7 +207,7 @@ defineExpose({ refresh });
             @click="detailed = !!i">{{ label }}</button>
         </div>
         <DetailedHistory v-if="detailed && state.me" />
-        <div v-else-if="history.length" v-card-entrance="'history'" class="wide-grid">
+        <div v-else-if="history.length" ref="historyGrid" v-card-entrance="'history'" class="wide-grid">
           <div v-for="item in history" :key="item.eid" class="history-card" v-html="historyCard(item)"></div>
         </div>
         <div v-else class="empty"><h3>Здесь появятся начатые серии</h3><p>Включите любую серию, и она будет ждать вас здесь с того же места.</p><a class="btn primary" href="#catalog">Выбрать аниме</a></div>

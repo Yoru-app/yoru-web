@@ -8,7 +8,7 @@ import { loadBanners, bannerOf, posterHTML, posterArtwork, heroCoverOf, loadHero
 import { freshTranslations, lib, seriesByMal, sortEpisodes, epLabel, epNum } from '../api365.js';
 import { isWatchedProgress, planContinue } from '../progress-target.js';
 import { FITS, ALIGNS, watchFit, pendingAttr, bannerLook } from '../fitart.js';
-import { animeCard, wideCard, section, row, statusLine } from '../components.js';
+import { animeCard, wideCard, section, row, statusLine, loadEpisodeStills } from '../components.js';
 import { animeFacts, nextEpisodeFact } from '../anime-facts.js';
 import { mountRowArrows } from '../hscroll.js';
 import { animateMotion, reducedMotion } from '../interface-motion.js';
@@ -598,34 +598,6 @@ async function discoveryAnimes(kind, count, recent) {
   return matches.slice(0, count);
 }
 
-// Показываем баннер сразу. Меняем его только после успешной загрузки кадра.
-async function loadContinueStills(box) {
-  const cards = $$('.wcard[data-episode]', box);
-  const missing = cards.filter(card => !card.dataset.aired).map(card => +card.dataset.mal);
-  const dates = new Map((await getAnimesByIds(missing)).map(a => [a.id, a.airedOn]));
-  async function loadNext() {
-    while (cards.length) {
-      const card = cards.shift();
-      if (!card.isConnected) continue;
-      const { mal, episode, aired } = card.dataset;
-      try {
-        const params = new URLSearchParams({ mal, episode, aired: aired || dates.get(+mal) || '' });
-        const response = await fetch('/episode-still?' + params);
-        if (!response.ok) continue;
-        const { still } = await response.json();
-        if (!still || !card.isConnected) continue;
-        const frame = new Image();
-        frame.className = 'bn';
-        frame.alt = '';
-        frame.src = imgSrc(still);
-        await frame.decode();
-        if (card.isConnected) $('img.bn', card)?.replaceWith(frame);
-      } catch { /* Нет кадра или пропала связь — остаётся баннер. */ }
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(cards.length, 3) }, loadNext));
-}
-
 /* ---------- ряды ---------- */
 const ROWS = {
   ...Object.fromEntries(DISCOVERY_ROWS.map(([key, title, kind, recent]) => [key, async (_, full) => {
@@ -822,7 +794,7 @@ export function mountHome(host, prefs, refresh) {
       if (!isCurrent()) return;
       const box = $(`[data-row="${k}"]`, host); if (!box) return;
       box.innerHTML = html;
-      if (k === 'continue' && state.me?.tmdb) void loadContinueStills(box);
+      if (k === 'continue' && state.me?.tmdb) void loadEpisodeStills(box);
       for (const card of $$('a.card', box)) {
         card.setAttribute('aria-keyshortcuts', 'Shift+F10');
         if (prefs.metaOnHover && matchMedia('(hover: hover)').matches) {

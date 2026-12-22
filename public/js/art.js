@@ -169,7 +169,8 @@ export function posterHTML(a, big = false) {
   return `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" data-cover${pending ? ` data-cv="${pending}"` : ''}>`;
 }
 // Баннер для широкой карточки или фона. Нет баннера — размытая обложка.
-export function bannerHTML(a, cls = 'bn', live = false) {
+export function bannerHTML(a, cls = 'bn', live = false, still = '') {
+  if (still) return `<img class="${cls}" src="${esc(imgSrc(still))}" alt="" loading="lazy" decoding="async" data-cover data-still-for="${+a.id}">`;
   const b = bannerOf(a.id);
   if (live && !b && a.id && !art.has(+a.id)) loadArt([a.id]);
   const p = coverOf(a.id) || a.posterBig || a.poster;
@@ -189,6 +190,10 @@ document.addEventListener('load', ({ target }) => {
 document.addEventListener('error', (e) => {
   const img = e.target;
   if (img.tagName !== 'IMG') return;
+  if (img.dataset.stillFor) {
+    img.outerHTML = bannerHTML({id:+img.dataset.stillFor}, 'bn', true);
+    return;
+  }
   if (img.hasAttribute('data-cover')) {
     if (img.src !== coverPlaceholder) {
       delete img.dataset.artReady;

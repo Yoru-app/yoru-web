@@ -49,11 +49,13 @@ const server=http.createServer(async(req,res)=>{
   if(p.includes('anime_rates'))return json(items.map(anime=>({anime,status:'watching',episodes:2,id:anime.id})));
   if(p==='/art')return json(Object.fromEntries(items.map(a=>[a.id,{b:a.poster.originalUrl}])));
   if(p==='/me/progress')return json({items:[],now:1});
+  if(p==='/episode-still')return json({still:'https://example.invalid/frame-1.jpg'});
+  if(p==='/episode-cards')return json({1:{still:'https://example.invalid/frame-1.jpg'},2:{still:'https://example.invalid/frame-2.jpg'}});
   if(p==='/api/series')return json([{id:1,myAnimeListId:1}]);
   if(p==='/api/series/1')return json({id:1,episodes:series});
   if(p.startsWith('/api/episodes/'))return json({...series[Number(p.split('/').pop())-1],translations:[1,2].map(id=>({id,authorsSummary:'Studio '+id,typeKind:'voice',typeLang:'ru',height:720}))});
   if(p.includes('/embed/'))return json({stream:[{height:720,urls:['http://'+req.headers.host+'/clip.webm']}]});
-  if(p==='/api/sync')return json({journal:true,sessions:series.map(({id})=>({id:String(id),aid:1,eid:id,n:id,ep:'Серия '+id,title:'Сериал',device:'TV',start:1700000000000-id*60000,end:1700000010000-id*60000,ms:10000,pct:20}))});
+  if(p==='/api/sync')return json({journal:true,sessions:series.map(({id})=>({id:String(id),aid:1,eid:id,n:id<=2?3-id:id,ep:'Серия '+(id<=2?3-id:id),title:'Сериал',device:'TV',start:1700000000000-id*60000,end:1700000010000-id*60000,ms:10000,pct:20}))});
   return json([]);
 });
 async function run(browser,mode){
@@ -147,7 +149,16 @@ async function run(browser,mode){
       await Promise.all([page.waitForRequest(r=>r.url().includes('/embed/')),page.locator('.tr[aria-pressed=false]').first().click()]);
     });
     await go('library/history','.wide-grid .wcard');
+    await visible('.history-card img.bn[src*="frame-1.jpg"]');
     await measure('journal',async()=>{await page.getByText('Подробная история',{exact:true}).click();await visible('.journal .session')});
+    await page.getByRole('button',{name:'Сетка',exact:true}).click();
+    await visible('.journal img.bn[src*="frame-2.jpg"]');
+    const stack=page.getByRole('button',{name:'Объединять серии'});
+    await stack.click();
+    await visible('.journal .wide-kicker:has-text("Серии 1–2")');
+    if(await page.locator('.journal img[data-still-for]').count())errors.push('Stack uses episode image');
+    await stack.click();
+    await visible('.journal img.bn[src*="frame-2.jpg"]');
     await go('schedule','[data-page=schedule]');
     result.heap=[];
     for(let i=0;i<Number(process.env.LOOPS||3);i++){

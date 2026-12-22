@@ -1,7 +1,7 @@
 // Карточки и мелкие компоненты интерфейса.
-import { esc, ICON, store } from './core.js';
+import { $, $$, esc, ICON, imgSrc, store } from './core.js';
 import { posterHTML, bannerHTML } from './art.js';
-import { KIND, STATUS, rateOf, listLabel, metaLine } from './shiki.js';
+import { KIND, STATUS, rateOf, listLabel, metaLine, getAnimesByIds } from './shiki.js';
 import { scoreClass } from './anime-facts.js';
 
 // Постер с названием. opts: badge, meta, href, progress (0..100), ext
@@ -24,7 +24,7 @@ export function wideCard(a, opts = {}) {
   const still = opts.episode && a.kind !== 'movie'
     ? ` data-mal="${+a.id}" data-episode="${+opts.episode}" data-aired="${esc(a.airedOn || '')}"` : '';
   return `<a class="wcard" href="${esc(opts.href || `#anime-${a.id}`)}"${still}>
-    ${bannerHTML(a, 'bn', true)}
+    ${bannerHTML(a, 'bn', true, opts.still)}
     <div class="wide-shade"></div>
     <div class="wide-body">
       ${opts.kicker ? `<span class="wide-kicker">${esc(opts.kicker)}</span>` : ''}
@@ -34,6 +34,34 @@ export function wideCard(a, opts = {}) {
     ${opts.progress != null ? `<span class="wide-bar"><i style="width:${opts.progress}%"></i></span>` : ''}
     ${opts.action ? `<span class="wide-play" aria-hidden="true">${ICON.play}</span>` : ''}
   </a>`;
+}
+
+// Показываем баннер сразу. Меняем его только после успешной загрузки кадра.
+export async function loadEpisodeStills(box, signal) {
+  const cards = $$('.wcard[data-episode]', box);
+  const missing = cards.filter(card => !card.dataset.aired).map(card => +card.dataset.mal);
+  const dates = new Map((await getAnimesByIds(missing).catch(() => [])).map(a => [a.id, a.airedOn]));
+  async function loadNext() {
+    while (cards.length && !signal?.aborted) {
+      const card = cards.shift();
+      if (!card.isConnected) continue;
+      const { mal, episode, aired } = card.dataset;
+      try {
+        const params = new URLSearchParams({ mal, episode, aired: aired || dates.get(+mal) || '' });
+        const response = await fetch('/episode-still?' + params, {signal});
+        if (!response.ok) continue;
+        const { still } = await response.json();
+        if (!still || !card.isConnected) continue;
+        const frame = new Image();
+        frame.className = 'bn';
+        frame.alt = '';
+        frame.src = imgSrc(still);
+        await frame.decode();
+        if (card.isConnected && !signal?.aborted) $('img.bn', card)?.replaceWith(frame);
+      } catch { /* Нет кадра или пропала связь — остаётся баннер. */ }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(cards.length, 3) }, loadNext));
 }
 
 export function section(title, body, link = '', id = '') {

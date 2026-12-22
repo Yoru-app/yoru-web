@@ -94,6 +94,7 @@ function details(x) {
 function historyCard(x) {
   return wideCard({ id:x.aid, title:x.title, poster:x.poster }, {
     href: `#watch-${x.aid}-${x.eid}`, kicker:episode(x), action:true,
+    still: x.range ? null : cards.value[x.id]?.still,
     sub: x.range ? `Серия ${x.n} · ${x.pct}%` : `Просмотрено ${x.pct}%`, progress:x.pct
   });
 }
