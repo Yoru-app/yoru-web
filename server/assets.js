@@ -25,7 +25,7 @@ module.exports = function assets({ ROOT, BUILD_ROOT, MIME, send, missingPage }) 
     const st = await fs.promises.stat(file).catch(() => null);
     if (!st?.isFile()) return status === 404 ? send(res, 404, 'not found') : missingPage(req, res);
     const tag = 'W/"' + st.size + '-' + st.mtimeMs + '"';
-    const immutable = /^\/assets\/[^/]+-[\w-]{8}\.(js|css)$/.test(p);
+    const immutable = /^\/assets\/[^/]+-[\w-]{8}\.(js|css|png|svg|jpe?g|webp|woff2)$/.test(p);
     const headers = {
       'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
       ETag: tag,

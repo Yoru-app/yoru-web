@@ -7,22 +7,19 @@ import BrandLogo from './BrandLogo.vue';
 import AppNavigation from './AppNavigation.vue';
 import NavItem from './NavItem.vue';
 import ThemeToggle from './ThemeToggle.vue';
-import ContinuePage from './ContinuePage.vue';
 import SchedulePage from './SchedulePage.vue';
 import CatalogPage from './CatalogPage.vue';
 import HomePage from './HomePage.vue';
 import LibraryPage from './LibraryPage.vue';
-import WatchPage from './WatchPage.vue';
 import TitlePage from './TitlePage.vue';
 import CharacterPage from './CharacterPage.vue';
 import RowPage from './RowPage.vue';
-import SettingsPage from './SettingsPage.vue';
 import NotificationsPage from './NotificationsPage.vue';
 import PosterQuickActions from './PosterQuickActions.vue';
 import { catalog } from './catalog.js';
 import { readRoute, normalizeLocation, routeKey, pageKey } from './routes.js';
 import { state, store, imgSrc, toast } from '../public/js/core.js';
-import { refreshAuth, loadRates, loggedIn, unreadCount, hasScope } from '../public/js/shiki.js';
+import { loadRates, loggedIn, unreadCount, hasScope } from '../public/js/shiki.js';
 import { syncFeed } from '../public/js/notify.js';
 import { token, lib } from '../public/js/api365.js';
 import { applyBackground, applyMetadataIcons, applyMenu, menuMode, mobileMenu } from '../public/js/menu.js';
@@ -39,6 +36,7 @@ const route = shallowRef(readRoute());
 const activePage = computed(() => route.value.name);
 const page = ref(null);
 const ready = ref(false);
+const firstView = ref(false);
 const failed = ref(false);
 const horizontal = ref(false);
 const account = shallowRef(null);
@@ -50,8 +48,10 @@ const coverRoute = shallowRef(null);
 const nativePages = {
   home: HomePage, catalog: CatalogPage, schedule: SchedulePage, library: LibraryPage,
   profile: defineAsyncComponent(() => import('./ProfilePage.vue')),
-  settings: SettingsPage, notifications: NotificationsPage, watch: WatchPage, anime: TitlePage, character: CharacterPage,
-  row: RowPage, cont: ContinuePage,
+  settings: defineAsyncComponent(() => import('./SettingsPage.vue')),
+  watch: defineAsyncComponent(() => import('./WatchPage.vue')),
+  cont: defineAsyncComponent(() => import('./ContinuePage.vue')),
+  notifications: NotificationsPage, anime: TitlePage, character: CharacterPage, row: RowPage,
 };
 const palette = useTemplateRef('palette');
 function searchFromPalette(value) {
@@ -155,6 +155,7 @@ function syncRoute() {
 }
 
 function prepareView(element) {
+  if (ready.value) firstView.value = true;
   if (coverRoute.value?.player && element.dataset.page === 'watch') {
     element.dataset.watchEntrancePending = '';
   }
@@ -248,20 +249,31 @@ function onProgress() {
   if (name === route.value.name && ['home', 'library'].includes(name)) page.value?.refresh?.();
 }
 
+const bootstrap = () => fetch('/api/bootstrap', { cache:'no-store', signal:AbortSignal.timeout?.(15000) });
+let refreshing = false;
 async function onVisible() {
   if (!ready.value || document.visibilityState !== 'visible') return;
   if (state.guest) return; // гостю персональные данные недоступны
-  await refreshAuth();
+  if (refreshing) return;
+  refreshing = true;
   try {
-    const response = await fetch('/me', { cache: 'no-store' });
+    const response = await bootstrap();
     if (response.status === 401) { location.href = '/login'; return; }
-    if (response.ok) state.me = await response.json();
-  } catch { /* офлайн */ }
+    if (!response.ok) return;
+    const config = await response.json();
+    if (!config.me) { location.href = '/login'; return; }
+    if (config.me.id !== state.me?.id) { location.reload(); return; }
+    state.me = config.me;
+    state.auth = config.auth;
+  } catch { return; }
+  finally { refreshing = false; }
   updateAccount();
   lib.syncProgress();
   lib.syncPrefs();
 }
 
+// До первого кадра задаём начальную ориентацию меню, затем применяем настройки аккаунта.
+updateMenu();
 onMounted(async () => {
   window.addEventListener('hashchange', syncRoute);
   window.addEventListener('popstate', syncRoute);
@@ -273,13 +285,10 @@ onMounted(async () => {
   document.addEventListener('keydown', onKeydown);
   document.addEventListener('visibilitychange', onVisible);
   try {
-    // Публичный bootstrap грузим всегда. Персональный config — только для вошедших;
-    // гость видит главную/каталог/расписание/карточку и публичное описание серии.
-    const pub = await fetch('/public.json', { cache: 'no-store' });
-    let config = pub.ok ? await pub.json() : {};
-    let authed = false;
-    const personal = await fetch('/config.json', { cache: 'no-store' });
-    if (personal.ok) { config = await personal.json(); authed = true; }
+    const response = await bootstrap();
+    if (!response.ok) throw new Error('Не удалось получить настройки');
+    const config = await response.json();
+    const authed = !!config.me;
     state.site = config.site || state.site;
     state.shikiOrigin = config.shiki || state.shikiOrigin;
     state.auth = config.auth || { configured: false, loggedIn: false, expired: true, user: null, scope: '' };
@@ -312,7 +321,12 @@ onMounted(async () => {
     }
     if (authed) {
       if (loggedIn()) loadRates().catch(() => {});
-      await Promise.race([Promise.all([lib.syncProgress(), lib.syncPrefs()]), new Promise((resolve) => setTimeout(resolve, 1500))]);
+      const progress = lib.syncProgress();
+      const prefs = lib.syncPrefs();
+      // Главная обновляется событием yoru:progress. Плееру нужны приоритеты озвучек.
+      if (readRoute().name !== 'home') {
+        await Promise.race([Promise.all([progress, prefs]), new Promise((resolve) => setTimeout(resolve, 1500))]);
+      }
     }
     syncRoute();
     ready.value = true;
@@ -378,7 +392,7 @@ onUnmounted(() => {
         <div v-else class="loading"><span class="spin" aria-label="Загрузка"></span></div>
       </main>
     </Transition>
-    <footer class="foot">Данные о тайтлах: <a href="https://shikimori.io" target="_blank" rel="noopener">Shikimori</a>. Видео: <a href="https://smotret-anime.org" target="_blank" rel="noopener">Anime365</a>. Баннеры: <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a> и <a href="https://kitsu.app" target="_blank" rel="noopener">Kitsu</a>. Yoru — неофициальный клиент.</footer>
+    <footer v-if="firstView || failed" class="foot">Данные о тайтлах: <a href="https://shikimori.io" target="_blank" rel="noopener">Shikimori</a>. Видео: <a href="https://smotret-anime.org" target="_blank" rel="noopener">Anime365</a>. Баннеры: <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a> и <a href="https://kitsu.app" target="_blank" rel="noopener">Kitsu</a>. Yoru — неофициальный клиент.</footer>
   </div>
   <PosterQuickActions v-if="ready" />
   <div id="toasts" class="toasts" aria-live="polite"></div>

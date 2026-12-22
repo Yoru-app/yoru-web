@@ -1,11 +1,12 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import { ref, shallowRef, computed, onMounted, onUnmounted, watch } from 'vue';
+import { RecentMap, metadata } from '../public/js/requests.js';
 import { historyRows } from '../public/js/watch-journal.js';
 import { wideCard } from '../public/js/components.js';
 import { bannerHTML } from '../public/js/art.js';
-import { imgSrc } from '../public/js/core.js';
+import { imgSrc, state } from '../public/js/core.js';
 
-const rows = ref([]);
+const rows = shallowRef([]);
 const title = ref('');
 const date = ref('');
 const limit = ref(30);
@@ -34,7 +35,14 @@ const stats = computed(() => {
     return sum(matching.value.filter(x => x.start >= start && dayKey(x.start) <= day));
   });
 });
-const filtered = computed(() => matching.value.filter(x => !date.value || date.value === dayKey(x.start)));
+const daily = computed(() => {
+  const totals = new Map();
+  for (const x of matching.value) {
+    const day = dayKey(x.start);
+    totals.set(day, (totals.get(day) || 0) + x.ms);
+  }
+  return totals;
+});
 watch(layout, value => localStorage.setItem('yoru-history-layout', value));
 watch(stackEpisodes, value => localStorage.setItem('yoru-history-stack', String(value)));
 const timeline = computed(() => {
@@ -90,18 +98,24 @@ function historyCard(x) {
   });
 }
 watch([date,title,stackEpisodes], () => { limit.value = 30; });
-const cache = new Map();
+const cache = new RecentMap(80);
 watch(shown, async (items, _, cleanup) => {
   let cancelled = false;
-  cleanup(() => { cancelled = true; });
+  const controller = new AbortController();
+  cleanup(() => { cancelled = true; controller.abort(); });
   for (const x of items) {
     if (cancelled) return;
     if (!x.n || x.range) continue;
     const from = Math.floor((x.n-1)/50)*50+1;
     const params = new URLSearchParams({mal:x.aid,aired:x.aired,from,count:from+49}).toString();
-    if (!cache.has(params)) cache.set(params, fetch('/episode-cards?' + params)
-      .then(r => r.ok ? r.json() : {}).catch(() => ({})));
-    const page = await cache.get(params);
+    if (!cache.has(params)) {
+      try {
+        const r = await metadata('/episode-cards?' + params, state.me?.id, {signal:controller.signal,priority:'low'});
+        if (cancelled || !r.ok) continue;
+        cache.set(params, JSON.parse(r.text));
+      } catch { continue; }
+    }
+    const page = cache.get(params);
     cards.value[x.id] = page?.[x.n];
   }
 });
@@ -136,7 +150,7 @@ onUnmounted(() => window.removeEventListener('focus',load));
       </div>
       <p v-if="!timeline.length">{{ rows.length ? 'За этот период ничего не найдено.' : 'Здесь появятся просмотры после обновления приложений.' }}</p>
       <section v-for="[day,items] in groups" :key="day">
-        <h3>{{ heading(day) }} <small> · {{ sum(filtered.filter(x => dayKey(x.start) === day)) }}</small></h3>
+        <h3>{{ heading(day) }} <small> · {{ duration(daily.get(day) || 0) }}</small></h3>
         <div v-if="layout==='grid'" class="wide-grid">
           <article v-for="x in items" :key="x.id">
             <div v-html="historyCard(x)"></div>

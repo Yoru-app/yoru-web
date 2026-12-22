@@ -21,13 +21,16 @@ const sentinel = ref(null);
 let observer;
 let page = 1;
 let sequence = 0;
+let controller;
 
 async function loadMore() {
   if (loading.value || done.value || error.value) return;
   const request = sequence;
+  controller = new AbortController();
   loading.value = true;
   try {
     const batch = await listAnimes({
+      signal: controller.signal,
       ...animeFilterParams(catalog), search: catalog.search, order: catalog.order, page, limit: 30,
     });
     if (sequence !== request) return;
@@ -44,6 +47,7 @@ async function loadMore() {
 }
 
 function refresh() {
+  controller?.abort();
   sequence++;
   page = 1;
   items.value = [];
@@ -60,7 +64,7 @@ onMounted(() => {
   observer.observe(sentinel.value);
   refresh();
 });
-onBeforeUnmount(() => { sequence++; observer?.disconnect(); });
+onBeforeUnmount(() => { sequence++; controller?.abort(); observer?.disconnect(); });
 defineExpose({ refresh });
 </script>
 

@@ -106,7 +106,9 @@ watch(visible, (items, _, onCleanup) => {
   }).catch(() => {});
 });
 
+const positions = shallowRef({});
 function readState() {
+  positions.value = lib.progress();
   list.value = rates.list ? [...rates.list] : null;
   history.value = lib.history();
 }
@@ -142,7 +144,7 @@ function progress(rate) {
   return Math.min(100, Math.round(rate.episodes / total(rate) * 100));
 }
 function historyCard(item) {
-  const percent = lib.pct(item.eid);
+  const percent = lib.pct(item.eid, positions.value);
   const at = relTime(new Date(item.at).toISOString());
   return wideCard(item.anime, { href: `#watch-${item.aid}-${item.eid}`, kicker: item.ep,
     sub: percent ? `Просмотрено ${percent}%, ${at}` : at, progress: percent, action: true });

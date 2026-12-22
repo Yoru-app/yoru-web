@@ -1,3 +1,4 @@
+import { metadata } from './requests.js';
 // Anime365: серии, переводы, видео. Тайтл ищем по MyAnimeList id (у Shikimori тот же id).
 import { state, store, ApiError } from './core.js';
 import { authorGroup, normAuthor } from './translation-names.js';
@@ -7,21 +8,28 @@ export { authorGroup, normAuthor } from './translation-names.js';
 // Токен Anime365 хранится на сервере у каждого пользователя; здесь — только «задан ли он»
 export const token = () => !!(state.me && (state.me.anime365 || state.me.sharedAnime365));
 
-export async function api365(path, params = {}, { ttl = 120000 } = {}) {
+export async function api365(path, params = {}, { ttl = 120000, signal } = {}) {
   const u = new URL('/api' + path, location.origin);
   for (const [k, v] of Object.entries(params)) {
     if (v == null || v === '') continue;
     if (Array.isArray(v)) v.forEach((x) => u.searchParams.append(k + '[]', x));
     else u.searchParams.set(k, v);
   }
-  const key = u.pathname + u.search;
+  const owner = state.me?.id;
+  const key = JSON.stringify([owner, u.pathname, u.search]);
   const hit = state.cache.get(key);
   if (ttl && hit && Date.now() - hit.at < ttl) return hit.data;
   let r;
-  try { r = await fetch(u, { headers: { Accept: 'application/json' } }); }
+  try {
+    if (ttl) r = await metadata(u, owner, { priority:path.startsWith('/episodes/') ? 'high' : 'auto', signal });
+    else {
+      const response = await fetch(u, { signal, cache:'no-store', headers:{Accept:'application/json'} });
+      r = { status:response.status, ok:response.ok, text:await response.text() };
+    }
+  }
   catch { throw new ApiError(0, 'Нет связи с сервером Yoru. Проверьте, что server.js запущен.'); }
   let j;
-  try { j = await r.json(); } catch { throw new ApiError(r.status, `Anime365 ответил ${r.status}, но не JSON`); }
+  try { j = JSON.parse(r.text); } catch { throw new ApiError(r.status, `Anime365 ответил ${r.status}, но не JSON`); }
   if (j && j.error) throw new ApiError(j.error.code || r.status, j.error.message || 'Ошибка Anime365');
   if (!r.ok) throw new ApiError(r.status, `Ошибка Anime365 ${r.status}`);
   const data = j && 'data' in j ? j.data : j;
@@ -31,7 +39,7 @@ export async function api365(path, params = {}, { ttl = 120000 } = {}) {
 
 export const getSeries365 = (id) => api365(`/series/${id}`, {}, { ttl: 600000 });
 export const getEpisode365 = (id) => api365(`/episodes/${id}`, {}, { ttl: 300000 });
-export const getEmbed = (trId) => api365(`/translations/embed/${trId}`, {}, { ttl: 0 });
+export const getEmbed = (trId, signal) => api365(`/translations/embed/${trId}`, {}, { ttl: 0, signal });
 
 // Shikimori id → серия Anime365 (или null). Ответ «не найдено» помним сутки.
 export async function seriesByMal(malId) {
@@ -42,8 +50,10 @@ export async function seriesByMal(malId) {
   if (m && m.none && Date.now() - m.at < 86400e3) return null;
   const list = await api365('/series', { myAnimeListId: malId, fields: 'id,myAnimeListId,title,numberOfEpisodes' }, { ttl: 600000 });
   const hit = (list || []).find((s) => +s.myAnimeListId === malId) || (list || [])[0];
-  map[malId] = hit ? { id: hit.id } : { none: true, at: Date.now() };
-  store.set('malmap', map);
+  // Другие тайтлы могли завершить поиск, пока ждали сеть.
+  const latest = store.get('malmap', {});
+  latest[malId] = hit ? { id: hit.id } : { none: true, at: Date.now() };
+  store.set('malmap', latest);
   return hit ? getSeries365(hit.id) : null;
 }
 
@@ -98,7 +108,7 @@ let syncT = 0;
 function queueSync(eid, x) {
   // Метаданные берём у самой записи позиции (её же eid), а не из «текущей» истории:
   // иначе поздняя запись старой серии подхватила бы серию, на которую уже ушли.
-  const own = { ...(lib.progress()[+eid] || {}), ...(x || {}) };
+  const own = x;
   const c = lib.curTr && lib.curTr.eid === +eid ? lib.curTr : null;
   // cat — время просмотра на устройстве (own.at). Сервер по нему решает конфликты
   // и cursor since (at) отличает от него, как syncMerge. Не «сейчас», а момент просмотра.
@@ -229,8 +239,7 @@ function groupRank(raw) {
 export const trKind = (t) => (['voice', 'sub', 'raw'].includes(t.typeKind) ? t.typeKind : String(t.type || '').startsWith('voice') ? 'voice' : String(t.type || '').startsWith('sub') ? 'sub' : 'raw');
 export const lib = {
   history: () => store.get('history2', []),
-  continueHistory() {
-    const progress = lib.progress();
+  continueHistory(progress = lib.progress()) {
     // Случайные запуски короче двух минут не попадают в ряд; короткий старт
     // следующей серии после досмотренной серии считается продолжением.
     // Полностью завершённый released-тайтл уходит из «Продолжить», но остаётся в истории.
@@ -241,23 +250,6 @@ export const lib = {
     const h = lib.history().filter((x) => x.aid !== anime.id);
     h.unshift({ aid: anime.id, eid: ep.id, ep: epLabel(ep), n: epNum(ep), anime: { id: anime.id, title: anime.title, name: anime.name, poster: anime.poster, posterBig: anime.posterBig, kind: anime.kind, episodes: anime.episodes, aired: anime.aired, year: anime.year, airedOn: anime.airedOn, status: anime.status }, at: Date.now() });
     store.set('history2', h.slice(0, 40));
-  },
-  // Освежить данные тайтла в истории (например, онгоинг стал released), не трогая
-  // выбранную серию и время. Нужно, чтобы просроченный status не держал карточку вечно.
-  setHistoryMeta(aid, patch = {}) {
-    aid = +aid;
-    const h = lib.history();
-    const i = h.findIndex((x) => x.aid === aid);
-    if (i < 0) return false;
-    const anime = { ...(h[i].anime || {}) };
-    let changed = false;
-    for (const k of ['status', 'episodes', 'aired', 'poster']) {
-      if (patch[k] != null && patch[k] !== '' && anime[k] !== patch[k]) { anime[k] = patch[k]; changed = true; }
-    }
-    if (!changed) return false;
-    h[i] = { ...h[i], anime };
-    store.set('history2', h);
-    return true;
   },
   progress: () => store.get('progress', {}),
   curTr: null,
@@ -332,7 +324,7 @@ export const lib = {
       if (r.ok) mergeRemote((await r.json()).items || []);
     } catch { /* офлайн — останется локальная позиция */ }
   },
-  pct(eid) { const x = lib.progress()[eid]; return x && x.d ? Math.min(100, Math.round(x.t / x.d * 100)) : 0; },
+  pct(eid, progress = lib.progress()) { const x = progress[eid]; return x && x.d ? Math.min(100, Math.round(x.t / x.d * 100)) : 0; },
   seen: (eid) => lib.pct(eid) >= 85,
   trPref: (aid) => store.get('trpref', {})[aid] || null,
   /* --- приоритет переводов: какие озвучки и субтитры вы реально досматриваете --- */

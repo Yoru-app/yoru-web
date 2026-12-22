@@ -36,21 +36,8 @@ export async function resolveContinueEntry(entry, progress = lib.progress()) {
   } catch { /* офлайн — оставим текущую серию */ }
   if (!episodes || !episodes.length) return { action: 'resume', eid: entry.eid, label: entry.ep, pct };
 
-  // Реальные метаданные тайтла. Тянем getAnime, если статуса/числа серий нет
-  // (легаси) ИЛИ статус «ongoing»: он мог уже стать released, и просроченный
-  // статус иначе держал бы досмотренную карточку навсегда.
-  let anime = entry.anime || {};
-  if (!anime.status || !anime.episodes || anime.status === 'ongoing') {
-    try {
-      const full = await getAnime(entry.aid);
-      if (full) {
-        anime = { ...anime, status: full.status || anime.status, episodes: anime.episodes || full.episodes };
-        // Сохраняем свежие статус/число серий, чтобы следующий рендер был точным.
-        lib.setHistoryMeta(entry.aid, { status: full.status, episodes: full.episodes });
-      }
-    } catch { /* без сети — используем что есть */ }
-  }
-  const plan = planContinue({ currentEid: entry.eid, episodes, progress, titleStatus: anime.status, totalEpisodes: anime.episodes });
+  // Полный список Anime365 уже определяет доступность следующего видео.
+  const plan = planContinue({ currentEid: entry.eid, episodes, progress, availableOnly:true });
   if (plan.action === 'finished') return { action: 'finished' };
   if (plan.action === 'next') {
     const ep = episodes.find((e) => e.id === plan.eid);
@@ -60,8 +47,9 @@ export async function resolveContinueEntry(entry, progress = lib.progress()) {
 }
 
 // Карточки ряда «Продолжить»: резолвим цели и отбрасываем досмотренные до конца.
-async function continueCards(entries, limit) {
+async function continueCards(limit) {
   const progress = lib.progress();
+  const entries = lib.continueHistory(progress);
   const resolved = await Promise.all(entries.slice(0, limit).map(async (entry) => ({ entry, plan: await resolveContinueEntry(entry, progress).catch(() => ({ action: 'resume', eid: entry.eid, label: entry.ep, pct: 0 })) })));
   return resolved.filter(({ plan }) => plan.action !== 'finished');
 }
@@ -176,7 +164,7 @@ async function heroSourceItems(source) {
     return (await discoveryAnimes(kind, 8, recent)).map((anime) => item(anime, title));
   }
   if (source === 'continue') {
-    const list = await continueCards(lib.continueHistory(), 8);
+    const list = await continueCards(8);
     const animes = await getAnimesByIds(list.map(({ entry }) => entry.aid));
     const byId = new Map(animes.map((anime) => [anime.id, anime]));
     return list.map(({ entry, plan }) => item(byId.get(entry.aid) || entry.anime,
@@ -468,7 +456,7 @@ function drawHero(i, instant = false, step = 0) {
   el.classList.toggle('has-poster-bg', portraitBg);
   const content = document.createElement('template');
   content.innerHTML = `
-    <div class="hero-media">${heroMediaHTML(a, b)}</div>
+    <div class="hero-media">${heroMediaHTML(a, b).replace('<img ', '<img fetchpriority="high" ')}</div>
     <div class="hero-inner hero-swap">
       <div class="hero-text">
         ${heroCopy(entry, true)}
@@ -649,7 +637,7 @@ const ROWS = {
     }))));
   }])),
   async continue(hero, full) {
-    const list = await continueCards(lib.continueHistory(), full ? 40 : 12);
+    const list = await continueCards(full ? 40 : 12);
     if (!list.length) return '';
     return section('Продолжить просмотр', row(list.map(({ entry: x, plan }) => {
       const p = plan.pct || 0;
@@ -802,19 +790,33 @@ export function mountHome(host, prefs, refresh) {
     }
     if (!isCurrent()) return;
     heroList = items;
-    if (items.length) drawHero(0); else $('#hero', host).hidden = true;
+    if (items.length) drawHero(0, true); else $('#hero', host).hidden = true;
   }).catch((e) => {
     const hero = $('#hero', host);
     if (isCurrent() && hero) hero.innerHTML = `<div class="hero-inner"><div class="hero-text"><p class="hero-kicker">Не удалось загрузить</p><p class="hero-sub">${esc(e.message)}</p></div></div>`;
   });
 
-  // ряды — независимо друг от друга
+  // Скелетоны уже занимают место. Дальние ряды запрашиваем при приближении.
+  const connection = navigator.connection;
+  const margin = connection?.saveData || /2g/.test(connection?.effectiveType) ? 0 : 500;
+  const nearby = new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) {
+      if (!isIntersecting || !isCurrent()) continue;
+      nearby.unobserve(target);
+      loadRow(target.dataset.row);
+    }
+  }, {rootMargin: margin + 'px 0px'});
   for (const [k] of orderedHomeRows(prefs)) {
     if (!prefs.rows[k]) continue;
+    const box = $(`[data-row="${k}"]`, host);
+    if (k === 'continue' || !box?.firstElementChild) loadRow(k);
+    else nearby.observe(box);
+  }
+  function loadRow(k) {
     // ряды, которые зависят от хиро, ждут его: дубль скрываем, из онгоингов убираем показанное наверху
     const needHero = dupRow(prefs) === k || k === 'ongoing';
     (needHero ? heroP : Promise.resolve(null)).then((hero) => {
-      if (hero?.length && dupRow(prefs) === k && hero.src === prefs.hero) return '';
+      if (!isCurrent() || (hero?.length && dupRow(prefs) === k && hero.src === prefs.hero)) return '';
       return ROWS[k](hero);
     }).then((html) => {
       if (!isCurrent()) return;
@@ -890,6 +892,7 @@ export function mountHome(host, prefs, refresh) {
   heroMobile.addEventListener('change', onHeroBreakpoint);
   const dispose = () => {
     active = false;
+    nearby.disconnect();
     const hero = $('#hero', host);
     heroSlides.get(hero)?.();
     entrances.dispose();

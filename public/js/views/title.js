@@ -118,6 +118,11 @@ export const titleLook = () => ({
 export async function renderTitle(id, host, paint, { onTabChange, onChronology, onAnime365Url }) {
   const isCurrent = () => view() === host && window.yoruRoute().id === id;
   const look = titleLook();
+  // Список нужен первой вкладке. Загружаем его параллельно с шапкой.
+  const seriesRequest = seriesByMal(id).catch(error => {
+    console.warn('[yoru] Anime365', error);
+    return null;
+  });
   const [a] = await Promise.all([getAnime(id).then(titleMetadata), loadBanners([id]), (loggedIn() ? loadRates() : null), look.logo ? logosFor([id]) : null]);
   if (!isCurrent()) return;
   document.title = `${a.title} — Yoru`;
@@ -185,7 +190,8 @@ export async function renderTitle(id, host, paint, { onTabChange, onChronology, 
       const next = (hist && !lib.seen(hist.eid) && eps.find((e) => e.id === hist.eid)) || eps.find((e) => epNum(e) > watched) || eps[eps.length - 1];
       epGroup = Math.max(0, groups.findIndex((g) => g.includes(next)));
     }
-    const isSeen = (e) => lib.seen(e.id) || !!(watched && epNum(e) && epNum(e) <= watched && !['special','music'].includes(e.episodeType));
+    const progress = lib.progress();
+    const isSeen = (e) => lib.pct(e.id, progress) >= 85 || !!(watched && epNum(e) && epNum(e) <= watched && !['special','music'].includes(e.episodeType));
     const groupBar = groups.length > 1 ? `<div class="ep-groups" role="tablist" aria-label="Серии по ${GROUP}">${groups.map((g, i) => {
       const done = g.every(isSeen);
       return `<button type="button" role="tab" data-epg="${i}" aria-selected="${i === epGroup}" class="${done ? 'done' : ''}">${esc(epShort(g[0]))}–${esc(epShort(g[g.length - 1]))}${done ? ICON.check : ''}</button>`;
@@ -197,7 +203,7 @@ export async function renderTitle(id, host, paint, { onTabChange, onChronology, 
         <span>${grid ? 'Список' : 'Сетка'}</span>
       </button>
       </div>${groupBar}<div class="episode-list${grid ? ' ep-grid' : ''}">${groups[epGroup].map((e) => {
-      const p = lib.pct(e.id), seen = isSeen(e);
+      const p = lib.pct(e.id, progress), seen = isSeen(e);
       const inProgress = !seen && p > 0 && p < 85;
       const n = Number(e.episodeInt);
       const regular = Number.isInteger(n) && n > 0 && n <= 10000 && !['special','movie','music'].includes(e.episodeType);
@@ -323,8 +329,7 @@ export async function renderTitle(id, host, paint, { onTabChange, onChronology, 
   chronology(a).catch(() => []).then(list => {
     if (isCurrent()) onChronology(list.length > 1);
   });
-  seriesByMal(id).then((s) => { series = s; eps = s ? sortEpisodes(s.episodes) : []; })
-    .catch((e) => { console.warn('[yoru] Anime365', e); series = null; })
+  seriesRequest.then((s) => { series = s; eps = s ? sortEpisodes(s.episodes) : []; })
     .finally(() => {
       if (!isCurrent()) return;
       if (series?.url) {

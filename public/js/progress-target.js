@@ -37,7 +37,7 @@ export function nextAvailableEpisode(episodes, currentN) {
 //   { action: 'next',   eid }        — перейти на ближайшую следующую не досмотренную
 //   { action: 'finished' }           — тайтл досмотрен до конца: убрать из «Продолжить»
 //   { action: 'unknown', eid }       — данных мало (онгоинг/неполные): безопасно оставить как есть
-export function planContinue({ currentEid, episodes, progress = {}, titleStatus = '', totalEpisodes = 0 } = {}) {
+export function planContinue({ currentEid, episodes, progress = {}, titleStatus = '', totalEpisodes = 0, availableOnly = false } = {}) {
   if (!currentEid) return { action: 'unknown', eid: currentEid || 0 };
   const list = Array.isArray(episodes) ? episodes : [];
   const idx = list.findIndex((ep) => ep.id === currentEid);
@@ -63,7 +63,7 @@ export function planContinue({ currentEid, episodes, progress = {}, titleStatus 
   }
   // Для онгоинга не предлагаем повторно последнюю вышедшую серию, когда она
   // уже просмотрена: следующей доступной серии пока нет.
-  if (currentN > 0 && currentN >= episodeNumber(list[list.length - 1])) return { action: 'finished' };
+  if (availableOnly && currentN > 0) return { action: 'finished' };
   // Онгоинг или неполные данные — карточку не прячем и не угадываем новую серию.
   return { action: 'unknown', eid: currentEid };
 }

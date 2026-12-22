@@ -1,17 +1,18 @@
+import { metadata, RecentMap } from './requests.js';
 // Shikimori: данные о тайтлах (GraphQL + REST), список пользователя, уведомления, рекомендации.
 import { state, store, ApiError, absUrl, stripHtml, parseDate, postJson } from './core.js';
 
 /* ---------------------------------------------------------------- запросы */
-export async function rest(path, { method = 'GET', body } = {}) {
+export async function rest(path, { method = 'GET', body, signal } = {}) {
   let r;
   try {
-    r = await fetch('/shiki' + path, {
+    r = method === 'GET' ? await metadata('/shiki' + path, state.me?.id, {signal}) : await fetch('/shiki' + path, {
       method,
       headers: method === 'GET' ? { Accept: 'application/json' } : { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Yoru': '1' },
       body: body == null ? undefined : JSON.stringify(body),
     });
   } catch { throw new ApiError(0, 'Нет связи с сервером Yoru.'); }
-  const text = await r.text();
+  const text = method === 'GET' ? r.text : await r.text();
   let j = null; try { j = text ? JSON.parse(text) : null; } catch { /* не JSON */ }
   if (!r.ok) {
     const msg = (j && (j.error || j.message || (Array.isArray(j) && j.join(', ')) || (j.errors && [].concat(j.errors).join(', '))))
@@ -35,14 +36,14 @@ function dropField(query, name) {
   }
   return out;
 }
-export async function gql(query) {
+export async function gql(query, signal) {
   if (state.guest) throw new ApiError(403, 'Гостевой доступ использует публичный каталог.');
   let q = query;
   for (let attempt = 0; attempt < 6; attempt++) {
     let r;
-    try { r = await fetch('/shiki-gql', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query: q }) }); }
+    try { r = await metadata('/shiki-gql', state.me?.id, {query:q, signal}); }
     catch { throw new ApiError(0, 'Нет связи с сервером Yoru.'); }
-    let j; try { j = await r.json(); } catch { throw new ApiError(r.status, `Shikimori ответил ${r.status}.`); }
+    let j; try { j = JSON.parse(r.text); } catch { throw new ApiError(r.status, `Shikimori ответил ${r.status}.`); }
     if (j.errors && j.errors.length) {
       const missing = j.errors.map((e) => (String(e.message).match(/Field '(\w+)' doesn't exist/) || [])[1]).filter(Boolean);
       if (missing.length) { console.warn('[yoru] Shikimori GraphQL: нет полей', missing); missing.forEach((f) => { q = dropField(q, f); }); continue; }
@@ -134,8 +135,8 @@ const DETAIL = `${CARD} english japanese rating duration url franchise releasedO
   characterRoles{${roleFields}}
   screenshots{id originalUrl x332Url} videos{id url name kind playerUrl} scoresStats{score count}`;
 
-const cardCache = new Map();
-const detailCache = new Map();
+const cardCache = new RecentMap(2000);
+const detailCache = new RecentMap(80);
 const remember = (list) => { for (const a of list) if (a && a.id) cardCache.set(a.id, { ...(cardCache.get(a.id) || {}), ...a }); return list; };
 export const cached = (id) => cardCache.get(+id) || null;
 
@@ -145,7 +146,7 @@ function args(obj) {
 }
 
 // Список тайтлов: поиск, фильтры, сортировка. GraphQL, при ошибке — REST.
-export async function listAnimes({ search, genre, kind, status, season, order = 'popularity', page = 1, limit = 30, ids, excludeIds, censored = true } = {}) {
+export async function listAnimes({ search, genre, kind, status, season, order = 'popularity', page = 1, limit = 30, ids, excludeIds, censored = true, signal } = {}) {
   if (state.guest && ids) return (await Promise.all(String(ids).split(',').slice(0, 50).map(id => getAnime(id).catch(() => null)))).filter(Boolean);
   const genreIds = String(genre || '').split(',').map(Number);
   const legacy = genreIds.filter((id) => id < 0).map(Math.abs).join(',');
@@ -153,17 +154,17 @@ export async function listAnimes({ search, genre, kind, status, season, order = 
   if (!legacy && !state.guest) {
     const a = { search, genre: modern, kind, status, season, order: search ? null : order, page, limit, ids, excludeIds, censored };
     try {
-      const d = await gql(`{ animes(${args(a)}) { ${CARD} releasedOn{date} } }`);
+      const d = await gql(`{ animes(${args(a)}) { ${CARD} releasedOn{date} } }`, signal);
       return remember((d.animes || []).map(norm));
     } catch (e) {
-      if (e.code === 0) throw e;
+      if ([0,401,403,429].includes(e.code)) throw e;
       console.warn('[yoru] GraphQL animes → REST', e.message);
     }
   }
   const q = new URLSearchParams();
   Object.entries({ search, genre: legacy, genre_v2: modern, kind, status, season, order: search ? '' : order, page, limit, ids, exclude_ids: excludeIds, censored })
     .forEach(([k, v]) => { if (v != null && v !== '' && (!state.guest || ['search', 'genre', 'genre_v2', 'kind', 'status', 'season', 'order', 'page', 'limit'].includes(k))) q.set(k, v); });
-  const list = await rest('/animes?' + q);
+  const list = await rest('/animes?' + q, {signal});
   return remember(list.map(norm));
 }
 
@@ -196,7 +197,7 @@ export async function getAnimesByIds(ids) {
   return ids.map((id) => cardCache.get(id)).filter(Boolean);
 }
 
-const durationCache = new Map();
+const durationCache = new RecentMap(5000);
 
 export async function getAnimeDurations(ids, isActive) {
   const missing = ids.filter((id) => !durationCache.has(id));
@@ -230,7 +231,7 @@ export async function getAnime(id) {
     const d = await gql(`{ animes(ids: "${id}", limit: 1) { ${DETAIL} } }`);
     a = d.animes && d.animes[0] ? norm(d.animes[0]) : null;
   } catch (e) {
-    if (e.code === 0) throw e;
+    if (!state.guest && [0,401,403,429].includes(e.code)) throw e;
     console.warn('[yoru] GraphQL anime → REST', e.message);
   }
   if (!a) {
@@ -287,7 +288,7 @@ export async function related(a) {
 }
 
 // Хронология и карта используют один ответ, в том числе при одновременной загрузке.
-const franchises = new Map();
+const franchises = new RecentMap(50);
 export function franchise(id) {
   if (franchises.has(id)) return franchises.get(id);
   const request = rest(`/animes/${id}/franchise`).then(data => {
@@ -303,7 +304,7 @@ export function franchise(id) {
 }
 
 // Хронология франшизы: все части по дате выхода. GraphQL `chronology`, при отсутствии — REST /franchise.
-const chronoCache = new Map();
+const chronoCache = new RecentMap(50);
 export async function chronology(a) {
   if (chronoCache.has(a.id)) return chronoCache.get(a.id);
   let list = null;

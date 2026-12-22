@@ -45,13 +45,14 @@ watch([term, visible], ([search, shown], _, cleanup) => {
   active.value = 0;
   if (!shown || search.length < 2) return;
   let cancelled = false;
+  const controller = new AbortController();
   const timer = setTimeout(async () => {
     try {
-      const results = await listAnimes({ search, limit: 5 });
+      const results = await listAnimes({ search, limit: 5, signal:controller.signal });
       if (!cancelled) matches.value = results.slice(0, 5);
     } catch { /* Full search remains available. */ }
   }, 280);
-  cleanup(() => { cancelled = true; clearTimeout(timer); });
+  cleanup(() => { cancelled = true; controller.abort(); clearTimeout(timer); });
 });
 watch(visible, shown => {
   if (shown) window.addEventListener('hashchange', close);

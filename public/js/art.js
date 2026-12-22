@@ -1,3 +1,4 @@
+import { RecentMap, metadata } from './requests.js';
 // Картинки: обложки (Shikimori или AniList), горизонтальные баннеры (AniList, Kitsu, TMDB) и логотипы названий (TMDB).
 import { esc, hue, imgSrc, store, state } from './core.js';
 
@@ -27,7 +28,7 @@ let artKey = '';
 function ensureCache() {
   if (artKey === cacheKey()) return;
   artKey = cacheKey();
-  art = new Map();
+  art = new RecentMap(1500);
   try {
     const saved = JSON.parse(sessionStorage.getItem('yoru.' + artKey) || '[]');
     for (const [id, v] of saved) art.set(id, v);
@@ -60,11 +61,12 @@ async function flush() {
   for (let i = 0; i < ids.length; i += 50) {
     const part = ids.slice(i, i + 50);
     try {
-      const r = await fetch(`/art?ids=${part.join(',')}&banner=${bannerSource()}&cover=${coverSource()}`);
-      const j = await r.json();
+      const r = await metadata(`/art?ids=${part.join(',')}&banner=${bannerSource()}&cover=${coverSource()}`, state.me?.id, {retry:false});
+      if (!r.ok) continue;
+      const j = JSON.parse(r.text);
       if (key !== artKey) break;
       part.forEach((id) => art.set(id, j[id] || {}));
-    } catch { part.forEach((id) => art.set(id, {})); }
+    } catch { /* Сетевую ошибку не сохраняем как отсутствие обложки. */ }
   }
   persist();
   done.forEach((f) => f());
@@ -105,21 +107,26 @@ export const coverOf = (id) => { ensureCache(); return coverSource() === 'anilis
 // Обложка-портрет из AniList для мобильного фона большого блока: нужна, когда у гостя нет
 // собственного постера (REST Shikimori для гостя отдаёт карточку без картинок). Узкий
 // отдельный кэш — не трогает общий art-кэш, coverSource и данные постеров десктопа.
-const heroCovers = new Map();
+async function extraArt(path) {
+  const r = await metadata(path, state.me?.id, {retry:false});
+  if (!r.ok) throw new Error('Artwork HTTP ' + r.status);
+  return JSON.parse(r.text);
+}
+const heroCovers = new RecentMap(100);
 export const heroCoverOf = (id) => heroCovers.get(+id) || null;
 export async function loadHeroCovers(ids) {
   const need = [...new Set(ids.map(Number))].filter((id) => id && !heroCovers.has(id));
   for (let i = 0; i < need.length; i += 50) {
     const part = need.slice(i, i + 50);
     try {
-      const j = await (await fetch(`/art?ids=${part.join(',')}&banner=all&cover=anilist`)).json();
+      const j = await extraArt(`/art?ids=${part.join(',')}&banner=all&cover=anilist`);
       part.forEach((id) => heroCovers.set(id, (j[id] && j[id].c) || null));
-    } catch { part.forEach((id) => heroCovers.set(id, null)); }
+    } catch { /* Повторим при следующем открытии. */ }
   }
 }
 
 // Логотип названия (TMDB) — для плеера и большого блока. null, если TMDB не настроен или логотипа нет.
-const logos = new Map();
+const logos = new RecentMap(500);
 export const logoCached = (id) => logos.get(+id);
 // Логотипы для нескольких тайтлов одним запросом
 export async function logosFor(ids) {
@@ -128,7 +135,7 @@ export async function logosFor(ids) {
   for (let i = 0; i < need.length; i += 40) {
     const part = need.slice(i, i + 40);
     try {
-      const j = await (await fetch(`/art?ids=${part.join(',')}&banner=none&logo=1`)).json();
+      const j = await extraArt(`/art?ids=${part.join(',')}&banner=none&logo=1`);
       part.forEach((id) => logos.set(id, (j[id] && j[id].l) || null));
     } catch { /* без логотипов */ }
   }
@@ -138,7 +145,7 @@ export async function logoOf(id) {
   id = +id;
   if (logos.has(id)) return logos.get(id);
   try {
-    const j = await (await fetch(`/art?ids=${id}&banner=none&logo=1`)).json();
+    const j = await extraArt(`/art?ids=${id}&banner=none&logo=1`);
     logos.set(id, (j[id] && j[id].l) || null);
   } catch { return null; }
   return logos.get(id);

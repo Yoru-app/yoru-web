@@ -5,10 +5,12 @@ import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { homePrefs, orderedHomeRows, dupRow, mountHome, rowMode } from '../public/js/views/home.js';
 import { section, skeletonRow } from '../public/js/components.js';
 import { lib } from '../public/js/api365.js';
+import { store } from '../public/js/core.js';
 
 const host = ref(null);
 const prefs = shallowRef(homePrefs());
 const revision = ref(0);
+const framed = () => matchMedia('(min-width:761px)').matches && store.get('heroCover','card') === 'card';
 let dispose;
 function rowSkeleton(key, title) {
   if ((key === 'continue' && !lib.continueHistory().length) || dupRow(prefs.value) === key) return '';
@@ -43,12 +45,22 @@ defineExpose({ refresh });
 <template>
   <main v-content-motion id="view" ref="host" data-page="home" tabindex="-1">
     <template :key="revision" v-if="prefs.heroOn">
-      <section id="hero" class="hero">
+      <section id="hero" class="hero" :class="{ 'hero-framed': framed() }">
+        <div v-if="framed()" class="hero-belt" aria-hidden="true">
+          <div class="hero-stage"><div class="hero-inner"><div class="hero-text">
+            <div class="skel" style="height:20px;width:260px;margin-bottom:18px"></div>
+            <div class="skel" style="height:72px;max-width:620px"></div>
+            <div class="skel" style="height:18px;max-width:460px;margin-top:18px"></div>
+          </div></div></div>
+        </div>
+        <div v-if="framed()" class="hero-pagination" aria-hidden="true"><div class="hero-arrow skel"></div></div>
+        <template v-else>
         <div class="hero-inner"><div class="hero-text">
           <div class="skel" style="height:20px;width:260px;margin-bottom:18px"></div>
           <div class="skel" style="height:72px;max-width:620px"></div>
           <div class="skel" style="height:18px;max-width:460px;margin-top:18px"></div>
         </div></div>
+        </template>
       </section>
     </template>
     <div v-else class="hero-off"></div>

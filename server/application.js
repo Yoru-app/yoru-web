@@ -2480,6 +2480,9 @@ ${PUBLIC_URL ? `<meta property="og:url" content="${PUBLIC_URL}/"><meta property=
           Array.isArray(list) ? list.map(({ id, name, russian, kind }) => ({ id, name, russian, kind })) : [],
         );
       }
+      if (p === '/api/bootstrap' && !req.user && req.method === 'GET') {
+        return sendJson(res, 200, publicConfig());
+      }
       if (p === '/public.json' && (req.method === 'GET' || req.method === 'HEAD')) {
         return sendJson(res, 200, publicConfig());
       }
@@ -2510,7 +2513,7 @@ ${PUBLIC_URL ? `<meta property="og:url" content="${PUBLIC_URL}/"><meta property=
         }
         return sendJson(res, 401, { error: 'Нужен вход в Yoru' });
       }
-      if (p === '/config.json') {
+      if (p === '/config.json' || (p === '/api/bootstrap' && req.method === 'GET')) {
         return sendJson(res, 200, {
           ...publicConfig(),
           guest: false,

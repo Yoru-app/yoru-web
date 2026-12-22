@@ -106,3 +106,8 @@ test('nextAvailableEpisode ищет реальную следующую с пр�
   assert.equal(t.nextAvailableEpisode(list, 7), null);
   assert.equal(t.nextAvailableEpisode([], 1), null);
 });
+test('полный список Anime365: скрываем до появления следующей серии', () => {
+  const data = {currentEid:104, progress:{104:watched()}, availableOnly:true};
+  assert.equal(t.planContinue({...data,episodes:eps(1,2,3,4,5)}).action,'finished');
+  assert.deepEqual(t.planContinue({...data,episodes:eps(1,2,3,4,5,6)}),{action:'next',eid:105});
+});

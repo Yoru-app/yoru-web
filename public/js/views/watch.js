@@ -39,6 +39,7 @@ export async function renderWatch(aid, eid, host, paint, layout) {
   const isCurrent = () => view()?.dataset.watchHost === hostId && window.yoruRoute().aid === aid && window.yoruRoute().eid === eid;
   // что смотрели на других устройствах (позиции и озвучка) — параллельно с загрузкой серии
   const pulledTitle = lib.pullTitle(aid);
+  const pulled = lib.pullEpisode(eid);
   const [anime, s, ep] = await Promise.all([getAnime(aid), seriesByMal(aid), getEpisode365(eid)]);
   if (!isCurrent()) return;
   if (!ep) throw new ApiError(404, 'Серия не найдена.');
@@ -58,7 +59,8 @@ export async function renderWatch(aid, eid, host, paint, layout) {
   await Promise.race([pulledTitle, new Promise((r) => setTimeout(r, 1200))]);
   if (!isCurrent()) return;
   const pref = lib.trPref(aid);
-  const epTr = (lib.progress()[eid] || {}).tr;
+  const progress = lib.progress();
+  const epTr = progress[eid]?.tr;
   const sameAuthor = (t) => pref && normAuthor(pref.author) && normAuthor(t.authorsSummary) === normAuthor(pref.author);
   let cur = (state.pendingTr && trs.find((t) => t.id === state.pendingTr))
     || (epTr && trs.find((t) => t.id === epTr))
@@ -91,7 +93,7 @@ export async function renderWatch(aid, eid, host, paint, layout) {
     kinds: Object.keys(groups).filter((key) => groups[key].length),
     episodes: eps.map((episode) => ({
       episode,
-      percent: lib.pct(episode.id),
+      percent: lib.pct(episode.id, progress),
       seen: !!(watchedN() && epNum(episode) && epNum(episode) <= watchedN()),
     })),
   });
@@ -99,8 +101,7 @@ export async function renderWatch(aid, eid, host, paint, layout) {
   const curSide = $('.side-ep[aria-current="true"]');
   if (curSide) curSide.parentElement.scrollTop = curSide.offsetTop - 120;
   lib.pushHistory(anime, ep);
-  // позиция с других устройств — подтягиваем, пока грузится видео
-  const pulled = lib.pullEpisode(eid);
+  let sourceRequest;
 
   let lastSave = 0, playSeq = 0, marked = false, learned = false, seenSaved = false;
   // Позиция всегда сохраняется со своей серией: поздняя запись старого видео
@@ -186,6 +187,7 @@ export async function renderWatch(aid, eid, host, paint, layout) {
   };
   document.addEventListener('keydown', onKey);
   state.cleanup = (keepFullscreen = false) => {
+    sourceRequest?.abort();
     playSeq++;
     const v = player.video;
     if (v.duration && v.currentTime > 5) savePos(v.currentTime, v.duration);
@@ -244,6 +246,9 @@ export async function renderWatch(aid, eid, host, paint, layout) {
   drawTrs();
 
   async function play(startAt, autoplay) {
+    sourceRequest?.abort();
+    sourceRequest = new AbortController();
+    const { signal } = sourceRequest;
     const my = ++playSeq;
     player.stop();
     if (!cur) {
@@ -257,7 +262,7 @@ export async function renderWatch(aid, eid, host, paint, layout) {
     }
     player.loading();
     let embed;
-    try { embed = await getEmbed(cur.id); }
+    try { embed = await getEmbed(cur.id, signal); }
     catch (e) {
       if (my !== playSeq) return;
       return player.showMsg(embedErrorHTML(e, siteUrl(cur)));
@@ -279,7 +284,7 @@ export async function renderWatch(aid, eid, host, paint, layout) {
     if (embed.subtitlesUrl || embed.subtitlesVttUrl) {
       try {
         const u = absUrl(embed.subtitlesVttUrl || embed.subtitlesUrl);
-        const r = await fetch('/fwd?u=' + encodeURIComponent(u) + '');
+        const r = await fetch('/fwd?u=' + encodeURIComponent(u), {signal});
         let text = r.ok ? await r.text() : '';
         if (my !== playSeq) return;
         if (text && !/^WEBVTT/.test(text.trim())) text = assToVtt(text);

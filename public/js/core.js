@@ -1,3 +1,4 @@
+import { RecentMap } from './requests.js';
 // Общие утилиты, состояние, хранилище.
 import { surfaceMotion } from './interface-motion.js';
 
@@ -48,7 +49,7 @@ export const state = {
   guest: false,
   accountInfo: null,
   auth: { configured: false, loggedIn: false, user: null },
-  cache: new Map(),
+  cache: new RecentMap(100),
   pendingTr: null,
   cleanup: null,
 };

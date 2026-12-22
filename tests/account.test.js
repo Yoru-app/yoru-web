@@ -27,6 +27,11 @@ test('whoami normalizes ID and no provider secret reaches Web',async()=>{
  const c=client(s.base); s.upstream.state.whoami.id=' 004242 ';
  assert.equal((await login(c)).status,303); s.upstream.state.whoami.id=4242;
  const cfg=await c.get('/config.json'), me=await c.get('/me/account');
+ const boot=await c.get('/api/bootstrap');
+ assert.equal(boot.json.me.id,cfg.json.me.id);
+ assert.equal(boot.json.guest,false);
+ assert.match(boot.headers.get('cache-control'),/no-store/);
+ assert.ok(!boot.text.includes('shiki-access'));
  assert.equal(cfg.json.me.id,'4242'); assert.equal(me.json.account.id,'4242');
  assert.equal(me.json.account.providers.shikimori,true);
  assert.ok(!JSON.stringify([cfg.json,me.json]).includes('shiki-access'));
@@ -83,6 +88,9 @@ test('mobile Bearer verified; policy changes apply to existing identities',async
 });
 test('guest cannot read video private data or write',async()=>{
  const c=client(s.base); assert.equal((await c.get('/public.json')).json.guest,true);
+ const guest=await c.get('/api/bootstrap');
+ assert.equal(guest.json.guest,true);
+ assert.equal(guest.json.me,undefined);
  for(const p of ['/config.json','/me/account','/me/progress','/api/sync','/api/translations/embed/100','/fwd?u=https://invalid.test/video','/shiki/user_rates']) assert.equal((await c.get(p)).status,401,p);
  for(const p of ['/api/sync','/me/progress','/shiki/user_rates']) assert.equal((await c.post(p,{})).status,401,p);
 });
