@@ -5,7 +5,7 @@ import { RecentMap, metadata } from '../public/js/requests.js';
 import { historyRows } from '../public/js/watch-journal.js';
 import { wideCard } from '../public/js/components.js';
 import { bannerHTML } from '../public/js/art.js';
-import { imgSrc, state } from '../public/js/core.js';
+import { state } from '../public/js/core.js';
 
 const rows = shallowRef([]);
 const title = ref('');
@@ -170,8 +170,10 @@ onUnmounted(() => window.removeEventListener('focus',load));
         </div>
         <div v-else class="journal-list">
           <a v-for="x in items" :key="x.id" :href="'#watch-'+x.aid+'-'+x.eid" class="session">
-            <div v-if="x.range || (!cards[x.id]?.still && !x.poster)" class="frame" v-html="bannerHTML({id:x.aid,poster:x.poster}, 'bn', true)"></div>
-            <div v-else class="frame"><img :src="imgSrc(cards[x.id]?.still || x.poster)" alt="" loading="lazy" data-cover></div>
+            <div class="frame" aria-hidden="true">
+              <div class="wcard" v-html="bannerHTML({id:x.aid,poster:x.poster}, 'bn', true, x.range ? null : cards[x.id]?.still)"></div>
+              <span class="wide-bar"><i :style="{width:x.pct+'%'}"></i></span>
+            </div>
             <div class="copy">
               <strong>{{ timing(x) }}</strong>
               <b>{{ x.title }}</b>
@@ -192,21 +194,32 @@ onUnmounted(() => window.removeEventListener('focus',load));
 .view-tools { display:flex; gap:8px; flex-wrap:wrap; }
 .view-tools button[aria-pressed=true] { border-color:var(--lantern); color:var(--accent-text); background:var(--night-3); }
 .view-tools button:first-child { margin-right:auto; }
-.journal-list { display:grid; gap:10px; }
+.journal-list { display:grid; grid-template-columns:minmax(0,1fr); gap:18px; }
 .journal-list,.wide-grid { margin-top:12px; }
 article,section { min-width:0; }
 .caption { display:grid; gap:3px; margin:9px 4px 0; font-size:14px; overflow-wrap:break-word; }
 .caption span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .tools { flex-wrap:wrap; }
-input,.session,.totals>div { border-radius:14px; border:1px solid var(--line); background:var(--night-2); color:var(--text); padding:12px; min-width:0; }
+input,.totals>div { border-radius:14px; border:1px solid var(--line); background:var(--night-2); color:var(--text); padding:12px; min-width:0; }
 input[type=search] { flex:1 1 210px; }
 .totals>div { flex:1; display:grid; gap:6px; }
 strong { color:var(--accent-text); }
 small { color:var(--muted); font-weight:400; }
-.session { gap:18px; }
-.session:is(:hover,:focus-visible) { background:var(--night-3); border-color:var(--lantern); }
-.copy { display:grid; gap:4px; min-width:0; overflow-wrap:anywhere; }
-.frame { width:clamp(112px,25%,208px); flex:none; aspect-ratio:16/9; border-radius:9px; overflow:hidden; background:url('/brand/wide-placeholder.png') center / cover; }
-.frame :deep(img) { width:100%; height:100%; object-fit:cover; }
-@media(max-width:600px){ .journal { font-size:14px; } .totals,.session,.tools { gap:7px; } .session,.totals>div { padding:8px; } .frame { width:31%; } }
+.session { gap:clamp(14px,2vw,26px); color:var(--text); min-width:0; }
+.copy { display:grid; gap:7px; min-width:0; overflow-wrap:anywhere; }
+.copy b { font-size:clamp(16px,1.3vw,19px); }
+.copy span { color:var(--muted); }
+.session:is(:hover,:focus-visible) .copy b { color:var(--accent-text); }
+.frame { position:relative; flex:0 0 min(36%,380px); overflow:hidden; border-radius:var(--r-md); }
+.session:is(:hover,:focus-visible) .frame :deep(.bn) { transform:scale(1.04); }
+@media(max-width:600px){
+  .journal { font-size:14px; }
+  .totals,.tools { gap:7px; }
+  .totals>div { padding:8px; }
+  .session { align-items:flex-start; gap:12px; }
+  .frame { flex-basis:38%; border-radius:9px; }
+  .frame .wcard { border-radius:inherit; }
+  .copy { gap:4px; }
+  .copy b { font-size:15px; }
+}
 </style>
