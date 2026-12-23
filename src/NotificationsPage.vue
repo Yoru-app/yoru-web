@@ -1,9 +1,10 @@
 <script setup>
 import { vContentMotion } from './motion.js';
 import { computed, onMounted, ref, shallowRef } from 'vue';
-import { errorBlock, relTime, store, stripHtml, toast } from '../public/js/core.js';
-import { loggedIn, hasScope, notifications, readAllNotifications, cached, getAnimesByIds } from '../public/js/shiki.js';
+import { errorBlock, relTime, store, toast } from '../public/js/core.js';
+import { loggedIn, hasScope, notifications, readAllNotifications, getAnimesByIds } from '../public/js/shiki.js';
 import { syncFeed, readAllFeed, markFeedRead } from '../public/js/notify.js';
+import { notificationEntry } from './notification-entry.js';
 import { posterHTML } from '../public/js/art.js';
 
 const remote = loggedIn() && hasScope('messages');
@@ -16,18 +17,7 @@ const more = ref(false);
 const error = shallowRef(null);
 let page = 1;
 const notifyBell = () => window.dispatchEvent(new Event('yoru:bell'));
-const entries = computed(() => items.value.map((item) => {
-  if (!remote) {
-    const anime = cached(item.aid) || { id: item.aid, title: item.title, poster: item.poster };
-    const href = item.kind === 'episode' ? `#cont-${item.aid}-${Math.max(0, item.ep - 1)}` : `#anime-${item.aid}`;
-    return { ...item, anime, href, title: anime.title || item.title };
-  }
-  const linked = item.linked;
-  const animeId = linked && (item.linked_type === 'Anime' || linked.episodes !== undefined || linked.kind) ? linked.id : null;
-  const anime = animeId ? cached(animeId) || { id: animeId, title: linked.russian || linked.name || '' } : null;
-  return { id: item.id, anime, href: animeId ? `#anime-${animeId}` : '', title: anime?.title, read: item.read,
-    text: stripHtml(item.html_body || item.body || ''), at: item.created_at };
-}));
+const entries = computed(() => items.value.map(item => notificationEntry(item, remote)));
 
 async function load(force = false, append = false) {
   if (loading.value || !hasList) return;

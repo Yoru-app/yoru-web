@@ -45,7 +45,7 @@ function videoEmbedUrl(video) {
   return '';
 }
 
-function openQuicklook({ label, url, video }, shots = [], index = 0) {
+function openQuicklook({ label, url, video }, shots = [], index = 0, thumbnail) {
   const embed = video ? videoEmbedUrl(video) : '';
   const directVideo = video && /\.(mp4|webm|ogg|ogv)$/i.test(new URL(url).pathname);
   const preview = !video
@@ -65,6 +65,22 @@ function openQuicklook({ label, url, video }, shots = [], index = 0) {
       const image = $('.quicklook img', dialog);
       if (!image) return;
       const source = $('.quicklook-source', dialog);
+      dialog.classList.add('shot-view');
+      $('#modalTitle', dialog).classList.add('sr');
+      source.className = 'shot-original';
+      source.title = 'Открыть оригинал';
+      source.replaceChildren(image);
+      const from = thumbnail?.getBoundingClientRect();
+      if (from && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        image.addEventListener('load', () => {
+          const to = image.getBoundingClientRect();
+          if (!to.width || !to.height) return;
+          const dx = from.x + from.width / 2 - to.x - to.width / 2;
+          const dy = from.y + from.height / 2 - to.y - to.height / 2;
+          image.animate([{transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + from.width / to.width + ')'}, {transform:'none'}],
+            {duration:260,easing:'cubic-bezier(.2,.8,.2,1)'});
+        }, {once:true});
+      }
       const show = (step) => {
         index = (index + step + shots.length) % shots.length;
         const shot = shots[index];
@@ -80,12 +96,12 @@ function openQuicklook({ label, url, video }, shots = [], index = 0) {
       for (const step of [-1, 1]) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = 'btn ghost small';
-        button.textContent = step < 0 ? '← Назад' : 'Далее →';
+        button.setAttribute('aria-label', step < 0 ? 'Предыдущий кадр' : 'Следующий кадр');
+        button.textContent = step < 0 ? '‹' : '›';
         button.onclick = () => show(step);
         controls.append(button);
       }
-      source.before(controls);
+      source.after(controls);
       dialog.addEventListener('keydown', (event) => {
         if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
         event.preventDefault();
@@ -319,7 +335,7 @@ export async function renderTitle(id, host, paint, { onTabChange, onChronology, 
       link.onclick = (event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        openQuicklook(index < shots.length ? shots[index] : videos[index - shots.length], shots, index);
+        openQuicklook(index < shots.length ? shots[index] : videos[index - shots.length], shots, index, link.querySelector("img"));
       };
     });
   }

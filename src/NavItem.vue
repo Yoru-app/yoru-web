@@ -14,14 +14,14 @@ const links = {
 </script>
 
 <template>
-  <a class="nav-a" :class="{ 'nav-bell': name === 'notifications' }" :href="links[name].href"
+  <component :is="name === 'notifications' ? 'button' : 'a'" :type="name === 'notifications' ? 'button' : undefined" class="nav-a" :class="{ 'nav-bell': name === 'notifications' }" :href="name === 'notifications' ? undefined : links[name].href"
     :data-nav="name" :aria-current="active ? 'page' : undefined"
     :aria-label="links[name].label"
     :title="links[name].label">
     <span class="nav-icon" aria-hidden="true" v-html="links[name].icon"></span>
     <span v-if="name !== 'downloads' && name !== 'notifications' && (name !== 'settings' || fullLabel)" class="nav-l">{{ links[name].label }}</span>
     <b v-if="name === 'notifications'" class="dot" id="bellCount" :hidden="!unread">{{ unread > 99 ? '99+' : unread }}</b>
-  </a>
+  </component>
 </template>
 
 <style scoped>

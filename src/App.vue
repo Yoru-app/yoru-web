@@ -6,7 +6,7 @@ import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, 
 import BrandLogo from './BrandLogo.vue';
 import AppNavigation from './AppNavigation.vue';
 import NavItem from './NavItem.vue';
-import ThemeToggle from './ThemeToggle.vue';
+import { accountMenu, notificationMenu } from './navbar-menus.js';
 import SchedulePage from './SchedulePage.vue';
 import CatalogPage from './CatalogPage.vue';
 import HomePage from './HomePage.vue';
@@ -357,7 +357,7 @@ onUnmounted(() => {
 
 <template>
   <SearchPalette ref="palette" @search="searchFromPalette" />
-  <AppNavigation v-if="!horizontal" ref="sideNavigation" :account="account" :compact="compactMenu" :active-page="activePage" :guest="state.guest" />
+  <AppNavigation v-if="!horizontal" ref="sideNavigation" @account-menu="accountMenu($event.currentTarget, account, downloads)" :account="account" :compact="compactMenu" :active-page="activePage" :guest="state.guest" />
   <div class="main">
     <header ref="topbar" class="topbar">
       <BrandLogo v-if="horizontal" />
@@ -369,16 +369,14 @@ onUnmounted(() => {
         <input id="q" aria-keyshortcuts="Control+k Meta+k" v-model="query" type="search" autocomplete="off" @input="queueSearch"
           :placeholder="compactMenu ? 'Поиск' : horizontal ? 'Поиск аниме' : 'Найти аниме: «Фрирен», «Магическая битва», «Re:Zero»'">
       </form>
-      <NavItem v-if="downloads" name="downloads" :active="activePage === 'downloads'" horizontal />
       <NavItem v-if="horizontal" name="settings" :active="route.name === 'settings'" horizontal />
-      <ThemeToggle v-if="horizontal || compactMenu" horizontal />
-      <NavItem name="notifications" :active="activePage === 'notifications'" :unread="unread" horizontal />
-      <a v-if="!compactMenu" id="me" class="me" :class="{ guest: !account }" :href="account ? '#profile' : '/login'"
+      <NavItem name="notifications" aria-haspopup="menu" aria-expanded="false" @click="notificationMenu($event.currentTarget)" :active="activePage === 'notifications'" :unread="unread" horizontal />
+      <button type="button" v-if="!compactMenu" id="me" class="me" :class="{ guest: !account }" aria-haspopup="menu" aria-expanded="false" @click="accountMenu($event.currentTarget, account, downloads)"
         :aria-label="account?.nickname || 'Войти в Yoru'" :title="account ? 'Профиль' : 'Войти в Yoru'">
         <img v-if="account?.avatar" :src="imgSrc(account.avatar, state.shikiOrigin)" alt="">
         <span v-else-if="account" class="me-initial" aria-hidden="true">{{ account.nickname?.trim().charAt(0).toUpperCase() || 'Y' }}</span>
         <span>{{ account?.nickname || 'Войти' }}</span>
-      </a>
+      </button>
     </header>
     <Transition name="route-shift" mode="out-in" @before-leave="leaveView" @before-enter="prepareView" @enter="enterView">
       <section v-if="ready && state.guest && ['watch', 'library', 'cont', 'notifications', 'profile', 'settings'].includes(route.name)" id="view" class="section">

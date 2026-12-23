@@ -4,7 +4,7 @@ import { imgSrc, state } from '../public/js/core.js';
 import BrandLogo from './BrandLogo.vue';
 import NavItem from './NavItem.vue';
 import PwaInstall from './PwaInstall.vue';
-import ThemeToggle from './ThemeToggle.vue';
+defineEmits(['accountMenu']);
 
 defineProps({ account: Object, activePage: String, horizontal: Boolean, compact: Boolean, guest: Boolean });
 const pages = ['home', 'catalog', 'schedule', 'library'];
@@ -17,13 +17,12 @@ const pages = ['home', 'catalog', 'schedule', 'library'];
     <NavItem v-if="!guest" name="history" :active="activePage === 'history'" :horizontal="horizontal" />
     <PwaInstall v-if="guest" />
     <span v-if="!horizontal" class="spacer"></span>
-    <ThemeToggle v-if="!horizontal && !compact" />
-    <a v-if="compact" class="nav-a mobile-profile" data-nav="profile" :href="account ? '#profile' : '/login'"
+    <button type="button" v-if="compact" class="nav-a mobile-profile" data-nav="profile" aria-haspopup="menu" aria-expanded="false" @click="$emit('accountMenu', $event)"
       :aria-current="['profile','settings'].includes(activePage) ? 'page' : undefined" :aria-label="account ? 'Профиль' : 'Войти'">
       <img v-if="account?.avatar" :src="imgSrc(account.avatar, state.shikiOrigin)" alt="">
       <svg v-else class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#user-round"/></svg>
       <span class="nav-l">{{ account ? 'Профиль' : 'Войти' }}</span>
-    </a>
+    </button>
     <NavItem v-else-if="!horizontal" name="settings" :active="activePage === 'settings'" />
   </nav>
 </template>

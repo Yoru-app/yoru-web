@@ -29,12 +29,12 @@ export function closePopover(focusBack = false) {
   surfaceMotion(pop, false, { offset: pop.classList.contains('up') ? 4 : -4, done: () => pop.remove() });
 }
 
-export function popover(btn, { html, onPick, className = '', width, cols, multiple = false, label, fitViewport = false }) {
+export function popover(btn, { html, onPick, className = '', width, cols, multiple = false, label, role = 'listbox', alignEnd = false, fitViewport = false }) {
   if (open && open.btn === btn) { closePopover(); return; }
   closePopover();
   const pop = document.createElement('div');
   pop.className = 'pop ' + className;
-  pop.setAttribute('role', 'listbox');
+  pop.setAttribute('role', role);
   if (multiple) pop.setAttribute('aria-multiselectable', 'true');
   if (label) pop.setAttribute('aria-label', label);
   pop.innerHTML = html;
@@ -56,9 +56,9 @@ export function popover(btn, { html, onPick, className = '', width, cols, multip
     if (fitViewport) pop.style.maxHeight = Math.max(0, Math.min(h, (up ? above : below) - 16)) + 'px';
     const w = pop.offsetWidth;
     pop.style.top = (up ? r.top - pop.offsetHeight - 8 : r.bottom + 8) + scrollY + 'px';
-    pop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + scrollX + 'px';
+    pop.style.left = Math.max(8, Math.min(alignEnd ? r.right - w : r.left, innerWidth - w - 8)) + scrollX + 'px';
     pop.classList.toggle('up', up);
-    pop.style.transformOrigin = up ? 'left bottom' : 'left top';
+    pop.style.transformOrigin = (alignEnd ? 'right ' : 'left ') + (up ? 'bottom' : 'top');
   };
   place();
   if (!sheet) surfaceMotion(pop, true, { offset: pop.classList.contains('up') ? 6 : -6, scale: .96, duration: 195 });
