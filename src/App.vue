@@ -2,7 +2,7 @@
 import { flushJournal } from '../public/js/watch-journal.js';
 import SearchPalette from './SearchPalette.vue';
 import NotFound from './NotFound.vue';
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import BrandLogo from './BrandLogo.vue';
 import AppNavigation from './AppNavigation.vue';
 import NavItem from './NavItem.vue';
@@ -26,7 +26,6 @@ import { applyBackground, applyMetadataIcons, applyMenu, menuMode, mobileMenu } 
 import { useInitialScheme } from './color-scheme.js';
 import { applyTheme } from './theme.js';
 import { applyCardSize } from '../public/js/components.js';
-import { animateMotion, reducedMotion } from '../public/js/interface-motion.js';
 import { retireView } from './motion.js';
 import { captureCover, enterWatchPage, unfoldCover } from './cover-motion.js';
 import { applyHoverMode } from '../public/js/motion-prefs.js';
@@ -43,8 +42,6 @@ const horizontal = ref(false);
 const account = shallowRef(null);
 const unread = ref(0);
 const query = ref('');
-const topbar = useTemplateRef('topbar');
-const sideNavigation = useTemplateRef('sideNavigation');
 const coverRoute = shallowRef(null);
 const nativePages = {
   downloads: defineAsyncComponent(() => import('./DownloadsPage.vue')),
@@ -63,8 +60,6 @@ function searchFromPalette(value) {
 let searchTimer;
 let bellTimer;
 let bellRun = 0;
-let menuTarget = false;
-let menuSwitch = null;
 const compactMenu = ref(mobileMenu.matches);
 let pendingCover;
 let resolvingCover;
@@ -81,55 +76,11 @@ function clearCover() {
   coverRoute.value = null;
 }
 
-function setMenuLayout(next) {
-  horizontal.value = next;
-  document.body.classList.toggle('menu-h', next);
-}
-
-function cancelMenuSwitch() {
-  const previous = menuSwitch;
-  menuSwitch = null;
-  previous?.animation?.cancel();
-}
-
-function slideMenu(job, entering) {
-  const panel = horizontal.value ? topbar.value : sideNavigation.value?.$el;
-  if (!panel) return;
-  const bounds = panel.getBoundingClientRect();
-  const outside = horizontal.value
-    ? `0 ${-Math.ceil(bounds.bottom + 44)}px`
-    : `${-Math.ceil(bounds.right + 2)}px 0`;
-  const visible = { translate: '0 0' };
-  const hidden = { translate: outside };
-  job.animation = animateMotion(panel, entering ? [hidden, visible] : [visible, hidden],
-    entering ? 310 : 240, { fill: 'both', easing: entering ? undefined : 'ease-in-out' });
-  return job.animation?.finished.catch(() => {});
-}
-
-async function switchMenu() {
-  const job = {};
-  menuSwitch = job;
-  while (menuSwitch === job && horizontal.value !== menuTarget) {
-    await slideMenu(job, false);
-    if (menuSwitch !== job) return;
-    setMenuLayout(menuTarget);
-    await nextTick();
-    if (menuSwitch !== job) return;
-    await slideMenu(job, true);
-  }
-  if (menuSwitch === job) menuSwitch = null;
-}
-
 function updateMenu() {
-  const wasCompact = compactMenu.value;
   compactMenu.value = mobileMenu.matches;
-  menuTarget = !compactMenu.value && menuMode() === 'h';
-  if (!ready.value || compactMenu.value || wasCompact || reducedMotion.matches) {
-    cancelMenuSwitch();
-    setMenuLayout(menuTarget);
-  } else if (!menuSwitch && menuTarget !== horizontal.value) {
-    switchMenu();
-  }
+  horizontal.value = !compactMenu.value;
+  document.body.classList.toggle('menu-h', horizontal.value);
+  document.body.classList.toggle('menu-full', horizontal.value && menuMode() === 'full');
 }
 
 function syncRoute() {
@@ -339,7 +290,6 @@ onMounted(async () => {
 
 onUnmounted(() => {
   clearCover();
-  cancelMenuSwitch();
   clearTimeout(searchTimer);
   clearTimeout(bellTimer);
   bellRun++;
@@ -357,9 +307,9 @@ onUnmounted(() => {
 
 <template>
   <SearchPalette ref="palette" @search="searchFromPalette" />
-  <AppNavigation v-if="!horizontal" ref="sideNavigation" @account-menu="accountMenu($event.currentTarget, account, downloads)" :account="account" :compact="compactMenu" :active-page="activePage" :guest="state.guest" />
+  <AppNavigation v-if="!horizontal" @account-menu="accountMenu($event.currentTarget, account, downloads)" :account="account" :compact="compactMenu" :active-page="activePage" :guest="state.guest" />
   <div class="main">
-    <header ref="topbar" class="topbar">
+    <header class="topbar">
       <BrandLogo v-if="horizontal" />
       <AppNavigation v-if="horizontal" :active-page="activePage" horizontal :guest="state.guest" />
       <form id="searchForm" class="search" role="search" @submit.prevent="submitSearch">
@@ -367,7 +317,7 @@ onUnmounted(() => {
         <label class="sr" for="q">Поиск аниме</label>
         <span v-if="!compactMenu" class="search-key" aria-hidden="true"><kbd>Ctrl</kbd><kbd>K</kbd></span>
         <input id="q" aria-keyshortcuts="Control+k Meta+k" v-model="query" type="search" autocomplete="off" @input="queueSearch"
-          :placeholder="compactMenu ? 'Поиск' : horizontal ? 'Поиск аниме' : 'Найти аниме: «Фрирен», «Магическая битва», «Re:Zero»'">
+          :placeholder="compactMenu ? 'Поиск' : 'Поиск аниме'">
       </form>
       <NavItem name="notifications" aria-haspopup="menu" aria-expanded="false" @click="notificationMenu($event.currentTarget)" :active="activePage === 'notifications'" :unread="unread" horizontal />
       <button type="button" v-if="!compactMenu" id="me" class="me" :class="{ guest: !account }" aria-haspopup="menu" aria-expanded="false" @click="accountMenu($event.currentTarget, account, downloads)"

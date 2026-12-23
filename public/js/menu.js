@@ -1,10 +1,8 @@
-// Меню: вертикальное (слева) или горизонтальное (панель сверху, как на KinoPub).
-// Одни и те же ссылки переносятся между боковой панелью и верхней — счётчик уведомлений и подсветка раздела работают в обоих.
 import { store } from './core.js';
 
 export const mobileMenu = matchMedia('(max-width: 760px)');
 
-export const menuMode = () => (store.get('menu', 'h') === 'h' ? 'h' : 'v');
+export const menuMode = () => store.get('menu', 'h') === 'full' ? 'full' : 'h';
 
 // Ширина содержимого: 'full' — во всю ширину, иначе — не шире стольких пикселей (по центру)
 export const WIDTHS = [

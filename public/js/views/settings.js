@@ -6,7 +6,7 @@ import { HOME_ROWS, HERO_SOURCES, ROW_MODES, rowMode, heroLook, homePrefs, dupRo
 import { bindSelect, openModal } from '../ui.js';
 import { animationMode, applyHoverMode, hoverMode } from '../motion-prefs.js';
 import { FITS, ALIGNS, bannerLook } from '../fitart.js';
-import { applyBackground, applyMetadataIcons, applyMenu, applyWidth, BACKGROUND_PATTERNS, backgroundPrefs, WIDTHS, WIDTH_MIN, WIDTH_MAX, contentWidth } from '../menu.js';
+import { applyBackground, applyMetadataIcons, applyMenu, menuMode, applyWidth, BACKGROUND_PATTERNS, backgroundPrefs, WIDTHS, WIDTH_MIN, WIDTH_MAX, contentWidth } from '../menu.js';
 const isCustomWidth = () => store.get('contentWidthMode', '') === 'custom'
   || (contentWidth() !== 'full' && !WIDTHS.some(([key]) => key === contentWidth()));
 const widthOptions = [...WIDTHS, ['custom', 'Своё', 'Выберите ширину ползунком']];
@@ -47,8 +47,8 @@ export const SET_SECTIONS = [
   ['data', 'Данные', 'Продолжить просмотр, история, кэш'],
 ];
 export const MENU_MODES = [
-  ['v', 'Вертикальное', 'Панель разделов слева'],
-  ['h', 'Горизонтальное', 'Панель сверху, всегда на виду'],
+  ['h', 'Остров', 'Скруглённая панель с отступами'],
+  ['full', 'Полное', 'Верхняя панель от края до края'],
 ];
 
 export const prepareSettings = (key) => key === 'account' ? Promise.all([refreshAuth(), refreshMe(), refreshAccount()]) : Promise.resolve();
@@ -109,8 +109,8 @@ const SECTION_HTML = {
     return `
       <section class="set-card">
         <h2>Меню и ширина</h2>
-        <p class="set-lead">Где показывать разделы Yoru. На телефоне меню всегда внизу экрана.</p>
-        ${choice('menuMode', MENU_MODES.map(([v, t, d]) => [v, `<span class="menu-pic menu-pic-${v}" aria-hidden="true"><i></i><i></i><i></i></span>${t}`, d]), store.get('menu', 'h'), 'choice choice-row menu-choice')}
+        <p class="set-lead">Вид верхней панели на компьютере. На телефоне меню всегда внизу экрана.</p>
+        ${choice('menuMode', MENU_MODES.map(([v, t, d]) => [v, `<span class="menu-pic menu-pic-${v}" aria-hidden="true"><i></i><i></i><i></i></span>${t}`, d]), menuMode(), 'choice choice-row menu-choice')}
         <h3>Ширина содержимого</h3>
         <p class="set-note" style="margin-top:0">На широком мониторе содержимое можно собрать в колонку по центру. Баннеры занимают всю ширину окна.</p>
         ${choice('contentWidth', widthOptions, isCustomWidth() ? 'custom' : contentWidth(), 'choice width-choice')}
@@ -301,7 +301,7 @@ const SECTION_BIND = {
     };
   },
   appearance() {
-    radios('menuMode', (v) => { store.set('menu', v); applyMenu(); toast(v === 'h' ? 'Меню теперь сверху' : 'Меню теперь слева'); });
+    radios('menuMode', (v) => { store.set('menu', v); applyMenu(); toast(v === 'h' ? 'Меню «Остров»' : 'Полное меню'); });
     const syncWidthUI = (v) => {
       const custom = isCustomWidth();
       $$('input[name="contentWidth"]').forEach((r) => { r.checked = r.value === (custom ? 'custom' : v); });

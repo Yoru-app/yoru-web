@@ -12,7 +12,7 @@ module.exports = function appearance(input = {}) {
     theme: choice(input.theme, ['yoru-web-new', 'web']),
     colorScheme: choice(input.colorScheme, ['dark', 'light']),
     contentWidth: Number.isInteger(width) && width >= 960 && width <= 3840 ? String(width) : 'full',
-    menu: choice(input.menu, ['h', 'v']),
+    menu: choice(input.menu, ['h', 'full']),
     navLabels: flag(input.navLabels, false),
     metadataIcons: flag(input.metadataIcons, true),
     patternBackground: flag(input.patternBackground, true),

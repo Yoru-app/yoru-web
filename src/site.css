@@ -265,6 +265,9 @@ body.menu-h #view.framed-cover .t-head { margin-top: 20px; }
 }
 
 .account-menu .pop-item { grid-template-columns:18px 1fr 32px; white-space:nowrap; }
+.account-menu .pop-item[data-v="theme"] { display:flex; justify-content:space-between; }
+.account-menu [data-v="theme"] span { display:flex; align-items:center; gap:8px; }
+.account-menu [aria-checked=true] svg:first-child,.account-menu [aria-checked=false] svg:last-child { opacity:.45; }
 .account-menu i { width:32px; padding:3px; border-radius:20px; background:var(--line); }
 .account-menu i::after { content:""; display:block; width:12px; height:12px; border-radius:50%; background:var(--text); }
 .account-menu [aria-checked=true] i { background:var(--lantern); }

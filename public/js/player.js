@@ -117,7 +117,7 @@ export function makePlayer(root, h) {
         <div class="vp-util">
           <button class="vp-pill" data-menu="tr" type="button" aria-label="Озвучка">${IC.voice}<span class="vp-tr-name">Озвучка</span></button>
           <button class="vp-pill vp-q" data-menu="q" type="button" aria-label="Качество"><span>Авто</span></button>
-          <button class="vp-b" data-a="cc" type="button" aria-label="Субтитры (C)" aria-pressed="false">${IC.cc}</button>
+          <button class="vp-b" data-a="cc" data-menu="sub" type="button" aria-haspopup="menu" aria-label="Субтитры (C)" aria-pressed="false">${IC.cc}</button>
           <button class="vp-b" data-menu="set" type="button" aria-label="Настройки плеера">${IC.gear}</button>
           <button class="vp-b vp-hide-s" data-a="pip" type="button" aria-label="Картинка в картинке">${IC.pip}</button>
           ${h.layout && !h.layout.singleFilm ? `<button class="vp-b vp-layout-control" data-a="episodes" type="button" aria-label="Список серий" aria-controls="watchEpisodes" aria-expanded="false"><svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#list"/></svg></button>` : ''}
@@ -820,7 +820,8 @@ export function makePlayer(root, h) {
     const b = btn('cc');
     b.disabled = !hasSubs && !h.findSubtitles;
     b.setAttribute('aria-pressed', hasSubs && P().subs);
-    b.title = hasSubs ? 'Субтитры (C)' : 'Найти субтитры';
+    b.title = 'Настройки субтитров (C)';
+    if (menuKind === 'sub') menu.innerHTML = menuHTML('sub');
   };
   let subtitleMode = 'native', search;
   const tracks = new Map();
@@ -864,7 +865,7 @@ export function makePlayer(root, h) {
     tr.addEventListener('load', arm); arm();
   }
   const toggleSubs = () => {
-    if (!hasSubs) return openMenu('set');
+    if (!hasSubs) return openMenu('sub');
     setP({ subs: !P().subs }); drawCC(); drawCues();
     flash(P().subs ? 'Субтитры включены' : 'Субтитры выключены');
   };
@@ -897,21 +898,24 @@ export function makePlayer(root, h) {
     const p = P();
     const seg = (name, items, val) => `<div class="vp-seg">${items.map(([x, label]) =>
       `<button type="button" data-${name}="${x}" aria-pressed="${x === val}">${label}</button>`).join('')}</div>`;
+    if (kind === 'sub') {
+      return `<h4>Субтитры</h4>
+        ${hasSubs ? '<label class="vp-mi vp-switch"><i></i><span>Показывать субтитры</span><input type="checkbox" class="toggle" data-vp="subs" ' + (p.subs ? 'checked' : '') + '></label>' : '<p class="vp-keys">Выберите дорожку для загрузки субтитров.</p>'}
+      <h4>Дорожка</h4>
+      ${seg('track', [['native', 'Из видео'], ['full', 'Русские'], ['forced', 'Только надписи']], subtitleMode)}
+      <h4>Размер субтитров</h4>${seg('ss', [[0.8, 'Мелкий'], [1, 'Обычный'], [1.25, 'Крупный']], p.subSize)}`;
+    }
     const muted = v.muted || v.volume === 0;
     const compact = isTouch || shell.clientWidth <= 640;
-    return `${compact ? `<h4>Звук и субтитры</h4>
+    return `${compact ? `<h4>Звук</h4>
         <button class="vp-mi vp-switch" type="button" data-vp="mute"><i></i><span>Звук${muted ? ' выключен' : ' включён'}${volumeWritable ? '' : ' (кнопки устройства)'}</span>
-          <span class="vp-mini-toggle" aria-hidden="true">${muted ? IC.mute : IC.vol}</span></button>
-        <button class="vp-mi vp-switch" type="button" data-vp="cc"><i></i><span>Субтитры${hasSubs ? (p.subs ? ' включены' : ' выключены') : ' · поиск'}</span>
-          <span class="vp-mini-toggle" aria-hidden="true">${IC.cc}</span></button>` : ''}
+          <span class="vp-mini-toggle" aria-hidden="true">${muted ? IC.mute : IC.vol}</span></button>` : ''}
       ${compact ? `<h4>Воспроизведение</h4>
         <button class="vp-mi" type="button" data-vp="quality"${streams.length ? '' : ' disabled'}><i></i><span>Качество и канал</span>
           <em>${stream ? `${stream.height}p` : 'Авто'}</em></button>
         ${btn('next').disabled ? '' : `<button class="vp-mi" type="button" data-vp="next"><i></i><span>Следующая серия</span>${IC.next}</button>`}` : ''}
       <h4>Скорость</h4>${seg('rate', [[0.75, '0.75×'], [1, '1×'], [1.25, '1.25×'], [1.5, '1.5×'], [2, '2×']], p.rate)}
-      <h4>Субтитры</h4>
-      ${seg('track', [['native', 'Из видео'], ['full', 'Русские'], ['forced', 'Только надписи']], subtitleMode)}
-      <h4>Размер субтитров</h4>${seg('ss', [[0.8, 'Мелкий'], [1, 'Обычный'], [1.25, 'Крупный']], p.subSize)}
+
       <label class="vp-mi vp-switch"><i></i><span>Следующая серия автоматически</span><input class="toggle" type="checkbox" data-vp="auto" ${store.get('autoNext', true) ? 'checked' : ''}></label>
       ${isTouch ? `<p class="vp-keys">Касание — показать управление, при открытом управлении по центру — пауза, двойное касание слева или справа — ±10 с, свайп вверх или вниз${volumeWritable ? ' — громкость' : ' — регулировка громкости кнопками устройства'}.</p>`
         : '<p class="vp-keys"><kbd>Пробел</kbd> пауза, <kbd>←</kbd> <kbd>→</kbd> 5 с, <kbd>J</kbd> <kbd>L</kbd> 10 с, <kbd>S</kbd> +85 с, <kbd>C</kbd> субтитры, <kbd>M</kbd> звук, <kbd>F</kbd> полный экран, <kbd>Shift</kbd>+<kbd>N</kbd> следующая серия</p>'}
@@ -955,10 +959,9 @@ export function makePlayer(root, h) {
     if (e.target.closest('[data-vp="next"]')) { closeMenu(); h.next?.(); return; }
     const track = e.target.closest('[data-track]');
     if (track) { closeMenu(); chooseTrack(track.dataset.track); return; }
-    const vpAction = e.target.closest('[data-vp="mute"],[data-vp="cc"]');
+    const vpAction = e.target.closest('[data-vp="mute"]');
     if (vpAction) {
-      if (vpAction.dataset.vp === 'cc') { toggleSubs(); }
-      else { if (v.muted || v.volume === 0) { v.muted = false; setP({ muted: false }); if (volumeWritable && v.volume === 0) v.volume = P().vol || 1; } else { v.muted = true; setP({ muted: true }); } drawVol(); flash(v.muted ? 'Без звука' : 'Звук включён'); }
+      if (v.muted || v.volume === 0) { v.muted = false; setP({ muted: false }); if (volumeWritable && v.volume === 0) v.volume = P().vol || 1; } else { v.muted = true; setP({ muted: true }); } drawVol(); flash(v.muted ? 'Без звука' : 'Звук включён');
       menu.innerHTML = menuHTML('set');
       return;
     }
@@ -972,9 +975,12 @@ export function makePlayer(root, h) {
     }
     else if (t.dataset.q) { closeMenu(); pickQuality(+t.dataset.q); }
     else if (t.dataset.rate) { v.playbackRate = +t.dataset.rate; setP({ rate: +t.dataset.rate }); menu.innerHTML = menuHTML('set'); flash(`Скорость ${t.dataset.rate}×`); }
-    else if (t.dataset.ss) { setP({ subSize: +t.dataset.ss }); shell.style.setProperty('--sub-scale', +t.dataset.ss); menu.innerHTML = menuHTML('set'); }
+    else if (t.dataset.ss) { setP({ subSize: +t.dataset.ss }); shell.style.setProperty('--sub-scale', +t.dataset.ss); menu.innerHTML = menuHTML('sub'); }
   });
-  menu.addEventListener('change', (e) => { if (e.target.closest('[data-vp="auto"]')) store.set('autoNext', e.target.checked); });
+  menu.addEventListener('change', (e) => {
+    if (e.target.matches('[data-vp=subs]')) toggleSubs();
+    if (e.target.closest('[data-vp="auto"]')) store.set('autoNext', e.target.checked);
+  });
   const outside = (e) => { if (menuKind && !dismissSheet && !e.target.closest('.vp-menu,[data-menu]')) closeMenu(); };
   document.addEventListener('pointerdown', outside, true);
 
@@ -989,7 +995,6 @@ export function makePlayer(root, h) {
     else if (act === 'back' || act === 'fwd') { seekBy(act === 'back' ? -10 : 10); wake(); }
     else if (act === 'next') h.next && h.next();
     else if (act === 'mute') { if (v.muted || v.volume === 0) setVol(P().vol || 1); else { v.muted = true; setP({ muted: true }); } }
-    else if (act === 'cc') toggleSubs();
     else if (act === 'fs') fullscreen();
     else if (act === 'wide') { h.layout.toggleWide(); syncLayout(); }
     else if (act === 'episodes') {

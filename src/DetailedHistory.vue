@@ -39,12 +39,7 @@ const cards = ref({});
 const error = ref(false);
 const busy = ref(false);
 const layout = ref(localStorage.getItem('yoru-history-layout') === 'grid' ? 'grid' : 'list');
-const regularLayout = ref(localStorage.getItem('yoru-regular-layout') === 'list' ? 'list' : 'grid');
-watch(regularLayout, value => localStorage.setItem('yoru-regular-layout', value));
-const currentLayout = computed({
-  get: () => detailed.value ? layout.value : regularLayout.value,
-  set: value => { if (detailed.value) layout.value = value; else regularLayout.value = value; }
-});
+const currentLayout = computed(() => detailed.value ? layout.value : 'grid');
 const stackEpisodes = ref(localStorage.getItem('yoru-history-stack') === 'true');
 const dayKey = ms => {
   const d = new Date(ms);
@@ -183,15 +178,15 @@ onUnmounted(() => window.removeEventListener('focus',load));
         </div>
       </dl>
       <div class="view-tools" aria-label="Вид истории">
-        <button class="mode" role="switch" aria-label="Подробная история" :aria-checked="detailed" :disabled="!state.me" @click="detailed=!detailed">
-          <i aria-hidden="true"></i>{{ detailed ? 'Подробная' : 'Обычная' }}
+        <button class="mode" role="switch" aria-label="Подробно" :aria-checked="detailed" :disabled="!state.me" @click="detailed=!detailed">
+          <i aria-hidden="true"></i>Подробно
         </button>
         <button class="mode" role="switch" :disabled="!detailed" :aria-checked="detailed && stackEpisodes" @click="stackEpisodes=!stackEpisodes">
           <i aria-hidden="true"></i>Объединять серии
         </button>
         <div class="layout" role="group" aria-label="Отображение истории">
           <button v-for="[value,label,icon] in [['list','Список','list'],['grid','Сетка','layout-grid']]" :key="value"
-            class="btn ghost small" :aria-pressed="currentLayout===value" @click="currentLayout=value">
+            class="btn ghost small" :aria-pressed="currentLayout===value" :disabled="!detailed && value==='list'" @click="detailed && (layout=value)">
             <svg class="yl" aria-hidden="true" viewBox="0 0 24 24"><use :href="'/yoru-icons.svg#'+icon"/></svg>{{ label }}
           </button>
         </div>
@@ -200,7 +195,7 @@ onUnmounted(() => window.removeEventListener('focus',load));
     </div>
     <div class="history-body">
       <template v-if="!detailed">
-        <div v-if="regular.length" ref="historyGrid" v-card-entrance="'history'" :class="currentLayout==='grid' ? 'wide-grid' : 'regular-list'">
+        <div v-if="regular.length" ref="historyGrid" v-card-entrance="'history'" class="wide-grid">
           <div v-for="item in regular" :key="item.eid" class="history-card" v-html="regularCard(item)"></div>
         </div>
         <p v-else-if="title.trim()">По вашему запросу ничего не найдено.</p>
@@ -244,7 +239,7 @@ onUnmounted(() => window.removeEventListener('focus',load));
 
 <style scoped>
 .journal { min-width:0; grid-template-columns:minmax(0,1fr); display:grid; gap:20px; }
-.history-panel { display:grid; gap:14px; padding:16px 20px; background:var(--night-2); border:1px solid var(--line); border-radius:var(--r-lg); min-width:0; }
+.history-panel { display:grid; gap:14px; min-width:0; }
 .tools,.view-tools,.layout,.mode,.history-search,.session { display:flex; align-items:center; gap:10px; }
 .tools,.view-tools { flex-wrap:wrap; }
 .history-search { flex:1 1 200px; border:1px solid var(--line); background:var(--night); color:var(--muted); border-radius:14px; padding:0 14px; min-width:0; }
@@ -267,20 +262,13 @@ dd { margin:6px 0 0; font:600 clamp(21px,2vw,28px)/1.15 var(--display); font-var
 .mode[aria-checked=true] i { background:var(--foil,var(--lantern)); }
 .mode[aria-checked=true] i::before { background:var(--lantern-ink); transform:translateX(15px); }
 .layout { margin-left:auto; }
+.layout button:disabled { opacity:.4; pointer-events:none; }
 .layout button[aria-pressed=true] { border-color:var(--lantern); color:var(--accent-text); background:var(--night-3); }
 .history-body { background:var(--night); padding:clamp(12px,2vw,24px); border-radius:var(--r-lg) var(--r-lg) 0 0; display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:24px; min-height:40vh; }
 .history-body h3,.history-body > .wide-grid { margin:0; }
 .history-card { display:contents; }
-.regular-list { display:grid; gap:16px; }
-.regular-list :deep(.wcard) { display:flex; align-items:center; gap:16px; aspect-ratio:auto; background:none; }
-.regular-list :deep(.bn) { position:static; width:36%; max-width:380px; height:auto; aspect-ratio:16/7; border-radius:var(--r-md); transform:none; }
-.regular-list :deep(.wide-body) { position:static; flex:1; min-width:0; padding:0; gap:6px; color:var(--text); }
-.regular-list :deep(.wide-sub) { color:var(--muted); }
-.regular-list :deep(.wide-bar) { width:min(36%,380px); }
-.regular-list :deep(.wide-shade),.regular-list :deep(.wide-play),.regular-list :deep(.wcard)::before { display:none; }
-.regular-list :deep(.wcard:is(:hover,:focus-visible) .wide-title) { color:var(--accent-text); }
 @media(max-width:700px) {
-  .history-panel { padding:12px; gap:10px; }
+  .history-panel { gap:10px; }
   .history-search { flex-basis:100%; }
   .totals div { padding:12px 7px; }
   dt { font-size:11px; }
@@ -289,7 +277,6 @@ dd { margin:6px 0 0; font:600 clamp(21px,2vw,28px)/1.15 var(--display); font-var
   .view-tools { gap:6px 12px; justify-content:space-between; }
   .layout { width:100%; }
   .layout button { flex:1; }
-  .regular-list :deep(.wcard) { gap:10px; }
   .history-body .wide-grid { grid-template-columns:minmax(0,1fr); }
 }
 .journal-list { display:grid; grid-template-columns:minmax(0,1fr); gap:18px; }
