@@ -1,5 +1,6 @@
 <script setup>
 import { ref, shallowRef, computed, onMounted, onUnmounted, watch } from 'vue';
+import HistoryCalendar from './HistoryCalendar.vue';
 import { RecentMap, metadata } from '../public/js/requests.js';
 import { historyRows } from '../public/js/watch-journal.js';
 import { wideCard } from '../public/js/components.js';
@@ -8,7 +9,8 @@ import { imgSrc, state } from '../public/js/core.js';
 
 const rows = shallowRef([]);
 const title = ref('');
-const date = ref('');
+const range = ref([]);
+const inRange = day => !range.value.length || (day >= range.value[0] && day <= range.value.at(-1));
 const limit = ref(30);
 const cards = ref({});
 const error = ref(false);
@@ -28,7 +30,11 @@ function duration(ms) {
 const sum = list => duration(list.reduce((ms,x) => ms+x.ms, 0));
 const matching = computed(() => rows.value.filter(x => x.title.toLowerCase().includes(title.value.trim().toLowerCase())));
 const stats = computed(() => {
-  const day = date.value || dayKey(Date.now());
+  if (range.value.length === 2) {
+    const sessions = matching.value.filter(x => inRange(dayKey(x.start)));
+    return [sum(sessions), new Set(sessions.map(x => dayKey(x.start))).size, new Set(sessions.map(x => x.aid)).size];
+  }
+  const day = range.value[0] || dayKey(Date.now());
   return [1,7,30].map(n => {
     const start = new Date(day + 'T00:00');
     start.setDate(start.getDate()-n+1);
@@ -70,7 +76,7 @@ const timeline = computed(() => {
     }
   }
   const query = title.value.trim().toLowerCase();
-  return result.filter(x => (!date.value || date.value === x.day) && x.title.toLowerCase().includes(query));
+  return result.filter(x => inRange(x.day) && x.title.toLowerCase().includes(query));
 });
 const shown = computed(() => timeline.value.slice(0,limit.value));
 const groups = computed(() => {
@@ -98,7 +104,7 @@ function historyCard(x) {
     sub: x.range ? `Серия ${x.n} · ${x.pct}%` : `Просмотрено ${x.pct}%`, progress:x.pct
   });
 }
-watch([date,title,stackEpisodes], () => { limit.value = 30; });
+watch([range,title,stackEpisodes], () => { limit.value = 30; });
 const cache = new RecentMap(80);
 watch(shown, async (items, _, cleanup) => {
   let cancelled = false;
@@ -135,14 +141,14 @@ onUnmounted(() => window.removeEventListener('focus',load));
   <section class="journal" aria-label="Подробная история">
     <div class="tools">
       <input v-model="title" type="search" aria-label="Фильтр по тайтлу" placeholder="Название аниме">
-      <input v-model="date" type="date" aria-label="Дата просмотра">
+      <HistoryCalendar v-model="range" :daily="daily" />
       <button class="btn ghost small" :disabled="busy" @click="load">Обновить</button>
     </div>
     <p v-if="error" role="alert">История недоступна. Проверьте подключение и версию сервера Yoru.</p>
     <p v-else-if="busy && !rows.length">Загружаем историю…</p>
     <template v-else>
       <div class="totals">
-        <div v-for="(label,i) in ['За день','За 7 дней','За 30 дней']" :key="label"><small>{{ label }}</small><strong>{{ stats[i] }}</strong></div>
+        <div v-for="(label,i) in range.length === 2 ? ['За период','Дней просмотра','Тайтлов'] : ['За день','За 7 дней','За 30 дней']" :key="label"><small>{{ label }}</small><strong>{{ stats[i] }}</strong></div>
       </div>
       <div class="view-tools" aria-label="Вид истории">
         <button class="btn ghost small" :aria-pressed="stackEpisodes" @click="stackEpisodes=!stackEpisodes">Объединять серии</button>
