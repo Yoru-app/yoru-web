@@ -1,13 +1,11 @@
 <script setup>
 import DetailedHistory from './DetailedHistory.vue';
-const detailed = ref(false);
 import BrowseSkeleton from './BrowseSkeleton.vue';
 import { retireView, vContentMotion } from './motion.js';
 import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue';
-import { ICON, errorBlock, relTime, state, store, toast } from '../public/js/core.js';
+import { ICON, errorBlock, state, store, toast } from '../public/js/core.js';
 import { KIND, LIST_STATUS, canEdit, hydratePosters, listAnimes, loadRates, loggedIn, rates, saveRate } from '../public/js/shiki.js';
 import { lib } from '../public/js/api365.js';
-import { wideCard, loadEpisodeStills } from '../public/js/components.js';
 import AnimeCard from './AnimeCard.vue';
 import { vCardEntrance } from './card-entrance.js';
 import AnimeFilters from './AnimeFilters.vue';
@@ -26,13 +24,6 @@ const who = loggedIn() ? state.auth.user.nickname : store.get('shikiNick', '');
 const account = computed(() => loggedIn() || Boolean(who));
 const list = shallowRef(null);
 const history = shallowRef([]);
-const historyGrid = ref(null);
-watch([historyGrid, history], ([grid], _, cleanup) => {
-  if (!grid || !state.me?.tmdb) return;
-  const controller = new AbortController();
-  cleanup(() => controller.abort());
-  void loadEpisodeStills(grid, controller.signal);
-}, { flush: 'post' });
 const loading = ref(false);
 const refreshing = ref(false);
 const error = shallowRef(null);
@@ -150,13 +141,6 @@ function progress(rate) {
   if (['planned', 'completed'].includes(rate.status) || !total(rate)) return 0;
   return Math.min(100, Math.round(rate.episodes / total(rate) * 100));
 }
-function historyCard(item) {
-  const percent = lib.pct(item.eid, positions.value);
-  const at = relTime(new Date(item.at).toISOString());
-  return wideCard(item.anime, { href: `#watch-${item.aid}-${item.eid}`, kicker: item.ep,
-    episode: item.n,
-    sub: percent ? `Просмотрено ${percent}%, ${at}` : at, progress: percent, action: true });
-}
 async function increment(rate) {
   const id = rate.anime.id;
   pending.add(id);
@@ -200,18 +184,7 @@ defineExpose({ refresh });
     </div>
     <Transition name="library-shift" mode="out-in" @before-leave="retireView">
     <section :key="tab" class="section library-panel" :style="{ '--library-shift': tabShift }">
-      <template v-if="tab === 'history'">
-        <div v-if="state.me" class="journal-tabs">
-          <button v-for="(label,i) in ['Обычная','Подробная история']" :key="label"
-            class="btn small" :class="detailed === !!i ? 'primary' : 'ghost'" :aria-pressed="detailed === !!i"
-            @click="detailed = !!i">{{ label }}</button>
-        </div>
-        <DetailedHistory v-if="detailed && state.me" />
-        <div v-else-if="history.length" ref="historyGrid" v-card-entrance="'history'" class="wide-grid">
-          <div v-for="item in history" :key="item.eid" class="history-card" v-html="historyCard(item)"></div>
-        </div>
-        <div v-else class="empty"><h3>Здесь появятся начатые серии</h3><p>Включите любую серию, и она будет ждать вас здесь с того же места.</p><a class="btn primary" href="#catalog">Выбрать аниме</a></div>
-      </template>
+      <DetailedHistory v-if="tab === 'history'" :history="history" :positions="positions" @refresh="readState" />
       <BrowseSkeleton v-else-if="loading || filterLoading" />
       <div v-else-if="error" v-html="errorBlock(error)" @click="(event) => event.target.closest('[data-retry-route]') && refresh()"></div>
       <div v-else-if="filterError" v-html="errorBlock(filterError)" @click="(event) => event.target.closest('[data-retry-route]') && filterRetry++"></div>
@@ -237,8 +210,7 @@ defineExpose({ refresh });
 </template>
 
 <style scoped>
-.journal-tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px; }
-.history-card, .plus-icon { display: contents; }
+.plus-icon { display: contents; }
 .library-divider { border: 0; border-top: 1px solid var(--line); margin: 16px 0 0; }
 .library-shift-enter-active { transition: opacity 220ms var(--motion-ease), translate 220ms var(--motion-ease); }
 .library-shift-leave-active { transition: opacity 100ms ease-in; pointer-events: none; }

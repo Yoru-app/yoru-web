@@ -5,11 +5,14 @@ import { rest } from '../public/js/shiki.js';
 
 const props = defineProps({ joined: String });
 const userId = state.auth.user.id;
-const key = 'activityByMonth.v1.' + userId;
+const key = 'activityByWeek.v1.' + userId;
 const calendar = new Intl.DateTimeFormat('sv-SE', {year:'numeric', month:'2-digit', day:'2-digit', timeZone:'Europe/Moscow'});
 const monthOf = time => calendar.format(time).slice(0,7);
 const months = ['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
-const now = monthOf(Date.now());
+const today = calendar.format(Date.now());
+const now = today.slice(0,7);
+const weekStart = day => 1 + 7 * Math.floor((day - 1) / 7);
+const weekKey = (month, day) => month + '-' + String(weekStart(day)).padStart(2,'0');
 const year = Number(now.slice(0,4));
 const saved = store.get(key, null);
 // before is exclusive. Never trust a partially loaded month as complete.
@@ -25,25 +28,32 @@ const cells = computed(() => {
   const joined = Date.parse(props.joined);
   const start = Number.isFinite(joined) ? Number(monthOf(joined).slice(0,4)) : year;
   const oldest = Math.max(2000,Math.min(start,year,...Object.keys(counts.value).map(k=>Number(k.slice(0,4)))));
-  return Array.from({length:(year-oldest+1)*12},(_,i)=>{
-    const y = oldest + Math.floor(i/12), m = i%12;
-    const id = y + '-' + String(m+1).padStart(2,'0');
-    return {id,y,m,value:counts.value[id] || 0,future:id>now};
+  return Array.from({length:(year-oldest+1)*60},(_,i)=>{
+    const y = oldest + Math.floor(i/60), m = Math.floor(i/5)%12;
+    const first = 1 + (i%5)*7;
+    const end = Math.min(first+6,new Date(y,m+1,0).getDate());
+    const id = weekKey(y + '-' + String(m+1).padStart(2,'0'),first);
+    return {id,y,m,first,end,value:counts.value[id] || 0,future:first>end || id>today};
   });
 });
 const peak = computed(()=>Math.max(1,...cells.value.map(c=>c.value)));
 const total = computed(()=>cells.value.reduce((sum,c)=>sum+c.value,0));
 const level = c => c.value ? Math.ceil(4*Math.sqrt(c.value/peak.value)) : 0;
-const describe = c => months[c.m] + ' ' + c.y + ' · Событий: ' + c.value;
+const describe = c => {
+  const days = c.first === c.end ? c.first : c.first + '–' + c.end;
+  const month = new Date(c.y,c.m,1).toLocaleDateString('ru-RU',{day:'numeric',month:'long'}).slice(2);
+  return days + ' ' + month + ' ' + c.y + ' · Событий: ' + c.value;
+};
 const detail = computed(()=>cells.value.find(c=>c.id===selected.value));
 const active = computed(()=>detail.value || cells.value.findLast(c=>c.value) || cells.value.findLast(c=>!c.future));
 function move(event,index) {
-  const delta = {ArrowUp:-12, ArrowDown:12, ArrowLeft:-1, ArrowRight:1}[event.key];
+  const delta = {ArrowUp:-60, ArrowDown:60, ArrowLeft:-1, ArrowRight:1}[event.key];
   if (!delta) return;
   event.preventDefault();
   event.stopPropagation();
-  const next = cells.value[index+delta];
-  if (next && !next.future) matrix.value.querySelectorAll('.cell')[index+delta].focus();
+  let target = index + delta;
+  while (cells.value[target]?.future) target += delta;
+  if (cells.value[target]) matrix.value.querySelectorAll('.cell')[target].focus();
 }
 let stopped = false;
 async function load() {
@@ -62,13 +72,15 @@ async function load() {
         const date = Date.parse(row.created_at);
         if (!Number.isFinite(date) || seen.has(row.id)) continue;
         seen.add(row.id);
-        const month = monthOf(date);
+        const day = calendar.format(date);
+        const month = day.slice(0,7);
         if (month < before) { reachedArchive = true; continue; }
-        next[month] = (next[month] || 0) + 1;
+        const week = weekKey(month, Number(day.slice(8)));
+        next[week] = (next[week] || 0) + 1;
       }
       counts.value = {...next};
       if (rows.length < 100 || reachedArchive) {
-        const completed = Object.fromEntries(Object.entries(next).filter(([id])=>id<now));
+        const completed = Object.fromEntries(Object.entries(next).filter(([id])=>id.slice(0,7)<now));
         if (before !== now) store.set(key,{before:now,counts:completed});
         break;
       }
@@ -88,18 +100,18 @@ onBeforeUnmount(()=>{ stopped = true; });
     <div class="calendar">
       <div class="matrix" ref="matrix">
         <span aria-hidden="true"></span>
-        <span v-for="name in months" :key="name">{{ name }}</span>
+        <span class="month" v-for="name in months" :key="name">{{ name }}</span>
         <template v-for="(c,i) in cells" :key="c.id">
-          <span v-if="!c.m" class="year">{{ c.y }}</span>
+          <span v-if="!c.m && c.first===1" class="year">{{ c.y }}</span>
           <button type="button" class="cell" :disabled="c.future" :data-level="level(c)"
-            :aria-label="describe(c)" :title="describe(c)" :tabindex="active===c?0:-1"
+            :aria-label="c.future ? undefined : describe(c)" :title="c.future ? undefined : describe(c)" :tabindex="active===c?0:-1"
             :class="{active:selected===c.id,dim:highlighted!=null && highlighted!==level(c)}"
             @pointerenter="selected=c.id" @click="selected=c.id" @focus="selected=c.id" @keydown="move($event,i)"/>
         </template>
       </div>
     </div>
     <footer>
-      <output>{{ detail ? describe(detail) : 'Одна клетка — один месяц' }}</output>
+      <output>{{ detail ? describe(detail) : 'Одна клетка — неделя внутри месяца' }}</output>
       <div class="legend">Меньше
         <i v-for="n in 5" :key="n" :data-level="n-1" @pointerenter="highlighted=n-1" @pointerleave="highlighted=null"/>
         Больше
@@ -111,15 +123,16 @@ onBeforeUnmount(()=>{ stopped = true; });
   </div>
 </template>
 <style scoped>
-.history { width:100%; max-width:408px; margin-inline:auto; min-width:0; color:var(--muted); font-size:13px; }
+.history { width:100%; max-width:1080px; margin-inline:auto; min-width:0; color:var(--muted); font-size:13px; }
 footer,.legend { display:flex; align-items:center; gap:8px; }
 footer { flex-wrap:wrap; justify-content:space-between; }
 strong { color:var(--text); font-weight:600; }
 .calendar { overflow-x:auto; padding:3px; margin:14px 0; }
-.matrix { display:grid; grid-template-columns:42px repeat(12,minmax(24px,1fr)); gap:4px; font-size:11px; align-items:center; text-align:center; font-variant-numeric:tabular-nums; }
+.matrix { display:grid; grid-template-columns:42px repeat(60,minmax(12px,1fr)); gap:3px; font-size:11px; align-items:center; text-align:center; font-variant-numeric:tabular-nums; }
+.month { grid-column:span 5; text-align:left; padding-bottom:4px; font-size:12px; }
 .year { font-size:12px; position:sticky; left:0; background:var(--night-2); z-index:1; text-align:left; }
-.cell,.legend i { box-sizing:border-box; aspect-ratio:1; border-radius:3px; }
-.cell { width:100%; height:auto; min-height:0; padding:0; border:0; }
+.cell,.legend i { box-sizing:border-box; aspect-ratio:1; border-radius:2px; }
+.cell { scroll-margin-inline-start:48px; width:100%; height:auto; min-height:0; padding:0; border:0; }
 [data-level="0"] { background:var(--night-3); }
 .cell:disabled { visibility:hidden; }
 [data-level="1"] { background:color-mix(in srgb,var(--lantern) 25%,var(--night-3)); }

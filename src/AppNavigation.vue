@@ -23,6 +23,5 @@ const pages = ['home', 'catalog', 'schedule', 'library'];
       <svg v-else class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#user-round"/></svg>
       <span class="nav-l">{{ account ? 'Профиль' : 'Войти' }}</span>
     </button>
-    <NavItem v-else-if="!horizontal" name="settings" :active="activePage === 'settings'" />
   </nav>
 </template>

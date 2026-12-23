@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, onUnmounted } from 'vue';
 
 const range = defineModel({ required:true });
-const props = defineProps({ daily: Map });
+const props = defineProps({ daily: Map, disabled: Boolean });
 const dialog = ref(null);
 const trigger = ref(null);
 const first = ref('');
@@ -65,8 +65,8 @@ function outside(event) {
 </script>
 
 <template>
-  <button type="button" class="date-trigger" ref="trigger" aria-haspopup="dialog" :class="{filtered:range.length}" @click="open">
-    <svg class="yl" aria-hidden="true" viewBox="0 0 24 24"><use href="/yoru-icons.svg#calendar"/></svg>{{ label }}
+  <button type="button" class="date-trigger" :disabled="disabled" ref="trigger" aria-haspopup="dialog" :class="{filtered:range.length}" @click="open">
+    <svg class="yl" aria-hidden="true" viewBox="0 0 24 24"><use href="/yoru-icons.svg#calendar"/></svg>{{ disabled ? 'Дата или период' : label }}
   </button>
   <Teleport to="body">
     <dialog ref="dialog" role="dialog" aria-label="Дата просмотра" class="dates" @click.self="outside" @close="cleanup">
@@ -95,7 +95,7 @@ function outside(event) {
 
 <style scoped>
 .date-trigger { display:flex; gap:10px; align-items:center; padding:12px 15px; border:1px solid var(--line); background:var(--night-2); color:var(--muted); border-radius:14px; font-size:14px; }
-.date-trigger:is(:hover,:focus-visible,.filtered) { color:var(--text); border-color:var(--lantern); }
+.date-trigger:enabled:is(:hover,:focus-visible,.filtered) { color:var(--text); border-color:var(--lantern); }
 svg { width:18px; height:18px; color:var(--accent-text); }
 .dates { position:fixed; inset:var(--y,8px) auto auto var(--x,8px); margin:0; width:min(356px,calc(100vw - 16px)); max-height:calc(100dvh - 16px); overscroll-behavior:contain; padding:16px; background:var(--night-2); color:var(--text); border:1px solid var(--line); border-radius:20px; box-shadow:0 20px 60px #0005; }
 .dates::backdrop { background:#08060930; }

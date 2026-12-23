@@ -369,7 +369,6 @@ onUnmounted(() => {
         <input id="q" aria-keyshortcuts="Control+k Meta+k" v-model="query" type="search" autocomplete="off" @input="queueSearch"
           :placeholder="compactMenu ? 'Поиск' : horizontal ? 'Поиск аниме' : 'Найти аниме: «Фрирен», «Магическая битва», «Re:Zero»'">
       </form>
-      <NavItem v-if="horizontal" name="settings" :active="route.name === 'settings'" horizontal />
       <NavItem name="notifications" aria-haspopup="menu" aria-expanded="false" @click="notificationMenu($event.currentTarget)" :active="activePage === 'notifications'" :unread="unread" horizontal />
       <button type="button" v-if="!compactMenu" id="me" class="me" :class="{ guest: !account }" aria-haspopup="menu" aria-expanded="false" @click="accountMenu($event.currentTarget, account, downloads)"
         :aria-label="account?.nickname || 'Войти в Yoru'" :title="account ? 'Профиль' : 'Войти в Yoru'">

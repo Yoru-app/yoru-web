@@ -16,7 +16,9 @@ export function accountMenu(button, account, downloads) {
       <button type="button" class="pop-item" role="menuitemcheckbox" aria-checked="${light}" data-v="theme">
         ${icon(light ? 'sun' : 'moon-star')}Светлая тема<i aria-hidden="true"></i>
       </button>
-      ${downloads ? `<a role="menuitem" class="pop-item" data-v="downloads" href="#downloads">${icon('download')}Загрузки приложений</a>` : ''}`,
+      ${downloads ? `<a role="menuitem" class="pop-item" data-v="downloads" href="#downloads">${icon('download')}Загрузки приложений</a>` : ''}
+      <div class="pop-sep" role="separator"></div>
+      <a role="menuitem" class="pop-item" data-v="settings" href="#settings">${icon('settings')}Настройки</a>`,
     onPick(value) { if (value === 'theme') toggleColorScheme(); },
   });
 }
