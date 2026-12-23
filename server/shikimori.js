@@ -153,7 +153,7 @@ module.exports = function shikimori({
       return sendJson(res, 403, { error: 'forbidden' });
     if (method !== 'GET' && !req.user.token)
       return sendJson(res, 401, { error: 'Войдите через Shikimori снова, чтобы менять список.' });
-    if (method === 'GET' && isGuestAllowed(req, url)) {
+    if (method === 'GET' && url.searchParams.get('order') !== 'random' && isGuestAllowed(req, url)) {
       const c = await publicRest(url);
       return send(res, c.status, c.text, c.type);
     }
@@ -172,7 +172,7 @@ module.exports = function shikimori({
     } catch {
       return sendJson(res, 400, { errors: [{ message: 'bad json' }] });
     }
-    if (publicQuery(q)) {
+    if (publicQuery(q) && !/\border\s*:\s*random\b/.test(q.query)) {
       const key = 'g:' + SHIKI + body;
       const url = new URL('/animes', 'http://local');
       if (q.query.includes('search:')) url.searchParams.set('search', '1');

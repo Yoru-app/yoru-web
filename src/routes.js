@@ -28,7 +28,7 @@ export function readRoute() {
   if ((match = hash.match(/^settings\/(\w+)$/))) return { name: 'settings', sec: match[1] };
   if ((match = hash.match(/^library\/(\w+)$/))) return { name: 'library', tab: match[1] };
   if ((match = hash.match(/^row-(\w+)$/))) return { name: 'row', row: match[1] };
-  if (['catalog', 'schedule', 'library', 'notifications', 'profile', 'settings', 'downloads'].includes(hash)) return { name: hash };
+  if (['catalog', 'schedule', 'library', 'notifications', 'profile', 'settings', 'stackflow', 'downloads'].includes(hash)) return { name: hash };
   // Канонический путь /anime/<id> без hash — открывает ту же страницу тайтла.
   if (!hash && !location.href.endsWith('#')) { const path = readPath(); if (path) return path; }
   if (hash && hash !== 'home') return { name: 'missing' };

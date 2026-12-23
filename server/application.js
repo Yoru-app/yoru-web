@@ -1645,6 +1645,25 @@ ${PUBLIC_URL ? `<meta property="og:url" content="${PUBLIC_URL}/"><meta property=
         return sendJson(res, 404, { error: 'not found' });
       return finish(res, 204, NO_STORE);
     }
+    if (p === '/me/stackflow') {
+      const flow = require('./stackflow.js');
+      if (req.method === 'GET') return sendJson(res, 200, u.stackFlow || flow.initial());
+      if (req.method !== 'POST') return send(res, 405, 'method not allowed');
+      if (!sameOriginWrite(req)) return sendJson(res, 403, { error: 'forbidden' });
+      const body = await readJsonBody(req);
+      const current = u.stackFlow || flow.initial();
+      const next = flow.transition(current, body);
+      if (!next) return sendJson(res, 409, current);
+      u.stackFlow = next;
+      saveUsers();
+      await storage.flush();
+      // During a batch the exclusion sets never change and may contain thousands of ids.
+      if (next.deck.length) {
+        const { seen, skipped, ...active } = next;
+        return sendJson(res, 200, active);
+      }
+      return sendJson(res, 200, next);
+    }
     if (p === '/me/overview') {
       if (req.method !== 'GET') return send(res, 405, 'method not allowed');
       return sendJson(res, 200, await historyRequest(u, 'overview'));

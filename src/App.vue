@@ -44,6 +44,7 @@ const unread = ref(0);
 const query = ref('');
 const coverRoute = shallowRef(null);
 const nativePages = {
+  stackflow: defineAsyncComponent(() => import('./StackFlow.vue')),
   downloads: defineAsyncComponent(() => import('./DownloadsPage.vue')),
   home: HomePage, catalog: CatalogPage, schedule: SchedulePage, library: LibraryPage,
   profile: defineAsyncComponent(() => import('./ProfilePage.vue')),
@@ -328,7 +329,7 @@ onUnmounted(() => {
       </button>
     </header>
     <Transition name="route-shift" mode="out-in" @before-leave="leaveView" @before-enter="prepareView" @enter="enterView">
-      <section v-if="ready && state.guest && ['watch', 'library', 'cont', 'notifications', 'profile', 'settings'].includes(route.name)" id="view" class="section">
+      <section v-if="ready && state.guest && ['watch', 'library', 'cont', 'notifications', 'profile', 'settings', 'stackflow'].includes(route.name)" id="view" class="section">
         <h1>Войдите через Shikimori</h1>
         <p>Гостю доступны главная, каталог и страницы тайтлов. Для видео, списков и синхронизации нужен вход.</p>
         <a class="btn primary" href="/login">Войти через Shikimori</a>

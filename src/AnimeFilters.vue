@@ -5,6 +5,7 @@ import MultiFilterSelect from './MultiFilterSelect.vue';
 
 const { filters, prefix } = defineProps({
   filters: { type: Object, required: true },
+  hideSeason: Boolean,
   prefix: { type: String, required: true },
 });
 const emit = defineEmits(['change']);
@@ -51,7 +52,7 @@ onMounted(() => { genres().then((result) => { allGenres.value = result; }).catch
   <div class="filters">
     <MultiFilterSelect :id="`${prefix}Kind`" :model-value="filters.kind" icons="kind" :items="kinds" label="Тип" placeholder="Любой тип" @update:model-value="emit('change', { kind: $event })" />
     <MultiFilterSelect :id="`${prefix}Status`" :model-value="filters.status" icons="status" :items="statuses" label="Статус выхода" placeholder="Любой статус" @update:model-value="emit('change', { status: $event })" />
-    <MultiFilterSelect :id="`${prefix}Season`" :model-value="filters.season" :items="seasons" label="Год" placeholder="Любой год" :cols="2" :width="280" @update:model-value="emit('change', { season: $event })" />
+    <MultiFilterSelect v-if="!hideSeason" :id="`${prefix}Season`" :model-value="filters.season" :items="seasons" label="Год" placeholder="Любой год" :cols="2" :width="280" @update:model-value="emit('change', { season: $event })" />
     <MultiFilterSelect v-for="group in groups" :key="group.key" :id="prefix + group.key"
       :model-value="group.selected" :items="group.items" :label="group.label" :placeholder="group.label" :width="280"
       @update:model-value="changeGroup(group, $event)" />
