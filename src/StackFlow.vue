@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, reactive, ref, shallowRef } from 'vue';
 import AnimeFilters from './AnimeFilters.vue';
 import { state } from '../public/js/core.js';
-import { posterHTML } from '../public/js/art.js';
+import { coverSource, loadArt, posterArtwork, posterHTML } from '../public/js/art.js';
 import { KIND, STATUS, listAnimes, getAnimesByIds, getAnime, loadRates, rates, rest, saveRate } from '../public/js/shiki.js';
 
 const choices = {
@@ -47,12 +47,32 @@ async function run(task) {
   catch (e) { error.value = e.message; }
   finally { busy.value = false; }
 }
+// Warm only the selected deck. Keep the queue bounded even for 100 cards.
+async function preloadPosters(deck) {
+  const pool = titles.value;
+  if (coverSource() === 'anilist') await loadArt(deck);
+  let cursor = 0;
+  async function worker() {
+    while (!disposed && pool === titles.value && cursor < deck.length) {
+      const i = cursor++;
+      const anime = pool.get(deck[i]);
+      if (!anime) continue;
+      const image = new Image();
+      image.fetchPriority = i < 2 ? 'high' : 'low';
+      const loaded = new Promise(resolve => { image.onload = image.onerror = resolve; });
+      image.src = posterArtwork(anime, true).src;
+      await loaded;
+    }
+  }
+  await Promise.all(Array.from({ length: 4 }, worker));
+}
 async function restore() {
   details.value = '';
   await request();
   Object.assign(filters, flow.value.filters);
   const items = await getAnimesByIds(flow.value.deck);
   titles.value = new Map(items.map(a => [a.id, a]));
+  if (current.value) void preloadPosters(flow.value.deck.slice(index.value));
 }
 async function start() {
   if (filters.from > filters.to || filters.min > filters.max) throw Error('Проверьте границы диапазонов.');
@@ -78,9 +98,11 @@ async function start() {
     [ids[i], ids[j]] = [ids[j], ids[i]];
   }
   titles.value = pool;
+  const deck = ids.slice(0, size);
+  void preloadPosters(deck);
   intro.value = true;
   try {
-    await request('start', { deck: ids.slice(0, size), filters });
+    await request('start', { deck, filters });
     await delay(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1150);
   } finally { intro.value = false; }
 }
@@ -283,8 +305,12 @@ fieldset { min-width:0; padding:20px 0 0; border:0; border-top:1px solid var(--l
 label { gap:7px; font-size:14px }
 input,select { color:var(--text); background:var(--night); border:1px solid var(--line); border-radius:10px; padding:9px; width:80px }
 progress { display:block; width:100%; height:5px; accent-color:var(--lantern); margin-bottom:24px }
-.play { justify-content:center; gap:6%; overflow:clip; padding:16px 0 24px }
-.stage { position:relative; width:min(43%,41vh); aspect-ratio:2/3; border-radius:20px; perspective:1000px }
+.play { justify-content:center; gap:6%; padding:16px 0 24px }
+/* Let cards travel beyond the column without extending the scrollable page. */
+@supports (overflow-clip-margin:100vmax) {
+  .play { overflow:clip; overflow-clip-margin:100vmax }
+}
+.stage { position:relative; z-index:1; width:min(43%,41vh); aspect-ratio:2/3; border-radius:20px; perspective:1000px }
 .face { position:absolute; inset:0; width:100%; border-radius:inherit; overflow:hidden; background:#141111; color:#fff; touch-action:none; user-select:none; cursor:grab; transition:transform .19s; padding:0; border:1px solid #efc78388 }
 .face:active { transition:none; cursor:grabbing }
 .face>* { pointer-events:none }
