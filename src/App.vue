@@ -229,7 +229,11 @@ async function onVisible() {
 
 // До первого кадра задаём начальную ориентацию меню, затем применяем настройки аккаунта.
 updateMenu();
+function syncBackground(event) {
+  if (!event.key || /\.(titleCover|patternBackground|backgroundPattern|patternOutsideContent)$/.test(event.key)) applyBackground();
+}
 onMounted(async () => {
+  window.addEventListener('storage', syncBackground);
   window.addEventListener('hashchange', syncRoute);
   window.addEventListener('popstate', syncRoute);
   window.addEventListener('click', rememberCover);
@@ -255,7 +259,6 @@ onMounted(async () => {
       void flushJournal();
       // One-time switch per account and browser. Later choices take precedence.
       if (!store.get('framedCoversV1', false)) {
-        store.set('heroCover', 'card');
         store.set('titleCover', 'card');
         store.set('framedCoversV1', true);
       }
@@ -290,6 +293,7 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  window.removeEventListener('storage', syncBackground);
   clearCover();
   clearTimeout(searchTimer);
   clearTimeout(bellTimer);

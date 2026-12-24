@@ -120,6 +120,14 @@ const SECTION_HTML = {
         ${toggle('setNavLabels', 'Подписи пунктов на телефоне', 'Выключите, чтобы в нижнем меню остались только значки — оно станет ниже', store.get('navLabels', false) !== false)}
       </section>
       <section class="set-card">
+        <h2>Обложки на широком экране</h2>
+        <p class="set-lead">Общий вид для главной и страницы тайтла.</p>
+        ${choice('titleCover', [
+          ['blend', 'Плавный переход', 'Обложка переходит в фон страницы без узора'],
+          ['card', 'Чёткие края', 'Обложка в рамке и сплошной фон под содержимым тайтла'],
+        ], store.get('titleCover', 'card'), 'choice choice-row')}
+      </section>
+      <section class="set-card">
         <h2>Фон</h2>
         ${toggle('setPatternBackground', 'Паттерн фон', 'Едва заметный узор на фоне страниц', background.enabled)}
         <div id="patternSettings" ${background.enabled ? '' : 'hidden'}>
@@ -169,11 +177,6 @@ const SECTION_HTML = {
       <section class="set-card">
         <h2>Большой блок</h2>
         ${toggle('setHeroOn', 'Показывать большой блок наверху', 'Баннер с тайтлом и кнопками переключения', prefs.heroOn)}
-        <h3>Вид обложки на широком экране</h3>
-        ${choice('heroCover', [
-          ['blend', 'Плавный переход', 'Баннер переходит в фон страницы'],
-          ['card', 'Чёткие края', 'По бокам видны соседние баннеры'],
-        ], store.get('heroCover', 'card'), 'choice choice-row')}
         <h3>Переключатель слайдов</h3>
         ${choice('heroPicker', [['dots', 'Индикаторы', 'Точки и стрелки'], ['banners', 'Баннеры', 'Миниатюры с названиями тайтлов']], store.get('heroPicker', 'dots'), 'choice choice-row')}
         <h3>Что в нём показывать</h3>
@@ -198,12 +201,10 @@ const SECTION_HTML = {
   anime() {
     return `
       <section class="set-card">
-        <h2>Вид обложки на широком экране</h2>
-        ${choice('titleCover', [
-          ['blend', 'Плавный переход', 'Обложка переходит в фон страницы'],
-          ['card', 'Чёткие края', 'Обложка над информацией о тайтле'],
-        ], store.get('titleCover', 'card'), 'choice choice-row')}
-        ${toggle('setTitleSolid', 'Сплошной фон под контентом', 'Показывать узор только по бокам страницы тайтла', store.get('titleSolid', store.get('titleCover', 'card') === 'card'))}
+        <h2>Постер и серии</h2>
+        <h3>Вид серий на широком экране</h3>
+        ${choice('titleEpisodeGrid', [['list', 'Список'], ['grid', 'Сетка']],
+          store.get('titleEpisodeGrid', false) ? 'grid' : 'list', 'choice choice-row')}
         ${toggle('setTitlePoster', 'Постер на странице тайтла', 'Показывать вертикальный постер рядом с описанием на широком экране', store.get('titlePoster', true))}
       </section>
       <section class="set-card">
@@ -335,10 +336,25 @@ const SECTION_BIND = {
       toast(`Содержимое не шире ${wr.value} px`);
     };
     on('#setNavLabels', 'onchange', (e) => { store.set('navLabels', e.target.checked); applyMenu(); });
-    on('#setPatternBackground', 'onchange', (e) => {
-      store.set('patternBackground', e.target.checked);
-      $('#patternSettings').hidden = !e.target.checked;
+    const patternToggle = $('#setPatternBackground');
+    function syncPattern() {
+      const locked = store.get('titleCover', 'card') === 'blend';
+      patternToggle.disabled = locked;
+      patternToggle.checked = backgroundPrefs().enabled;
+      patternToggle.closest('.row-line').classList.toggle('is-off', locked);
+      $('#setPatternBackgroundHelp').textContent = locked
+        ? 'Узор доступен в режиме «Чёткие края»' : 'Едва заметный узор на фоне страниц';
+      $('#patternSettings').hidden = !patternToggle.checked;
       applyBackground();
+    }
+    syncPattern();
+    radios('titleCover', value => {
+      store.set('titleCover', value);
+      syncPattern();
+    });
+    on('#setPatternBackground', 'onchange', e => {
+      store.set('patternBackground', e.target.checked);
+      syncPattern();
     });
     radios('backgroundPattern', (pattern) => { store.set('backgroundPattern', pattern); applyBackground(); });
     on('#setPatternOutsideContent', 'onchange', (e) => {
@@ -367,7 +383,6 @@ const SECTION_BIND = {
       $('#rowsBox').innerHTML = rowsHTML(homePrefs()); bindRows();
       toast(e.target.checked ? 'Большой блок включён' : 'Большой блок скрыт');
     });
-    radios('heroCover', value => store.set('heroCover', value));
     radios('heroPicker', value => store.set('heroPicker', value));
     radios('rowsMode', (v) => { store.set('rowsMode', v); toast('Вид рядов сохранён'); });
     on('#setMetaHover', 'onchange', e => store.set('home', { ...store.get('home', {}), metaOnHover: e.target.checked }));
@@ -382,11 +397,7 @@ const SECTION_BIND = {
     bindRows();
   },
   anime() {
-    radios('titleCover', value => {
-      store.set('titleCover', value);
-      if (store.get('titleSolid', null) == null) $('#setTitleSolid').checked = value === 'card';
-    });
-    on('#setTitleSolid', 'onchange', e => store.set('titleSolid', e.target.checked));
+    radios('titleEpisodeGrid', value => store.set('titleEpisodeGrid', value === 'grid'));
     on('#setTitlePoster', 'onchange', e => store.set('titlePoster', e.target.checked));
     radios('chronoMode', (v) => { store.set('chronoMode', v); toast('Номер в хронологии обновлён'); });
   },

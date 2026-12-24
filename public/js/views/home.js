@@ -454,7 +454,7 @@ function drawHero(i, instant = false, step = 0) {
   const poster = a.posterBig || a.poster;
   const mobile = isMobileHero();
   // На мобильном фон — портрет: свой постер или (для гостя) обложка AniList.
-  const framed = !mobile && store.get('heroCover', 'card') === 'card';
+  const framed = !mobile && store.get('titleCover', 'card') === 'card';
   if (framed !== el.classList.contains('hero-framed')) instant = true;
   el.classList.toggle('hero-framed', framed);
   const portraitBg = mobile && !!(poster || heroCoverOf(a.id));
@@ -869,7 +869,7 @@ export function mountHome(host, prefs, refresh) {
     });
   };
   const onHeroSettings = event => {
-    if (!event.key || /\.(heroCover|heroPicker)$/.test(event.key)) onHeroBreakpoint();
+    if (!event.key || /\.(titleCover|heroPicker)$/.test(event.key)) onHeroBreakpoint();
   };
   window.addEventListener('storage', onHeroSettings);
   heroMobile.addEventListener('change', onHeroBreakpoint);

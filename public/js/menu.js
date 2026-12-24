@@ -41,7 +41,7 @@ export const BACKGROUND_PATTERNS = [
 export function backgroundPrefs() {
   const selected = store.get('backgroundPattern', 'dots');
   return {
-    enabled: store.get('patternBackground', store.get('dotBackground', true)) !== false,
+    enabled: store.get('titleCover', 'card') !== 'blend' && store.get('patternBackground', store.get('dotBackground', true)) !== false,
     pattern: BACKGROUND_PATTERNS.some(([id]) => id === selected) ? selected : 'dots',
     outsideContent: store.get('patternOutsideContent', false) === true,
   };

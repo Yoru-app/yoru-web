@@ -10,7 +10,7 @@ import { store } from '../public/js/core.js';
 const host = ref(null);
 const prefs = shallowRef(homePrefs());
 const revision = ref(0);
-const framed = () => matchMedia('(min-width:761px)').matches && store.get('heroCover','card') === 'card';
+const framed = () => matchMedia('(min-width:761px)').matches && store.get('titleCover','card') === 'card';
 let dispose;
 function rowSkeleton(key, title) {
   if ((key === 'continue' && !lib.continueHistory().length) || dupRow(prefs.value) === key) return '';

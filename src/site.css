@@ -197,6 +197,16 @@ body.menu-h .t-head .title-next { top: 108px; }
   border-radius: clamp(18px, 1.8vw, 32px) clamp(18px, 1.8vw, 32px) 0 0;
   background: var(--night-2);
 }
+#view.framed-cover .t-head::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: inherit;
+}
+#view.framed-cover .t-poster { outline-color: var(--line); }
 body.menu-h #view.framed-cover .t-head { margin-top: 20px; }
 /* Leave room for the episode announcement without stretching the cover. */
 #view.framed-cover .t-head:has(.title-next) .t-grid:not(.no-poster) {
