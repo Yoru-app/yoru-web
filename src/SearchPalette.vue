@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, useTemplateRef, watch, onBeforeUnmount } from 'vue';
+import { animeHash } from './routes.js';
 import { listAnimes } from '../public/js/shiki.js';
 import { imgSrc, store } from '../public/js/core.js';
 
@@ -30,10 +31,12 @@ function close() {
   dialog.value.close();
 }
 function submit(index = active.value) {
-  const value = options.value[index - 1]?.title || term.value;
+  const item = options.value[index - 1];
+  const value = item?.title || term.value;
   if (value) store.set('recentQueries', [value, ...recent.value.filter(item => item !== value)].slice(0, 5));
   close();
-  emit('search', value);
+  if (item?.id) location.hash = animeHash(item.id);
+  else emit('search', value);
 }
 function move(step) {
   const count = options.value.length + 1;
@@ -76,7 +79,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', close));
       <div id="suggestions" role="listbox" aria-label="Подсказки">
         <button id="suggest-0" type="submit" role="option" tabindex="-1" :aria-selected="active === 0" @mousemove="active = 0" @click.prevent="submit(0)">
           <svg class="yl" aria-hidden="true"><use href="/yoru-icons.svg#layout-grid"/></svg>
-          <span>{{ term ? 'Искать «' + term + '» в каталоге' : 'Открыть каталог' }}</span><kbd>Enter</kbd>
+          <span>{{ term ? 'Искать «' + term + '» в каталоге' : 'Открыть каталог' }}</span><kbd v-if="active === 0">Enter</kbd>
         </button>
         <p v-if="options.length">{{ term ? 'Тайтлы' : 'Недавние запросы' }}</p>
         <button v-for="(item,i) in options" :id="'suggest-' + (i+1)" :key="item.id || item.title"
@@ -85,12 +88,13 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', close));
           <img v-if="item.poster" :src="imgSrc(item.poster)" alt="" @error.once="$event.target.src = '/brand/cover-placeholder.png'">
           <svg v-else class="yl" aria-hidden="true"><use href="/yoru-icons.svg#search"/></svg>
           <span>{{ item.title }}<small v-if="item.name && item.name !== item.title">{{ item.name }}</small></span>
+          <kbd v-if="active === i+1">Enter</kbd>
           <small v-if="item.year">{{ item.year }}</small>
         </button>
       </div>
       <footer class="keys" aria-hidden="true">
         <span><kbd>↑</kbd><kbd>↓</kbd> Выбрать</span>
-        <span><kbd>Enter</kbd> Найти</span>
+        <span><kbd>Enter</kbd> {{ options[active - 1]?.id ? 'Открыть тайтл' : 'Найти' }}</span>
       </footer>
     </form>
   </dialog>

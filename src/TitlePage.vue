@@ -50,10 +50,13 @@ const preview = props.coverPreview;
 const allFacts = computed(() => animeFacts(anime.value));
 const facts = computed(() => allFacts.value.filter(fact => fact.key !== 'next'));
 const nextEpisode = computed(() => allFacts.value.find(fact => fact.key === 'next'));
-const mobileCover = computed(() => {
+const posterUrl = computed(() => {
   const title = anime.value;
   return title ? coverOf(title.id) || title.posterBig || title.poster : '';
 });
+const bannerFailed = shallowRef(false);
+const hasBanner = computed(() => !mobile.value && !!screen.value?.banner && !bannerFailed.value);
+const posterFallback = computed(() => !mobile.value && !hasBanner.value && !!posterUrl.value && !coverFailed.value);
 const description = computed(() => anime.value?.description ? anime.value.description.split(/\n+/g) : []);
 const genreGroups = computed(() => [
   { id: 'genre', name: 'Жанры', items: anime.value?.genres.filter(({ kind }) => !kind || kind === 'genre') },
@@ -82,8 +85,8 @@ const coverLook = computed(() => {
   const hasFit = store.get('bannerFit', store.get('heroFit', null));
   return framedCover.value && !hasFit ? { fit: 'stretch' } : screen.value?.look;
 });
-watch([screen, mobile, coverLook], ([data, isMobile, look], _, onCleanup) => {
-  if (data?.banner && !isMobile) onCleanup(watchFit(titleMedia.value, desktopBanner.value, look));
+watch([hasBanner, coverLook], ([available, look], _, onCleanup) => {
+  if (available) onCleanup(watchFit(titleMedia.value, desktopBanner.value, look));
 }, { flush: 'post' });
 watch([descriptionBox, descriptionExpanded], ([box, expanded], _, onCleanup) => {
   if (!box || expanded) return;
@@ -101,6 +104,7 @@ async function refresh() {
     screen.value = null;
     error.value = null;
     coverFailed.value = false;
+    bannerFailed.value = false;
     descriptionExpanded.value = false;
     descriptionOverflows.value = false;
     anime365Url.value = '';
@@ -168,20 +172,23 @@ onBeforeUnmount(() => {
       </div>
     </section>
     <template v-else>
-      <section class="t-head" :class="{ 'has-banner': screen.banner && !mobile }">
-        <div :key="mobile" ref="titleMedia" class="t-media" :data-title-cover="mobile ? '' : undefined">
-          <img v-if="mobile && mobileCover && !coverFailed" :src="imgSrc(mobileCover)" alt="" @error="coverFailed = true">
-          <img v-else-if="!mobile && screen.banner" ref="desktopBanner"
+      <section class="t-head" :class="{ 'has-banner': hasBanner, 'poster-fallback': posterFallback }">
+        <div :key="mobile ? 'mobile' : hasBanner ? 'banner' : 'poster'" ref="titleMedia" class="t-media" :data-title-cover="mobile ? '' : undefined">
+          <img v-if="mobile && posterUrl && !coverFailed" :src="imgSrc(posterUrl)" alt="" @error="coverFailed = true">
+          <img v-else-if="hasBanner" ref="desktopBanner" @error="bannerFailed = true"
             :class="pendingAttr(coverLook).trim()" :src="imgSrc(screen.banner)" alt="">
-          <img v-else-if="!mobile && (anime.posterBig || anime.poster)" class="blur" :src="imgSrc(anime.posterBig || anime.poster)" alt="">
+          <template v-else-if="posterFallback">
+            <img class="blur" :src="imgSrc(posterUrl)" alt="">
+            <img class="poster-right" data-title-cover :src="imgSrc(posterUrl)" alt="" @error="coverFailed = true">
+          </template>
           <div v-else class="ph" :style="{ '--h': hue(anime.id) }"></div>
         </div>
         <div v-if="nextEpisode" class="title-next anime-fact fact-next">
           <svg class="anime-fact-icon" viewBox="0 0 24 24" aria-hidden="true"><use :href="nextEpisode.icon" /></svg>
           <span class="sr">{{ nextEpisode.label }}: </span><span>{{ nextEpisode.value }}</span>
         </div>
-        <div class="t-grid" :class="{ 'no-poster': !showPoster }">
-          <div v-if="!mobile && showPoster" class="t-poster-wrap">
+        <div class="t-grid" :class="{ 'no-poster': !showPoster || posterFallback }">
+          <div v-if="!mobile && showPoster && !posterFallback" class="t-poster-wrap">
             <div class="poster t-poster" data-title-cover v-html="posterHTML(anime, true)"></div>
           </div>
           <div class="t-info">
@@ -250,6 +257,17 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.poster-fallback .t-media .poster-right {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: auto;
+  height: 100%;
+  max-width: 46%;
+  object-position: center 25%;
+  mask-image: linear-gradient(to right, transparent, #000 38%);
+}
+.poster-fallback .t-grid { padding-right: min(23vw, 310px); }
+.poster-fallback .t-name { overflow-wrap: anywhere; }
 .external-icon { display: contents; }
 .title-tags { flex-wrap: nowrap; gap: 8px; padding: 5px; margin: 0 -5px 8px; overflow-x: auto; scrollbar-width: thin; }
 .title-tag-group { display: flex; flex: none; gap: 8px; white-space: nowrap; }
