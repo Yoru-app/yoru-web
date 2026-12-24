@@ -24,7 +24,7 @@ export function wideCard(a, opts = {}) {
   const still = opts.episode && a.kind !== 'movie'
     ? ` data-mal="${+a.id}" data-episode="${+opts.episode}" data-aired="${esc(a.airedOn || '')}"` : '';
   return `<a class="wcard" href="${esc(opts.href || `#anime-${a.id}`)}"${still}>
-    ${bannerHTML(a, 'bn', true, opts.still)}
+    ${bannerHTML(a, 'bn', true, opts.still, opts.usePoster)}
     <div class="wide-shade"></div>
     <div class="wide-body">
       ${opts.kicker ? `<span class="wide-kicker">${esc(opts.kicker)}</span>` : ''}

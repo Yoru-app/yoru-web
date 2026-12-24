@@ -83,9 +83,13 @@ async function flush() {
   }
   for (const id of ids) {
     const banner = bannerOf(id);
-    if (!banner) continue;
+    const poster = coverOf(id);
     document.querySelectorAll(`img[data-live-banner="${id}"]`).forEach((img) => {
-      replaceArtwork(img, imgSrc(banner), () => img.classList.remove('blur'));
+      if (banner) {
+        replaceArtwork(img, imgSrc(banner), () => img.classList.remove('poster-right'));
+      } else if (poster && img.hasAttribute('data-use-poster')) {
+        replaceArtwork(img, imgSrc(poster), () => img.classList.add('poster-right'));
+      }
     });
   }
 }
@@ -168,13 +172,50 @@ export function posterHTML(a, big = false) {
   const { src, pending } = posterArtwork(a, big);
   return `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" data-cover${pending ? ` data-cv="${pending}"` : ''}>`;
 }
-// Баннер для широкой карточки или фона. Нет баннера — размытая обложка.
-export function bannerHTML(a, cls = 'bn', live = false, still = '') {
-  if (still) return `<img class="${cls}" src="${esc(imgSrc(still))}" alt="" loading="lazy" decoding="async" data-cover data-still-for="${+a.id}">`;
+// Старые записи истории могут содержать только id. Дозапрашиваем постеры одной пачкой.
+const missingPosters = new Set();
+function queuePoster(id) {
+  if (heroCovers.has(id)) return;
+  missingPosters.add(id);
+  if (posterTimer) return;
+  posterTimer = setTimeout(async () => {
+    posterTimer = 0;
+    const ids = [...missingPosters].filter(key => !bannerOf(key) && !coverOf(key));
+    missingPosters.clear();
+    await loadHeroCovers(ids);
+    for (const key of ids) {
+      const poster = heroCoverOf(key);
+      if (!poster || bannerOf(key)) continue;
+      document.querySelectorAll(`img[data-missing-poster="${key}"]`).forEach(img => {
+        replaceArtwork(img, imgSrc(poster), () => img.classList.add('poster-right'));
+      });
+    }
+  }, 25);
+}
+let posterTimer = 0;
+
+// Кадр серии, баннер, затем постер на размытой подложке.
+export function bannerHTML(a, cls = 'bn', live = false, still = '', usePoster = true) {
   const b = bannerOf(a.id);
-  if (live && !b && a.id && !art.has(+a.id)) loadArt([a.id]);
   const p = coverOf(a.id) || a.posterBig || a.poster;
-  if (live) return `<img class="${cls}" src="${esc(b ? imgSrc(b) : coverPlaceholder)}" alt="" loading="lazy" decoding="async" data-cover${!b && a.id ? ` data-live-banner="${+a.id}"` : ''}>`;
+  if (live || still) {
+    const id = +a.id;
+    const pending = live && !still && !b && id && !art.has(id);
+    const poster = usePoster && (p || heroCoverOf(id));
+    const missing = usePoster && !poster && !still && !b && id;
+    if (pending) loadArt([id]).then(() => { if (missing) queuePoster(id); });
+    else if (missing) queuePoster(id);
+    const portrait = !still && !b && poster;
+    const src = still || b || poster;
+    const attrs = [
+      pending && usePoster && 'data-use-poster',
+      missing && `data-missing-poster="${id}"`,
+      still && `data-still-for="${id}"`,
+      pending && `data-live-banner="${id}"`,
+      poster && (still || b) && `data-backup-poster="${esc(poster)}"`,
+    ].filter(Boolean).join(' ');
+    return `<img class="${cls}${portrait ? ' poster-right' : ''}" src="${esc(src ? imgSrc(src) : coverPlaceholder)}" alt="" loading="lazy" decoding="async" data-cover ${attrs}>`;
+  }
   if (b) return `<img class="${cls}" src="${esc(imgSrc(b))}" alt="" loading="lazy" decoding="async">`;
   if (p) return `<img class="${cls} blur" src="${esc(imgSrc(p))}" alt="" loading="lazy" decoding="async">`;
   return `<div class="${cls} ph" style="--h:${hue(a.id)}"></div>`;
@@ -182,6 +223,9 @@ export function bannerHTML(a, cls = 'bn', live = false, still = '') {
 
 document.addEventListener('load', ({ target }) => {
   if (target instanceof HTMLImageElement && target.hasAttribute('data-cover') && target.src !== coverPlaceholder) {
+    if (target.classList.contains('poster-right')) {
+      target.parentElement?.style.setProperty('--wide-poster', 'url("' + target.src + '")');
+    }
     target.dataset.artReady = '';
   }
 }, true);
@@ -191,7 +235,14 @@ document.addEventListener('error', (e) => {
   const img = e.target;
   if (img.tagName !== 'IMG') return;
   if (img.dataset.stillFor) {
-    img.outerHTML = bannerHTML({id:+img.dataset.stillFor}, 'bn', true);
+    img.outerHTML = bannerHTML({id:+img.dataset.stillFor, poster:img.dataset.backupPoster}, 'bn', true);
+    return;
+  }
+  if (img.dataset.backupPoster) {
+    const poster = img.dataset.backupPoster;
+    delete img.dataset.backupPoster;
+    img.classList.add('poster-right');
+    img.src = imgSrc(poster);
     return;
   }
   if (img.hasAttribute('data-cover')) {

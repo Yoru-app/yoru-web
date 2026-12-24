@@ -176,7 +176,7 @@ async function heroSourceItems(source) {
     const pick = list.filter(hasNew).sort((a, b) => (parseDate(b.anime.next) || 0) - (parseDate(a.anime.next) || 0) || String(b.updated).localeCompare(String(a.updated)));
     return pick.slice(0, 8).map((r) => ({
       anime: r.anime,
-      kicker: newText(r),
+      usePoster: false, kicker: newText(r),
       href: `#cont-${r.anime.id}-${r.episodes}`,
       cta: `Смотреть ${r.episodes + 1}-ю серию`,
     }));

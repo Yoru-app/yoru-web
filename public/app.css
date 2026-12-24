@@ -697,6 +697,22 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;back
 .wcard{position:relative;display:block;aspect-ratio:16/7;border-radius:var(--r-md);overflow:hidden;background:var(--night-2);isolation:isolate}
 .wcard .bn{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .4s ease;z-index:-2}
 .wcard .bn.blur{filter:blur(14px) saturate(1.2) brightness(.65);transform:scale(1.25)}
+.wcard .bn.poster-right {
+  left:auto;
+  width:30%;
+  object-position:center 25%;
+  transform-origin:right center;
+  mask-image:linear-gradient(to right,transparent,#000 38%);
+}
+.wcard:has(> .poster-right[data-art-ready])::before {
+  background:var(--wide-poster) center 35% / cover no-repeat;
+  border:0;
+  filter:blur(15px) saturate(1.2) brightness(.66);
+  transform:scale(1.25);
+  opacity:1;
+  transition:none;
+}
+.wcard:has(> .poster-right[data-art-ready]) .wide-body { right:21%; }
 .wcard .bn.ph{display:block}
 .wcard:hover .bn{transform:scale(1.04)}
 .wcard:hover .bn.blur{transform:scale(1.3)}
