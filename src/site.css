@@ -140,20 +140,29 @@ footer.foot::before {
   --title-inset: max(12px, var(--pad) - 24px);
 }
 #view.solid-content {
-  background: linear-gradient(var(--night), var(--night)) center / calc(100% - 2 * var(--title-inset)) 100% no-repeat;
+  position: relative;
+  isolation: isolate;
+  --title-surface: var(--night-2);
+}
+#view.solid-content::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--title-inset);
+  z-index: -1;
+  pointer-events: none;
+  background: var(--title-surface);
+  border: 1px solid var(--line);
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
 }
 @media (max-width: 760px) {
-  #view.solid-content { background-size: 100% 100%; }
+  #view.solid-content { --title-inset: 0px; }
 }
 
 .main { --slide-width: min(1900px, max(82%, min(90%, 980px))); }
 #view[data-page="anime"] .t-grid { align-items: end; }
 .t-head .title-next { position: absolute; top: 96px; left: var(--pad); }
 body.menu-h .t-head .title-next { top: 108px; }
-#view.framed-cover.solid-content {
-  background-position: center bottom;
-  background-size: calc(100% - 2 * var(--title-inset)) calc(100% - 60px);
-}
+#view.framed-cover.solid-content::before { top: 60px; }
 #view.framed-cover .title-next {
   position: static;
   grid-area: 1 / 1;
@@ -207,7 +216,7 @@ body.menu-h #view.framed-cover .t-head { margin-top: 20px; }
 #view.framed-cover .t-head::after {
   pointer-events: none;
   background:
-    linear-gradient(0deg, var(--night), color-mix(in srgb, var(--night) 68%, transparent) 25%, transparent 76%),
+    linear-gradient(0deg, var(--title-surface, var(--night)), color-mix(in srgb, var(--night) 68%, transparent) 25%, transparent 76%),
     linear-gradient(90deg, color-mix(in srgb, var(--night) 68%, transparent), transparent 84%);
 }
 

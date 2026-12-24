@@ -1,6 +1,4 @@
 <script setup>
-import PolarChart from './bklit/PolarChart.vue';
-import ChartSwitch from './bklit/ChartSwitch.vue';
 import SeriesChart from './bklit/SeriesChart.vue';
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue';
 import { gsap } from 'gsap';
@@ -16,9 +14,6 @@ const scoreLabels = Array.from({ length: 10 }, (_, index) => index + 1);
 
 const root = shallowRef(null);
 const filter = shallowRef('all');
-const listMode = shallowRef('list');
-const scoreMode = shallowRef('bar');
-const pinnedScore = shallowRef(null);
 const durations = shallowRef(new Map());
 let motion;
 
@@ -77,9 +72,6 @@ const metrics = computed(() => [
     ? Math.round(selection.value.minutes / 60)
     : null],
 ]);
-const statusItems = computed(() => LIST_STATUS.map(([key,label]) => ({
-  key, label, value: groups.value[key].total, color:'var(--status-' + key.replace('_','-') + ')',
-})));
 const colors = ['#e17b89','#ea8c81','#ea986e','#eda966','#efbb74','#e9ca76','#bacc84','#82cda3','#60bfb2','#7fb9db'];
 const scores = computed(() => scoreLabels.map(score => {
   const value = selection.value.scores[score-1];
@@ -91,16 +83,11 @@ const scores = computed(() => scoreLabels.map(score => {
 function selectStatus(key) {
   if (filter.value === key) return;
   filter.value = key;
-  pinnedScore.value = null;
 }
 
 function resetStatus() {
   selectStatus('all');
-  if (listMode.value === 'list') root.value.querySelector('[data-status="all"]')?.focus();
-}
-
-function pinScore(score) {
-  pinnedScore.value = pinnedScore.value === score ? null : score;
+  root.value.querySelector('[data-status="all"]')?.focus();
 }
 
 onMounted(() => {
@@ -159,11 +146,7 @@ onBeforeUnmount(() => motion?.revert());
     <section class="shiki-tile shiki-statuses" aria-labelledby="shiki-status-heading">
       <h3 id="shiki-status-heading">Мой список</h3>
       <p>Статус фильтрует показатели и оценки.</p>
-      <ChartSwitch v-model="listMode" name="Мой список" :options="[['list','Список'],['pie','Круговая']]" />
-      <PolarChart compact v-if="listMode==='pie' && total" :items="statusItems" :total="total" :selected="filter"
-        @select="selectStatus(filter===$event?'all':$event)" />
-      <button v-if="listMode==='pie' && filter!=='all'" class="shiki-action" @click="resetStatus">Весь список</button>
-      <div v-show="listMode==='list' || !total" class="shiki-status-options" role="group" aria-label="Фильтр по статусу">
+      <div class="shiki-status-options" role="group" aria-label="Фильтр по статусу">
         <button v-for="[key, label] in statuses" :key="key" type="button" class="shiki-status-option"
           :data-status="key" :aria-pressed="filter === key" @click="selectStatus(key)">
           <span class="shiki-status-label"><i class="shiki-status-dot" aria-hidden="true"></i>{{ label }}</span>
@@ -177,20 +160,18 @@ onBeforeUnmount(() => motion?.revert());
     </section>
 
     <section class="shiki-tile shiki-ratings" aria-labelledby="shiki-rating-heading">
-      <h3 id="shiki-rating-heading">Ваши оценки</h3>
+      <h3 id="shiki-rating-heading">Мои оценки</h3>
       <p class="shiki-rating-context">
         {{ selectionLabel }} <span aria-hidden="true">·</span> Оценено {{ format(selection.rated) }} из {{ format(selection.total) }}
       </p>
       <p class="sr" role="status">{{ selectionLabel }}. Оценено {{ format(selection.rated) }} из {{ format(selection.total) }}.</p>
-      <ChartSwitch v-model="scoreMode" name="Ваши оценки" :options="[['bar','Столбцы'],['pie','Круговая']]" />
       <div v-if="!selection.rated" class="empty-ratings">
         <p>{{ total ? 'В этой выборке нет оценок' : 'Список пока пуст' }}</p>
         <a v-if="!total" href="#catalog">Перейти в каталог</a>
         <button v-else-if="filter !== 'all'" @click="resetStatus">Показать весь список</button>
         <a v-else href="#library">Открыть мой список</a>
       </div>
-      <SeriesChart v-else-if="scoreMode==='bar'" mode="bar" :items="scores" label="Ваши оценки" />
-      <PolarChart v-else :items="scores" :total="selection.rated" :selected="pinnedScore" @select="pinScore" />
+      <SeriesChart v-else mode="bar" :items="scores" label="Мои оценки" />
     </section>
   </div>
 </template>

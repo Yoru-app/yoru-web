@@ -11,7 +11,7 @@ import { state, relTime } from '../public/js/core.js';
 
 const props = defineProps({ history: Array, positions: Object });
 const emit = defineEmits(['refresh']);
-const detailed = ref(false);
+const detailed = ref(!!state.me && localStorage.getItem('yoru-history-detailed') === 'true');
 const historyGrid = ref(null);
 function regularCard(item) {
   const percent = lib.pct(item.eid, props.positions);
@@ -73,6 +73,7 @@ const daily = computed(() => {
   }
   return totals;
 });
+watch(detailed, value => localStorage.setItem('yoru-history-detailed', String(value)));
 watch(layout, value => localStorage.setItem('yoru-history-layout', value));
 watch(stackEpisodes, value => localStorage.setItem('yoru-history-stack', String(value)));
 const timeline = computed(() => {
@@ -264,7 +265,7 @@ dd { margin:6px 0 0; font:600 clamp(21px,2vw,28px)/1.15 var(--display); font-var
 .layout { margin-left:auto; }
 .layout button:disabled { opacity:.4; pointer-events:none; }
 .layout button[aria-pressed=true] { border-color:var(--lantern); color:var(--accent-text); background:var(--night-3); }
-.history-body { background:var(--night); padding:clamp(12px,2vw,24px); border-radius:var(--r-lg) var(--r-lg) 0 0; display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:24px; min-height:40vh; }
+.history-body { background:var(--night-2); border:1px solid var(--line); padding:clamp(12px,2vw,24px); border-radius:var(--r-lg); display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:24px; min-height:40vh; }
 .history-body h3,.history-body > .wide-grid { margin:0; }
 .history-card { display:contents; }
 @media(max-width:700px) {
