@@ -241,24 +241,30 @@ body.menu-h #hero.hero-framed { margin-top: 20px; }
   margin-top: 0;
 }
 
+#hero:not(.hero-framed) .hero-arrow {
+  background: none;
+  box-shadow: none;
+  color: white;
+  --icon-ink: currentColor;
+  border-radius: 6px;
+}
+#hero:not(.hero-framed) .hero-arrow svg {
+  width: 32px;
+  height: 32px;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 2px 4px #000c);
+}
+#hero:not(.hero-framed) .hero-arrow:is(:hover, :focus-visible) { color: #ffda92; }
 @media (min-width:761px) {
-  #hero .hero-pagination:not(.with-banners) .hero-arrow {
+  #hero:not(.hero-framed) .hero-pagination:not(.with-banners) .hero-arrow {
     position: absolute;
-    top: calc(50% - 19px);
+    top: calc(50% - 22px);
+    width: 44px;
+    height: 44px;
     z-index: 3;
     margin: 0;
-    color: white;
-    background: rgb(0 0 0 / .32);
   }
-  #hero.hero-framed .hero-pagination:not(.with-banners) .hero-arrow {
-    grid-area: 1 / 1 / 2 / -1;
-  }
-  #hero .hero-arrow:first-child { left: 10px; }
-  #hero .hero-arrow:last-child { right: 10px; }
-  #hero .hero-pagination:not(.with-banners) .hero-arrow:is(:hover, :focus-visible) {
-    background: var(--lantern);
-    color: var(--lantern-ink);
-  }
+  #hero:not(.hero-framed) .hero-arrow:first-child { left: 10px; }
+  #hero:not(.hero-framed) .hero-arrow:last-child { right: 10px; }
 }
 .hero-preview {
   display: grid;

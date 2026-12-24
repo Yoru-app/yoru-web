@@ -6,8 +6,8 @@ import { coverSource, loadArt, posterArtwork, posterHTML } from '../public/js/ar
 import { KIND, STATUS, listAnimes, getAnimesByIds, getAnime, loadRates, rates, rest, saveRate } from '../public/js/shiki.js';
 
 const choices = {
-  skip: ['←', 'Пропустить'], favorite: ['↑', 'Просмотрено + в избранное'],
-  watching: ['↓', 'Смотрю'], completed: ['→', 'Просмотрено'],
+  skip: ['←', 'Пропустить', 'x'], favorite: ['↑', 'Просмотрено + в избранное', 'star'],
+  watching: ['↓', 'Смотрю', 'play'], completed: ['→', 'Просмотрено', 'check'],
 };
 const filters = reactive({ size: 25, kind: [], genres: [], status: [], season: [],
   from: 1900, to: new Date().getFullYear() + 5, min: 0, max: 10 });
@@ -16,6 +16,7 @@ const busy = ref(false), error = ref(''), intro = ref(false), details = ref(''),
 const index = computed(() => flow.value?.picks.length || 0);
 const cards = computed(() => (flow.value?.deck || []).map(id => titles.value.get(id) || { id, title: 'Тайтл №' + id }));
 const current = computed(() => cards.value[index.value]);
+const visibleCards = computed(() => cards.value.slice(index.value, index.value + 2).reverse());
 const drag = reactive({ x: 0, y: 0 });
 const direction = computed(() => Math.max(Math.abs(drag.x), Math.abs(drag.y)) < 60 ? '' :
   Math.abs(drag.x) > Math.abs(drag.y) ? (drag.x > 0 ? 'completed' : 'skip') : (drag.y > 0 ? 'watching' : 'favorite'));
@@ -146,6 +147,10 @@ function undo() {
   run(() => request('undo'));
 }
 function keys(e) {
+  if (details.value) {
+    if (e.key === 'Escape') { e.preventDefault(); details.value = ''; }
+    return;
+  }
   if (!current.value || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select,.pop,[contenteditable]') ||
       document.querySelector('.pop,dialog[open],[aria-modal="true"]')) return;
   const choice = { ArrowLeft:'skip', ArrowRight:'completed', ArrowUp:'favorite', ArrowDown:'watching' }[e.key];
@@ -247,22 +252,44 @@ onUnmounted(() => { disposed = true; window.removeEventListener('keydown', keys,
           <div class="stage" :class="{intro}">
             <i v-for="n in Math.min(5, cards.length-index)" :key="n" class="back"
               :style="{ '--i': n, transform: 'translateY('+ n*3 +'px) scale('+(1-n*.022)+')' }"></i>
-            <button :key="current.id" class="face" aria-label="Показать или скрыть описание"
-              :style="{ transform: 'translate('+drag.x+'px,'+drag.y+'px) rotate('+drag.x/14+'deg)' }"
-              @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="resetDrag" @click="!$event.detail && describe()">
-              <span class="art" v-html="posterHTML(current,true)"></span>
-              <span class="caption"><small>{{ [KIND[current.kind], current.year, STATUS[current.status]].filter(Boolean).join(' · ') }}</small>
-                <b>{{ current.title }}</b><small v-if="current.score">★ {{ current.score }}</small></span>
-              <strong v-if="direction">{{ choices[direction][1] }}</strong>
+            <article v-for="card in visibleCards" :key="card.id" class="face"
+              :class="{ behind: card !== current }" :inert="card !== current"
+              :style="card === current ? { transform: 'translate('+drag.x+'px,'+drag.y+'px) rotate('+drag.x/14+'deg)' } : null"
+              @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="resetDrag">
+              <span class="art" v-html="posterHTML(card,true)"></span>
+              <span class="caption"><small>{{ [KIND[card.kind], card.year, STATUS[card.status]].filter(Boolean).join(' · ') }}</small>
+                <b>{{ card.title }}</b><small v-if="card.score">★ {{ card.score }}</small></span>
+              <template v-if="card === current">
+                <strong v-if="direction" class="hint" :data-action="direction">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><use :href="'/yoru-icons.svg#'+choices[direction][2]"/></svg>
+                  {{ choices[direction][1] }}
+                </strong>
+                <div v-if="details" class="details" tabindex="0" @pointerdown.stop>
+                  <h2>{{ card.title }}</h2>{{ details }}
+                </div>
+                <button class="info" :aria-expanded="!!details" :aria-label="details ? 'Закрыть описание' : 'Описание тайтла'"
+                  @pointerdown.stop @click="describe">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path v-if="details" d="M6 6l12 12M6 18 18 6"/>
+                    <path v-else d="M12 7h.01M10.5 11H12v6m-2 0h4"/>
+                  </svg>
+                </button>
+              </template>
+            </article>
+          </div>
+          <div class="actions" role="group" aria-label="Действия с карточкой">
+            <button type="button" class="action undo" :disabled="busy || !index" aria-label="Отменить" title="Отменить" @click="undo">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 3 9l5 5M3 9h11a6 6 0 0 1 0 12h-2"/></svg>
+            </button>
+            <button v-for="([arrow,label,icon], key) in choices" :key="key" class="action" :data-action="key"
+              :aria-label="label" :title="arrow+' '+label" :class="{ selected: direction === key }"
+              :disabled="busy" @click="pick(key)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use :href="'/yoru-icons.svg#'+icon"/></svg>
             </button>
           </div>
-          <div class="actions">
-            <p>Смахните карточку или нажмите стрелку. Нажмите на постер, чтобы прочитать описание.</p>
-            <p v-if="details" class="details">{{ details }}</p>
-            <button v-for="([arrow,label], key) in choices" :key="key" class="choice" :class="{ selected: direction === key }"
-              :disabled="busy" @click="pick(key)"><b>{{ arrow }}</b>{{ label }}</button>
-            <button class="btn ghost" :disabled="busy || !index" @click="undo">↶ Отменить</button>
-          </div>
+          <Teleport to="body">
+            <div v-if="direction" class="swipe-glow" aria-hidden="true" :data-action="direction"></div>
+          </Teleport>
         </div>
         <div v-else class="review">
           <h2>{{ flow.applying ? 'Отправка в Shikimori' : 'Проверьте стопку' }}</h2>
@@ -284,12 +311,12 @@ onUnmounted(() => { disposed = true; window.removeEventListener('keydown', keys,
 
 <style scoped>
 .sf { max-width:900px; margin:auto; padding-bottom:40px }
-header,.tools,.ranges,.welcome,.play,label,.choice,.row { display:flex; align-items:center; gap:12px }
+header,.tools,.ranges,.welcome,.play,label,.row { display:flex; align-items:center; gap:12px }
 header { justify-content:space-between; margin-bottom:18px }
 header>span,p,label { color:var(--muted) }
 h1,h2,.caption b { font-family:var(--display); line-height:1.2 }
 h1 { font-size:clamp(23px,4vw,40px) }
-h1 span,strong,small,.choice b { color:var(--accent-text) }
+h1 span,strong,small { color:var(--accent-text) }
 p { line-height:1.5; margin:12px 0 }
 [role=alert] { background:var(--night-3); padding:14px; border-radius:12px; color:var(--text) }
 form,.review { background:var(--night-2); border:1px solid var(--line); padding:clamp(16px,3vw,32px); border-radius:24px }
@@ -305,12 +332,12 @@ fieldset { min-width:0; padding:20px 0 0; border:0; border-top:1px solid var(--l
 label { gap:7px; font-size:14px }
 input,select { color:var(--text); background:var(--night); border:1px solid var(--line); border-radius:10px; padding:9px; width:80px }
 progress { display:block; width:100%; height:5px; accent-color:var(--lantern); margin-bottom:24px }
-.play { justify-content:center; gap:6%; padding:16px 0 24px }
+.play { flex-direction:column; gap:26px; padding:0 0 20px }
 /* Let cards travel beyond the column without extending the scrollable page. */
 @supports (overflow-clip-margin:100vmax) {
   .play { overflow:clip; overflow-clip-margin:100vmax }
 }
-.stage { position:relative; z-index:1; width:min(43%,41vh); aspect-ratio:2/3; border-radius:20px; perspective:1000px }
+.stage { position:relative; z-index:1; width:min(90%,400px,max(230px,calc((100dvh - 340px) / 1.5))); aspect-ratio:2/3; border-radius:20px; perspective:1000px }
 .face { position:absolute; inset:0; width:100%; border-radius:inherit; overflow:hidden; background:#141111; color:#fff; touch-action:none; user-select:none; cursor:grab; transition:transform .19s; padding:0; border:1px solid #efc78388 }
 .face:active { transition:none; cursor:grabbing }
 .face>* { pointer-events:none }
@@ -318,28 +345,45 @@ progress { display:block; width:100%; height:5px; accent-color:var(--lantern); m
 .caption { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:end; text-align:left; padding:6%; gap:8px; background:linear-gradient(transparent 25%,#09070970 52%,#090709fa) }
 .caption b { font-size:clamp(16px,2vw,24px); display:-webkit-box; -webkit-line-clamp:5; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere }
 .caption small { color:#ffda92 }
-.face strong { position:absolute; inset:10% 6% auto; padding:12px; background:#100e0eed; color:#ffda92; border-radius:12px }
-.actions { width:40%; display:grid; gap:10px }
-.choice { background:var(--night-2); border:1px solid var(--line); padding:12px 16px; border-radius:16px; text-align:left; color:var(--text); font-weight:600 }
-.choice b { font-size:22px }
-.choice:hover,.selected { border-color:var(--lantern); background:var(--night-3) }
-.details { max-height:18vh; overflow:auto; color:var(--text) }
+.face.behind { transform:translateY(8px) scale(.978); pointer-events:none; filter:brightness(.85) }
+.face .info,.face .details { pointer-events:auto; touch-action:pan-y }
+.face .info,.action {
+  display:grid; place-items:center; border-radius:50%; padding:0;
+  background:var(--night-2); border:1px solid var(--line); color:var(--tone,var(--text));
+}
+.face .info { position:absolute; bottom:14px; right:14px; width:40px; height:40px; color:white; background:#141214da; border-color:#fff5 }
+.info svg,.action svg,.hint svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; --icon-ink:currentColor }
+.caption { padding-right:60px }
+.details { position:absolute; inset:0; overflow:auto; overscroll-behavior:contain; background:#100e10ed; color:#f8f2ea; padding:24px 20px 70px; line-height:1.55; cursor:auto; user-select:text }
+.details h2 { font-size:19px; margin-bottom:12px; color:#f4cd8a }
+[data-action=skip] { --tone:#ff8286; --edge:left center }
+[data-action=watching] { --tone:#83bbff; --edge:center bottom }
+[data-action=favorite] { --tone:#ffcf74; --edge:center top }
+[data-action=completed] { --tone:#74dfa6; --edge:right center }
+.swipe-glow { position:fixed; inset:0; pointer-events:none; z-index:5; background:radial-gradient(ellipse 58% 64% at var(--edge),var(--tone),transparent 90%); opacity:.32 }
+.hint { position:absolute; top:5%; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:7px; width:max-content; max-width:92%; background:#100e10ef; border:1px solid currentColor; border-radius:14px; padding:9px 13px; font-size:14px; color:var(--tone); box-shadow:0 3px 14px #0005 }
+.hint svg { flex:none; width:19px; height:19px }
+.actions { display:flex; align-items:center; justify-content:center; gap:clamp(6px,2vw,14px) }
+.action { width:clamp(44px,13vw,56px); aspect-ratio:1; box-shadow:0 4px 12px #0002; border-color:color-mix(in srgb,currentColor 40%,var(--line)) }
+.action.undo { width:44px; color:var(--muted) }
+.action:disabled:not(.selected) { opacity:.48 }
+.action:is(:enabled:hover,:focus-visible,.selected),.info:hover { border-color:currentColor; background:color-mix(in srgb,currentColor 16%,var(--night-2)) }
+html[data-color-scheme="light"] .action:not(.undo) { background:#221f21 }
 .row { border-top:1px solid var(--line); padding:9px 0 }
 .row span { width:38px; height:56px; border-radius:6px; overflow:hidden; flex:none }
 .row b { flex:1; overflow-wrap:anywhere }
 .row small { max-width:35%; text-align:right }
 .intro .back { animation:deal .35s calc(var(--i)*.09s) backwards }
-.intro .face { animation:flip .5s .65s backwards }
+.intro .face:not(.behind) { animation:flip .5s .65s backwards }
 @keyframes deal { from { opacity:0; transform:translate(-80%, -50%) rotate(-25deg) } }
 @keyframes flip { from { transform:rotateY(-90deg); opacity:0 } to { transform:rotateY(0); opacity:1 } }
 @media(max-width:720px) {
   header>span { font-size:12px; text-align:right }
-  .welcome,.play { flex-direction:column; gap:16px }
+  .welcome { flex-direction:column; gap:16px }
   .fan { width:84px }
-  .stage { width:min(72vw,32dvh) }
-  .actions { width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
-  .actions p,.actions .btn { grid-column:1/-1; margin:4px 0; font-size:13px }
-  .choice { font-size:13px; padding:7px; gap:6px }
+  .stage { width:min(80vw, max(210px,calc((100dvh - 340px) / 1.5))) }
+  .play { gap:20px }
+  progress { margin-bottom:12px }
 }
 @media(prefers-reduced-motion:reduce) { .face,.intro .back,.intro .face { animation:none; transition:none } }
 </style>
