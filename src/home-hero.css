@@ -327,8 +327,11 @@ body.menu-h #hero.hero-framed { margin-top: 20px; }
 #hero.hero-settling > :is(.hero-inner,.hero-media) { transition:translate 210ms ease-out }
 
 @media (min-width:761px) {
+  body:not([data-width]) #view[data-page="home"] #homeRows > [data-row] > .section {
+    padding-inline:24px;
+  }
   #view.home-framed-content #homeRows > [data-row] > .section {
-    margin:20px var(--pad) 0;
-    padding:clamp(12px,2vw,24px);
+    margin-top:20px;
+    padding-block:clamp(12px,2vw,24px);
   }
 }
