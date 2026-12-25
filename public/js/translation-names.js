@@ -20,3 +20,5 @@ export const normAuthor = (value) => authorGroup(value).toLowerCase()
   .replace(/[^a-zа-яё0-9]+/gi, '');
 
 export const translationLabel = (value) => authorGroup(value) || 'Без названия';
+
+export const kindOf = (tr) => (tr.typeKind === 'voice' || tr.typeKind === 'sub' || tr.typeKind === 'raw') ? tr.typeKind : (String(tr.type || '').startsWith('voice') ? 'voice' : String(tr.type || '').startsWith('sub') ? 'sub' : 'raw');

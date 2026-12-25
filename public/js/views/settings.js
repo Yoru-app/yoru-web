@@ -175,6 +175,10 @@ const SECTION_HTML = {
     const me = state.me || {};
     return `
       <section class="set-card">
+        <h2>Клик по тайтлу</h2>
+        ${choice('homeTitleClick', [['standard','Стандарт','Открывать страницу тайтла'], ['kinopoisk','Кинопоиск','Раскрывать информацию и серии под рядом постеров']], store.get('homeTitleClick','standard'), 'choice choice-row')}
+      </section>
+      <section class="set-card">
         <h2>Большой блок</h2>
         ${toggle('setHeroOn', 'Показывать большой блок наверху', 'Баннер с тайтлом и кнопками переключения', prefs.heroOn)}
         <h3>Переключатель слайдов</h3>
@@ -383,6 +387,7 @@ const SECTION_BIND = {
       $('#rowsBox').innerHTML = rowsHTML(homePrefs()); bindRows();
       toast(e.target.checked ? 'Большой блок включён' : 'Большой блок скрыт');
     });
+    radios('homeTitleClick', value => store.set('homeTitleClick', value));
     radios('heroPicker', value => store.set('heroPicker', value));
     radios('rowsMode', (v) => { store.set('rowsMode', v); toast('Вид рядов сохранён'); });
     on('#setMetaHover', 'onchange', e => store.set('home', { ...store.get('home', {}), metaOnHover: e.target.checked }));

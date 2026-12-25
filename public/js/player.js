@@ -1,12 +1,12 @@
 import { bottomSheet } from './bottom-sheet.js';
 // Плеер Yoru: свои контролы поверх <video>, HLS, субтитры, каналы CDN.
 import { $$, esc, store, fmtTime, absUrl } from './core.js';
-import { translationLabel } from './translation-names.js';
+import { kindOf, translationLabel } from './translation-names.js';
 import { cancelSurfaceMotion, surfaceMotion } from './interface-motion.js';
 
 export const KIND = { voice: 'Озвучка', sub: 'Субтитры', raw: 'Оригинал' };
 export const LANG = { ru: 'рус', en: 'англ', ja: 'яп', uk: 'укр' };
-export const kindOf = (tr) => (tr.typeKind === 'voice' || tr.typeKind === 'sub' || tr.typeKind === 'raw') ? tr.typeKind : (String(tr.type || '').startsWith('voice') ? 'voice' : String(tr.type || '').startsWith('sub') ? 'sub' : 'raw');
+export { kindOf };
 export const trMeta = (t) => [LANG[t.typeLang] || t.typeLang, t.height ? t.height + 'p' : ''].filter(Boolean).join(', ');
 
 const IC = {

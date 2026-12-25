@@ -1,5 +1,6 @@
 <script setup>
 import './home-hero.css';
+import HomePreview from './HomePreview.vue';
 import { vContentMotion } from './motion.js';
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { homePrefs, orderedHomeRows, dupRow, mountHome, rowMode } from '../public/js/views/home.js';
@@ -16,7 +17,9 @@ function rowSkeleton(key, title) {
   if ((key === 'continue' && !lib.continueHistory().length) || dupRow(prefs.value) === key) return '';
   return section(title, skeletonRow(6, key === 'continue' || key === 'newEps'));
 }
+const preview = ref(null);
 async function refresh() {
+  preview.value?.closePreview(false);
   dispose?.();
   dispose = undefined;
   prefs.value = homePrefs();
@@ -64,11 +67,12 @@ defineExpose({ refresh });
       </section>
     </template>
     <div v-else class="hero-off"></div>
-    <div id="homeRows" :key="revision" :class="`rows-${rowMode()}`">
+    <div id="homeRows" @click="preview.clickPoster($event)" :key="revision" :class="`rows-${rowMode()}`">
       <template v-for="[key, title] in orderedHomeRows(prefs)" :key="key">
         <div v-if="prefs.rows[key]" :data-row="key" v-html="rowSkeleton(key, title)"></div>
       </template>
     </div>
+    <HomePreview ref="preview" />
     <p v-if="Object.values(prefs.rows).some((shown) => !shown)" class="rows-hidden-note">
       <a href="#settings/home">Скрытые ряды можно вернуть в настройках</a>
     </p>

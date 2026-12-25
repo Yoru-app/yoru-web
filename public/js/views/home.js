@@ -298,27 +298,78 @@ function heroBanners(current) {
 
 function bindHeroSwipe(el) {
   if (!el) return () => {};
-  let start;
+  let origin, drag, timer;
+  function reset() {
+    clearTimeout(timer);
+    origin = null;
+    if (!drag) return;
+    for (const node of drag.current) node.style.removeProperty('translate');
+    for (const node of drag.neighbor) node.remove();
+    el.classList.remove('hero-dragging','hero-settling');
+    drag = null;
+  }
+  function finish() {
+    const next = drag?.target;
+    const valid = drag?.current[0].parentNode === el && isMobileHero();
+    reset();
+    if (valid && next != null) {
+      drawHero(next, true);
+      el.querySelectorAll('.hero-media img,.hero-inner,.hero-logo').forEach(n => n.style.animation = 'none');
+    }
+  }
   function begin(event) {
-    start = isMobileHero() && event.touches.length === 1 && !event.target.closest('.hero-actions,.hero-pagination')
-      ? event.touches[0] : null;
+    if (drag && !origin) finish();
+    reset();
+    if (isMobileHero() && heroList.length > 1 && event.touches.length === 1 &&
+        !event.target.closest('.hero-actions,.hero-pagination')) origin = event.touches[0];
   }
-  function cancel() { start = null; }
-  function end(event) {
-    if (!start) return;
-    const origin = start;
-    cancel();
-    const finger = event.changedTouches[0];
-    if (!finger || finger.identifier !== origin.identifier || heroList.length < 2) return;
-    const dx = finger.clientX - origin.clientX;
-    const dy = finger.clientY - origin.clientY;
-    if (Math.abs(dx) < 46 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+  function position(dx) {
+    for (const node of drag.current) node.style.translate = dx + 'px';
+    for (const node of drag.neighbor) node.style.translate = (dx + drag.step * drag.width) + 'px';
+  }
+  function move(event) {
+    if (!origin) return;
+    const finger = event.touches[0];
+    const dx = finger.clientX - origin.clientX, dy = finger.clientY - origin.clientY;
+    if (!drag && Math.max(Math.abs(dx),Math.abs(dy)) < 6) return;
+    if (!drag && Math.abs(dx) < 1.2 * Math.abs(dy)) return reset();
     const step = dx < 0 ? 1 : -1;
-    drawHero((heroIndex + step + heroList.length) % heroList.length, false, step);
+    if (drag?.step !== step) {
+      drag?.neighbor.forEach(n => n.remove());
+      const media = $('.hero-media',el), inner = $('.hero-inner',el);
+      if (!media || !inner || !isMobileHero() || heroSlides.has(el)) return reset();
+      const index = (heroIndex + step + heroList.length) % heroList.length;
+      const template = document.createElement('template');
+      template.innerHTML = slideHTML(heroList[index], true);
+      const neighbor = [...template.content.children];
+      for (const node of neighbor) {
+        node.inert = true;
+        node.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+      }
+      Object.assign(neighbor[1].style, { position:'absolute', left:inner.offsetLeft+'px',
+        top:inner.offsetTop+'px', width:inner.offsetWidth+'px', height:inner.offsetHeight+'px', margin:'0' });
+      drag = { current:[media,inner], neighbor, index, step, width:el.clientWidth };
+      el.classList.add('hero-dragging');
+      el.append(...neighbor);
+      fitTitle($('.hero-title',neighbor[1]));
+    }
+    drag.dx = Math.max(-drag.width,Math.min(drag.width,dx));
+    position(drag.dx);
   }
-  const events = { touchstart:begin, touchend:end, touchcancel:cancel };
+  function end(event) {
+    if (!origin) return;
+    origin = null;
+    if (!drag) return;
+    if (event.type === 'touchend' && Math.abs(drag.dx) >= Math.min(60,drag.width*.15)) drag.target = drag.index;
+    if (!fullMotion()) return finish();
+    el.classList.add('hero-settling');
+    position(drag.target == null ? 0 : -drag.step * drag.width);
+    timer = setTimeout(finish, 225);
+  }
+  const events = { touchstart:begin, touchmove:move, touchend:end, touchcancel:end };
   for (const [type, handler] of Object.entries(events)) el.addEventListener(type, handler, { passive:true });
   return () => {
+    reset();
     for (const [type, handler] of Object.entries(events)) el.removeEventListener(type, handler);
   };
 }
@@ -462,6 +513,25 @@ function rotateHero(el, content, previous, index, step, oldText) {
   });
 }
 
+function slideHTML(entry, mobile) {
+  const { anime:a, href, cta } = entry;
+  const b = bannerOf(a.id), r = rateOf(a.id);
+  return `
+    <div class="hero-media">${heroMediaHTML(a, b).replace('<img ', '<img fetchpriority="high" ')}</div>
+    <div class="hero-inner hero-swap">
+      <div class="hero-text">
+        ${heroCopy(entry, true)}
+        <div class="hero-actions">
+          <a class="btn primary hero-play" href="${href}" aria-label="${esc(cta)}">${ICON.play}<span class="hero-play-text">${esc(cta)}</span></a>
+          <a class="btn ghost" href="#anime-${a.id}">Подробнее</a>
+          ${loggedIn() ? (r ? `<a class="btn ghost" href="#anime-${a.id}">${esc(listLabel(r.status))}</a>` : canEdit() ? `<button class="btn ghost" type="button" id="heroPlan">${ICON.plus}Запланировать</button>` : '') : ''}
+        </div>
+      </div>
+      ${!mobile && !b ? `<a class="hero-poster" href="#anime-${a.id}" aria-label="${esc(a.title)}" aria-keyshortcuts="Shift+F10" data-poster-id="${+a.id}" data-poster-title="${esc(a.title)}">${posterHTML(a, true)}</a>` : ''}
+    </div>
+`;
+}
+
 function drawHero(i, instant = false, step = 0) {
   const el = $('#hero');
   if (!el || !heroList[i]) return;
@@ -476,7 +546,7 @@ function drawHero(i, instant = false, step = 0) {
   }
   const banners = !isMobileHero() && store.get('heroPicker', 'dots') === 'banners';
   const entry = heroList[i];
-  const { anime: a, details, kicker, href, cta } = entry;
+  const { anime: a, details, kicker } = entry;
   const b = bannerOf(a.id);
   const poster = a.posterBig || a.poster;
   const mobile = isMobileHero();
@@ -485,7 +555,6 @@ function drawHero(i, instant = false, step = 0) {
   if (framed !== el.classList.contains('hero-framed')) instant = true;
   el.classList.toggle('hero-framed', framed);
   const portraitBg = mobile && !!(poster || heroCoverOf(a.id));
-  const r = rateOf(a.id);
   const previous = heroIndex;
   const sliding = fullMotion() && !instant;
   heroIndex = i;
@@ -494,18 +563,7 @@ function drawHero(i, instant = false, step = 0) {
   el.classList.toggle('has-poster-bg', portraitBg);
   const content = document.createElement('template');
   content.innerHTML = `
-    <div class="hero-media">${heroMediaHTML(a, b).replace('<img ', '<img fetchpriority="high" ')}</div>
-    <div class="hero-inner hero-swap">
-      <div class="hero-text">
-        ${heroCopy(entry, true)}
-        <div class="hero-actions">
-          <a class="btn primary hero-play" href="${href}" aria-label="${esc(cta)}">${ICON.play}<span class="hero-play-text">${esc(cta)}</span></a>
-          <a class="btn ghost" href="#anime-${a.id}">Подробнее</a>
-          ${loggedIn() ? (r ? `<a class="btn ghost" href="#anime-${a.id}">${esc(listLabel(r.status))}</a>` : canEdit() ? `<button class="btn ghost" type="button" id="heroPlan">${ICON.plus}Запланировать</button>` : '') : ''}
-        </div>
-      </div>
-      ${!mobile && !b ? `<a class="hero-poster" href="#anime-${a.id}" aria-label="${esc(a.title)}" aria-keyshortcuts="Shift+F10" data-poster-id="${+a.id}" data-poster-title="${esc(a.title)}">${posterHTML(a, true)}</a>` : ''}
-    </div>
+    ${slideHTML(entry, mobile)}
     ${heroList.length > 1 ? `<div class="hero-pagination ${banners ? 'with-banners' : ''}" role="group" aria-label="Другие тайтлы">
       <button class="hero-arrow" type="button" aria-label="Предыдущий тайтл" data-step="-1">${CHEV_D}</button>
       ${banners ? heroBanners(i) : heroList.map((h, j) => heroDot(h, j, j === i)).join('')}

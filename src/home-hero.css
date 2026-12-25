@@ -322,3 +322,6 @@ body.menu-h #hero.hero-framed { margin-top: 20px; }
   #hero .hero-pagination { margin-top:3px }
   #hero .hero-dot { height:38px }
 }
+
+#hero.hero-dragging :is(.hero-inner,.hero-media img,.hero-logo) { animation:none }
+#hero.hero-settling > :is(.hero-inner,.hero-media) { transition:translate 210ms ease-out }
