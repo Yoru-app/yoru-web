@@ -126,6 +126,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', escape));
 
 <template>
   <section class="peek" tabindex="-1" ref="panel" aria-label="Быстрый просмотр" :class="{blurred:tab !== 0}">
+    <img v-if="art" class="backdrop backdrop-blur" :src="imgSrc(art)" alt="">
     <img v-if="art" class="backdrop" :class="{portrait:!banner}" :src="imgSrc(art)" alt="">
     <header>
       <button v-for="(label,i) in ['О тайтле','Сезоны и серии','Детали']" :key="label" :aria-pressed="tab===i" @click="tab=i">{{ label }}</button>
@@ -172,12 +173,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', escape));
 
 <style scoped>
 .peek {
-  position:relative; isolation:isolate; overflow:hidden; min-height:420px; margin:18px 0 0;
+  position:relative; isolation:isolate; overflow:hidden; min-height:680px; margin:18px 0 0;
   padding:18px clamp(18px,3vw,48px) 36px; border-radius:22px; background:var(--night-2);
   border:1px solid var(--line); scroll-margin:100px 0 20px; overflow-wrap:anywhere; outline:none;
 }
-.backdrop { position:absolute; inset:0 0 0 auto; width:78%; height:100%; object-fit:cover; z-index:-1;
-  mask-image:linear-gradient(90deg,transparent, #0003 26%,#000 70%); }
+.backdrop { position:absolute; inset:0 0 0 auto; width:50%; height:100%; object-fit:cover; z-index:-1;
+  mask-image:linear-gradient(90deg,transparent, #000 30%); }
+.backdrop-blur { width:100%; filter:blur(55px) brightness(.42); opacity:.65; mask-image:none; z-index:-2 }
 .portrait { width:48%; object-position:center 25% }
 .blurred .backdrop { filter:blur(40px); opacity:.24 }
 header,.peek-track,.actions,.summary { display:flex; align-items:center; gap:10px }
@@ -199,6 +201,8 @@ p,dt { color:var(--muted); line-height:1.55 }
 .peek-track { overflow-x:auto; padding:8px 3px 14px; gap:14px; scrollbar-width:thin; position:relative }
 .peek-track > * { flex:none }
 .parts { margin:16px 0 6px }
+.episodes { scrollbar-width:none; -ms-overflow-style:none }
+.episodes::-webkit-scrollbar { display:none }
 .episodes > div { width:clamp(280px,26vw,410px) }
 .episodes :deep(.wcard:focus-visible) { outline:2px solid var(--lantern) }
 .people { align-items:flex-start }
@@ -212,7 +216,7 @@ dd { margin:0; font-weight:700 }
   @keyframes reveal { from { opacity:0; transform:translateY(-10px) } }
 }
 @media(max-width:760px) {
-  .peek { min-height:360px; padding:12px 12px 22px; border-radius:16px }
+  .peek { min-height:720px; padding:12px 12px 22px; border-radius:16px }
   header { justify-content:flex-start; gap:2px; padding-right:32px }
   header button { font-size:clamp(11px,3.3vw,14px); padding:9px 6px }
   .dismiss { width:30px; height:30px; font-size:22px }
