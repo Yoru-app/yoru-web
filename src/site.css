@@ -350,5 +350,10 @@ body:not(.menu-h) .topbar .me { margin-left:0; }
   #view .title-tags { gap:6px; margin:0 -4px 10px; padding:4px }
 }
 
-#view .poster-grid-surface { background:var(--night-2); border:1px solid var(--line); border-radius:var(--r-lg); padding:24px; }
-@media (max-width:760px) { #view .poster-grid-surface { padding:16px; } }
+#view[data-page] .section.poster-grid-surface {
+  margin:20px var(--pad) 0;
+  background:var(--night-2);
+  border:1px solid var(--line);
+  border-radius:var(--r-lg);
+  padding:clamp(12px,2vw,24px);
+}

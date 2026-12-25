@@ -46,7 +46,7 @@ defineExpose({ refresh });
 </script>
 
 <template>
-  <main v-content-motion id="view" ref="host" data-page="home" :class="{ 'home-framed-content': framed() }" tabindex="-1">
+  <main v-content-motion id="view" ref="host" data-page="home" :class="{ 'home-framed-content': store.get('titleCover','card') === 'card' }" tabindex="-1">
     <template :key="revision" v-if="prefs.heroOn">
       <section id="hero" class="hero" :class="{ 'hero-framed': framed() }">
         <div v-if="framed()" class="hero-belt" aria-hidden="true">
