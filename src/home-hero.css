@@ -325,3 +325,10 @@ body.menu-h #hero.hero-framed { margin-top: 20px; }
 
 #hero.hero-dragging :is(.hero-inner,.hero-media img,.hero-logo) { animation:none }
 #hero.hero-settling > :is(.hero-inner,.hero-media) { transition:translate 210ms ease-out }
+
+@media (min-width:761px) {
+  #view.home-framed-content #homeRows > [data-row] > .section {
+    background:var(--night-2); border:1px solid var(--line);
+    border-radius:var(--r-lg); padding:20px;
+  }
+}

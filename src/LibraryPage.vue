@@ -183,7 +183,7 @@ defineExpose({ refresh });
       </AnimeFilters>
     </div>
     <Transition name="library-shift" mode="out-in" @before-leave="retireView">
-    <section :key="tab" class="section library-panel" :style="{ '--library-shift': tabShift }">
+    <section :key="tab" class="section library-panel" :class="{ 'poster-grid-surface': tab !== 'history' }" :style="{ '--library-shift': tabShift }">
       <DetailedHistory v-if="tab === 'history'" :history="history" :positions="positions" @refresh="readState" />
       <BrowseSkeleton v-else-if="loading || filterLoading" />
       <div v-else-if="error" v-html="errorBlock(error)" @click="(event) => event.target.closest('[data-retry-route]') && refresh()"></div>

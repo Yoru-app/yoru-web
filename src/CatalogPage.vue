@@ -80,7 +80,7 @@ defineExpose({ refresh });
         <span class="filters-sp"></span><CardSize />
       </AnimeFilters>
     </div>
-    <section class="section">
+    <section class="section poster-grid-surface">
       <div v-card-entrance="'catalog'" class="grid">
         <AnimeCard v-for="(anime, index) in items" :key="`${anime.id}-${index}`" :anime="anime" quick-actions />
       </div>
