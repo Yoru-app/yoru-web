@@ -330,7 +330,7 @@ body.menu-h #hero.hero-framed { margin-top: 20px; }
   #view.home-framed-content #homeRows > [data-row] > .section {
     background:var(--night-2); border:1px solid var(--line);
     border-radius:var(--r-lg);
-    margin:20px var(--inner-pad) 0;
+    margin:20px var(--pad) 0;
     padding:clamp(12px,2vw,24px);
   }
 }
