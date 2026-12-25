@@ -296,6 +296,33 @@ function heroBanners(current) {
   }).join('') + '</div>';
 }
 
+function bindHeroSwipe(el) {
+  if (!el) return () => {};
+  let start;
+  function begin(event) {
+    start = isMobileHero() && event.touches.length === 1 && !event.target.closest('.hero-actions,.hero-pagination')
+      ? event.touches[0] : null;
+  }
+  function cancel() { start = null; }
+  function end(event) {
+    if (!start) return;
+    const origin = start;
+    cancel();
+    const finger = event.changedTouches[0];
+    if (!finger || finger.identifier !== origin.identifier || heroList.length < 2) return;
+    const dx = finger.clientX - origin.clientX;
+    const dy = finger.clientY - origin.clientY;
+    if (Math.abs(dx) < 46 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+    const step = dx < 0 ? 1 : -1;
+    drawHero((heroIndex + step + heroList.length) % heroList.length, false, step);
+  }
+  const events = { touchstart:begin, touchend:end, touchcancel:cancel };
+  for (const [type, handler] of Object.entries(events)) el.addEventListener(type, handler, { passive:true });
+  return () => {
+    for (const [type, handler] of Object.entries(events)) el.removeEventListener(type, handler);
+  };
+}
+
 function bindPagination(el) {
   const bar = $('.hero-pagination', el);
   if (!bar) return;
@@ -447,7 +474,7 @@ function drawHero(i, instant = false, step = 0) {
     rotation.slide.playbackRate = 2.5;
     return;
   }
-  const banners = store.get('heroPicker', 'dots') === 'banners';
+  const banners = !isMobileHero() && store.get('heroPicker', 'dots') === 'banners';
   const entry = heroList[i];
   const { anime: a, details, kicker, href, cta } = entry;
   const b = bannerOf(a.id);
@@ -871,6 +898,7 @@ export function mountHome(host, prefs, refresh) {
   const onHeroSettings = event => {
     if (!event.key || /\.(titleCover|heroPicker)$/.test(event.key)) onHeroBreakpoint();
   };
+  const unbindSwipe = bindHeroSwipe($('#hero', host));
   window.addEventListener('storage', onHeroSettings);
   heroMobile.addEventListener('change', onHeroBreakpoint);
   const dispose = () => {
@@ -883,6 +911,7 @@ export function mountHome(host, prefs, refresh) {
     window.removeEventListener('yoru:rates', onRates);
     window.removeEventListener('storage', onHeroSettings);
     heroMobile.removeEventListener('change', onHeroBreakpoint);
+    unbindSwipe();
     unwatchHero();
   };
   return dispose;

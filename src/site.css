@@ -316,3 +316,36 @@ body:not(.menu-h) .topbar .me { margin-left:0; }
 .shot-view .shot-controls { position:absolute; inset:50% 10px auto; transform:translateY(-50%); justify-content:space-between; pointer-events:none; }
 .shot-view :is(.ymodal-x,.shot-controls button) { display:grid; place-items:center; pointer-events:auto; background:#101015aa; color:white; width:40px; height:40px; border-radius:50%; font-size:24px; }
 .shot-view :is(.ymodal-x,.shot-controls button):hover { background:#101015e6; }
+@media (max-width:760px) {
+  #view[data-page="anime"] .t-head {
+    margin:0; padding:clamp(220px,74vw,410px) 14px 12px;
+    border-radius:20px 20px 0 0;
+  }
+  #view .t-head .t-media, #view .t-head::after { height:clamp(410px,132vw,650px) }
+  #view .t-head::after {
+    background:linear-gradient(#08070860,transparent 23%,transparent 42%,color-mix(in srgb,var(--night) 68%,transparent) 73%,var(--night) 100%);
+  }
+  #view .t-head .title-next { top:16px; left:14px; font-size:12px; background:#100e1166; color:white; text-shadow:0 1px 5px black }
+  #view .t-grid { grid-template-columns:minmax(0,1fr) }
+  #view .t-name { font-size:clamp(19px,5.5vw,26px); overflow-wrap:anywhere }
+  #view .t-logo { max-width:72%; max-height:clamp(68px,21vw,104px) }
+  #view .t-alt { font-size:14px; margin-top:4px; overflow-wrap:anywhere }
+  #view .title-actions { margin-top:14px; gap:8px; grid-template-columns:repeat(12,minmax(0,1fr)) }
+  #view .title-actions > * { grid-column:1/-1 }
+  #view #tActions .btn { flex:1; padding:0 6px; justify-content:center; font-size:clamp(11px,3.4vw,14px); min-height:44px; text-align:center; white-space:normal }
+  #view .title-actions:has(#rStatus) #tActions { grid-column:span 7 }
+  #view #rateBox:has(#rStatus), #view .rate:has(#rStatus) { display:contents }
+  #view #rStatus { grid-column:span 5; border-radius:24px; height:100%; min-height:44px }
+  #view .rate .stepper { grid-column:span 9; justify-content:space-between }
+  #view #rScore { grid-column:span 3 }
+  #view .rate .dd { min-width:0; justify-content:center; padding:0 4px; font-size:clamp(11px,3.2vw,14px); gap:4px }
+  #view .rate .dd-chev, #view .rate .dd-add>svg { display:none }
+  #view #rScore.has span:has(b) { display:block; font-size:0 }
+  #view #rScore.has b { font-size:14px }
+  #view .anime-facts, #view .title-tags { display:flex; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; gap:12px }
+  #view .anime-facts { margin-top:12px }
+  #view .anime-facts li, #view .title-tag-group { flex:none }
+  #view .anime-facts .anime-fact { font-size:12px; min-height:0; background:none; padding:3px 0; white-space:nowrap; color:var(--text); gap:0 }
+  #view .anime-facts svg { display:none }
+  #view .title-tags { gap:6px; margin:0 -4px 10px; padding:4px }
+}

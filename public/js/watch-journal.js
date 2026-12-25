@@ -1,10 +1,11 @@
 import { state, store } from './core.js';
 const send = (...args) => fetch(...args);
 let sending;
+const MIN_MS = 120000;
 const pending = () => store.get('pendingSessions', []);
 export async function flushJournal() {
   if (!state.me || sending) return sending;
-  const rows = pending();
+  const rows = pending().filter(x => x.ms >= MIN_MS);
   if (!rows.length) return;
   sending = send('/api/sync', {
     method: 'POST', keepalive: true,
@@ -24,7 +25,7 @@ export async function historyRows() {
   if (!response.ok) throw new Error();
   const { sessions } = await response.json();
   if (!Array.isArray(sessions)) throw new Error();
-  return sessions;
+  return sessions.filter(x => x.ms >= MIN_MS);
 }
 
 export function observePlayback(video, meta, voice) {
@@ -36,6 +37,7 @@ export function observePlayback(video, meta, voice) {
     row.ms += Math.max(0, now - tick);
     tick = now;
     row.end = Date.now();
+    if (row.ms < MIN_MS) return;
     row.seq++;
     if (video.duration > 0) row.pct = Math.round(video.currentTime * 100 / video.duration);
     store.set('pendingSessions', [row, ...pending().filter(x => x.id !== row.id)].slice(0, 40));

@@ -1,5 +1,6 @@
 'use strict';
 // A device sends cumulative snapshots. Older or duplicate snapshots never add time.
+const MIN_MS = 120000;
 const devices = new Set(['Web', 'Desktop', 'TV', 'Mobile']);
 const text = (value, n) => typeof value === 'string' ? value.trim().slice(0, n) : '';
 const positive = value => Number.isSafeInteger(value) && value > 0;
@@ -10,7 +11,7 @@ function merge(box, rows, now = Date.now()) {
         !positive(x.aid) || !positive(x.eid) || !devices.has(x.device) ||
         !positive(x.start) || !positive(x.end) || x.end < x.start || x.end > now + 60000 ||
         x.start <= Math.max(box.clear || 0, box.removed?.[x.aid] || 0) ||
-        !Number.isFinite(x.ms) || x.ms < 0 || !positive(x.seq)) continue;
+        !Number.isFinite(x.ms) || Math.min(x.ms, x.end - x.start) < MIN_MS || !positive(x.seq)) continue;
     const prev = items.get(x.id);
     if (prev && (prev.seq >= x.seq || prev.start !== x.start || prev.eid !== x.eid ||
         prev.aid !== x.aid || prev.device !== x.device || prev.end > x.end || prev.ms > x.ms)) continue;
@@ -33,4 +34,4 @@ function forget(box, aids, all, at) {
   }
   box.items = box.items.filter(x => x.start > Math.max(box.clear || 0, box.removed?.[x.aid] || 0));
 }
-module.exports = { merge, forget };
+module.exports = { merge, forget, MIN_MS };

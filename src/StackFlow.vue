@@ -6,7 +6,7 @@ import { coverSource, loadArt, posterArtwork, posterHTML } from '../public/js/ar
 import { KIND, STATUS, listAnimes, getAnimesByIds, getAnime, loadRates, rates, rest, saveRate } from '../public/js/shiki.js';
 
 const choices = {
-  skip: ['←', 'Пропустить', 'x'], favorite: ['↑', 'Просмотрено + в избранное', 'star'],
+  skip: ['←', 'Пропустить', 'x'], planned: ['↑', 'Запланировано', 'bookmark'],
   watching: ['↓', 'Смотрю', 'play'], completed: ['→', 'Просмотрено', 'check'],
 };
 const filters = reactive({ size: 25, kind: [], genres: [], status: [], season: [],
@@ -19,7 +19,7 @@ const current = computed(() => cards.value[index.value]);
 const visibleCards = computed(() => cards.value.slice(index.value, index.value + 2).reverse());
 const drag = reactive({ x: 0, y: 0 });
 const direction = computed(() => Math.max(Math.abs(drag.x), Math.abs(drag.y)) < 60 ? '' :
-  Math.abs(drag.x) > Math.abs(drag.y) ? (drag.x > 0 ? 'completed' : 'skip') : (drag.y > 0 ? 'watching' : 'favorite'));
+  Math.abs(drag.x) > Math.abs(drag.y) ? (drag.x > 0 ? 'completed' : 'skip') : (drag.y > 0 ? 'watching' : 'planned'));
 let pointer, disposed = false;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -114,7 +114,7 @@ function pick(choice) {
   details.value = '';
   const d = Math.max(innerWidth, innerHeight);
   drag.x = choice === 'completed' ? d : choice === 'skip' ? -d : 0;
-  drag.y = choice === 'watching' ? d : choice === 'favorite' ? -d : 0;
+  drag.y = choice === 'watching' ? d : choice === 'planned' ? -d : 0;
   run(async () => {
     try { await request('pick', { choice }); }
     finally { resetDrag(); }
@@ -153,7 +153,7 @@ function keys(e) {
   }
   if (!current.value || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select,.pop,[contenteditable]') ||
       document.querySelector('.pop,dialog[open],[aria-modal="true"]')) return;
-  const choice = { ArrowLeft:'skip', ArrowRight:'completed', ArrowUp:'favorite', ArrowDown:'watching' }[e.key];
+  const choice = { ArrowLeft:'skip', ArrowRight:'completed', ArrowUp:'planned', ArrowDown:'watching' }[e.key];
   if (!choice) return;
   e.preventDefault();
   e.stopPropagation();
@@ -178,7 +178,7 @@ async function apply(withoutFavorite = false) {
       if (choice !== 'skip') {
         if (!rates.by.has(a.id)) {
           if (!titles.value.has(a.id)) throw Error('Данные тайтла недоступны. Обновите страницу.');
-          await saveRate(a, choice === 'watching' ? { status: 'watching' } :
+          await saveRate(a, choice === 'watching' || choice === 'planned' ? { status: choice } :
             { status: 'completed', episodes: a.episodes || a.aired || 0 });
         }
         if (choice === 'favorite' && !withoutFavorite) {
@@ -301,7 +301,7 @@ onUnmounted(() => { disposed = true; window.removeEventListener('keydown', keys,
           </div>
           <div v-for="(a,i) in cards" :key="a.id" class="row">
             <span v-html="posterHTML(a)"></span><b>{{ a.title }}</b>
-            <small>{{ i < flow.cursor ? '✓ ' : '' }}{{ choices[flow.picks[i]][1] }}</small>
+            <small>{{ i < flow.cursor ? '✓ ' : '' }}{{ flow.picks[i] === 'favorite' ? 'Просмотрено + в избранное' : choices[flow.picks[i]][1] }}</small>
           </div>
         </div>
       </template>
@@ -358,7 +358,7 @@ progress { display:block; width:100%; height:5px; accent-color:var(--lantern); m
 .details h2 { font-size:19px; margin-bottom:12px; color:#f4cd8a }
 [data-action=skip] { --tone:#ff8286; --edge:left center }
 [data-action=watching] { --tone:#83bbff; --edge:center bottom }
-[data-action=favorite] { --tone:#ffcf74; --edge:center top }
+[data-action=planned] { --tone:#ffcf74; --edge:center top }
 [data-action=completed] { --tone:#74dfa6; --edge:right center }
 .swipe-glow { position:fixed; inset:0; pointer-events:none; z-index:5; background:radial-gradient(ellipse 58% 64% at var(--edge),var(--tone),transparent 90%); opacity:.32 }
 .hint { position:absolute; top:5%; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:7px; width:max-content; max-width:92%; background:#100e10ef; border:1px solid currentColor; border-radius:14px; padding:9px 13px; font-size:14px; color:var(--tone); box-shadow:0 3px 14px #0005 }

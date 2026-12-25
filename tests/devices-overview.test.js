@@ -474,6 +474,11 @@ test('journal: four clients, retry, account isolation and deletion', async () =>
     assert.equal(rows.length, 4);
     assert.ok(rows.every(row => row.ms === 190000));
   }
+  const short = { ...entry, id: 'short-session-Web', device: 'Web', ms: 119999 };
+  await web.post('/api/sync', { sessions: [short, { ...short, id:'short-duration', end:start+15000, ms:130000 }] }, { origin });
+  assert.equal((await web.get(url)).json.sessions.length, 4);
+  await web.post('/api/sync', { sessions: [{ ...short, seq:3, ms:120000 }] }, { origin });
+  assert.equal((await web.get(url)).json.sessions.length, 5);
   assert.deepEqual((await other.get(url)).json.sessions, []);
   await web.post('/me/progress/forget', { aid: entry.aid }, { origin });
   await web.post('/api/sync', { sessions: [{ ...entry, id:'test-session-Web', device:'Web' }] }, { origin });

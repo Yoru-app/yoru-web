@@ -11,7 +11,7 @@ module.exports = function history({ sql, rows, put }, { owner, op, arg, search =
   const write = ['save', 'merge', 'forget', 'prefsPut', 'journalPut'].includes(op);
   if (write) sql('INSERT OR IGNORE INTO owners(id) VALUES(?)').run(owner);
   if (op === 'journal')
-    return Object.values(rows('watch_sessions', owner, "ORDER BY json_extract(data,'$.start') DESC LIMIT 1500"));
+    return Object.values(rows('watch_sessions', owner, "AND json_extract(data,'$.ms') >= ? ORDER BY json_extract(data,'$.start') DESC LIMIT 1500", [journal.MIN_MS]));
   let preferences = op === 'overview' || op === 'journalPut' ? undefined : rows('preferences', owner).prefs;
   const previousPrefs = JSON.stringify(preferences);
   const clock = sql('SELECT cursor FROM owners WHERE id=?').get(owner)?.cursor || 0;

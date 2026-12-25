@@ -14,7 +14,8 @@ test('Only a fully reviewed stack can be committed, and stale browser actions ar
   const a = pick(s, 'completed');
   assert.equal(act(a, 'pick', { rev: s.rev, choice: 'skip' }), null);
   assert.equal(act(a, 'apply'), null);
-  const review = pick(a, 'favorite');
+  const review = pick(a, 'planned');
+  assert.deepEqual(review.picks, ['completed', 'planned']);
   assert.deepEqual(act(review, 'undo').picks, ['completed']);
   const sending = act(review, 'apply');
   assert.equal(act(sending, 'undo'), null);

@@ -293,3 +293,32 @@ body.menu-h #hero.hero-framed { margin-top: 20px; }
   #hero .hero-meta-title { display: none; }
   #hero .hero-meta-title + .hero-meta-item::before { display: none; }
 }
+@media (max-width:760px) {
+  #view #hero.hero {
+    margin:0;
+    height:clamp(440px,146vw,680px);
+    padding:18px 16px 0;
+    border-radius:20px 20px 0 0;
+    touch-action:pan-y pinch-zoom;
+  }
+  #view #hero .hero-media, #view #hero::after { height:100%; mask-image:none }
+  #view #hero::after {
+    background:linear-gradient(#08070872, transparent 22%, transparent 40%, color-mix(in srgb,var(--night) 72%,transparent) 74%,var(--night) 98%);
+  }
+  #view #hero .hero-inner { grid-template-columns:minmax(0,1fr); grid-template-rows:1fr; gap:0 }
+  #view #hero .hero-kicker {
+    font-size:12px; color:white; text-shadow:0 1px 5px #000; gap:4px;
+    align-self:start; line-height:1.35; padding:4px 8px; background:#100e1166; border-radius:10px;
+  }
+  #hero .hero-kicker::before, #hero .hero-kicker:has(.hero-kicker-next) .hero-kicker-label,
+  #view #hero .hero-desc, #hero .hero-arrow { display:none }
+  #hero .hero-title { height:clamp(88px,29vw,140px) }
+  #hero .hero-logo { max-width:76% }
+  #hero .hero-meta-line { margin-top:5px }
+  #view #hero .hero-actions { flex-wrap:nowrap; margin-top:14px; gap:7px }
+  #hero .hero-actions .hero-play { flex:none }
+  #view #hero .hero-actions .btn.ghost { flex:1; min-width:0; justify-content:center; padding:0 5px; font-size:clamp(11px,3.35vw,14px); height:44px }
+  #hero .hero-actions .btn.ghost svg { display:none }
+  #hero .hero-pagination { margin-top:3px }
+  #hero .hero-dot { height:38px }
+}

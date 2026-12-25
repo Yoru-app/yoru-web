@@ -1,6 +1,6 @@
 'use strict';
 
-const choices = ['skip', 'completed', 'watching', 'favorite'];
+const choices = ['skip', 'completed', 'watching', 'planned', 'favorite'];
 const validId = n => Number.isSafeInteger(n) && n > 0;
 function validFilters(f) {
   return f && [10, 25, 50, 100].includes(f.size) &&
