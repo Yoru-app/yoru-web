@@ -39,6 +39,10 @@ const ready = ref(false);
 const firstView = ref(false);
 const failed = ref(false);
 const horizontal = ref(false);
+const scrolled = ref(false);
+function updateIsland() {
+  scrolled.value = window.scrollY > 80;
+}
 const account = shallowRef(null);
 const unread = ref(0);
 const query = ref('');
@@ -233,6 +237,8 @@ function syncBackground(event) {
   if (!event.key || /\.(titleCover|patternBackground|backgroundPattern|patternOutsideContent)$/.test(event.key)) applyBackground();
 }
 onMounted(async () => {
+  updateIsland();
+  window.addEventListener('scroll', updateIsland, { passive: true });
   window.addEventListener('storage', syncBackground);
   window.addEventListener('hashchange', syncRoute);
   window.addEventListener('popstate', syncRoute);
@@ -293,6 +299,7 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  window.removeEventListener('scroll', updateIsland);
   window.removeEventListener('storage', syncBackground);
   clearCover();
   clearTimeout(searchTimer);
@@ -314,7 +321,7 @@ onUnmounted(() => {
   <SearchPalette ref="palette" @search="searchFromPalette" />
   <AppNavigation v-if="!horizontal" @account-menu="accountMenu($event.currentTarget, account, downloads)" :account="account" :compact="compactMenu" :active-page="activePage" :guest="state.guest" />
   <div class="main">
-    <header class="topbar">
+    <header class="topbar" :class="{ 'is-scrolled': scrolled }">
       <BrandLogo v-if="horizontal" />
       <AppNavigation v-if="horizontal" :active-page="activePage" horizontal :guest="state.guest" />
       <form id="searchForm" class="search" role="search" @submit.prevent="submitSearch">
@@ -329,6 +336,7 @@ onUnmounted(() => {
         :aria-label="account?.nickname || 'Войти в Yoru'" :title="account ? 'Профиль' : 'Войти в Yoru'">
         <img v-if="account?.avatar" :src="imgSrc(account.avatar, state.shikiOrigin)" alt="">
         <span v-else-if="account" class="me-initial" aria-hidden="true">{{ account.nickname?.trim().charAt(0).toUpperCase() || 'Y' }}</span>
+        <svg v-if="!account" class="yl guest-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/yoru-icons.svg#user-round"/></svg>
         <span>{{ account?.nickname || 'Войти' }}</span>
       </button>
     </header>

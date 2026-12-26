@@ -59,7 +59,56 @@ footer.foot::before {
   .rail > * { flex-shrink:0; }
 }
 @media (min-width:1241px) and (max-width:1380px) {
-  body.menu-h .topbar .hnav .nav-a { padding-inline:8px; }
+  body.menu-h .topbar .hnav .nav-a { --nav-pad:8px; padding-inline:8px; }
+}
+
+.topbar .guest-icon { display:none; }
+@media (max-width:1240px) { .topbar { --nav-pad:11px; } }
+@media (min-width:761px) {
+  body.menu-h:not(.menu-full) .topbar {
+    --fold:320ms cubic-bezier(.22,.7,.25,1);
+    transition:width var(--fold);
+  }
+  body.menu-h:not(.menu-full) .topbar.is-scrolled:not(:hover,:has(:focus-visible, .search:focus-within, [aria-expanded="true"])) {
+    width:448px;
+    --label-width:0px;
+    --label-opacity:0;
+    --icon-gap:0px;
+    --icon-pad:12px;
+    --search-width:42px;
+    --guest-icon:block;
+    --guest-label:none;
+  }
+  body.menu-h:not(.menu-full) .topbar :is(.nav-l,.logo-t) {
+    max-width:var(--label-width,140px);
+    white-space:nowrap; overflow:hidden;
+    opacity:var(--label-opacity,1);
+    transition:max-width var(--fold), opacity 180ms ease;
+  }
+  body.menu-h:not(.menu-full) .topbar .logo {
+    gap:var(--icon-gap,10px); margin-right:var(--icon-gap,10px);
+    transition:gap var(--fold), margin-right var(--fold);
+  }
+  body.menu-h:not(.menu-full) .topbar .hnav .nav-a {
+    gap:var(--icon-gap,8px);
+    padding-inline:var(--icon-pad,var(--nav-pad,14px));
+    transition:gap var(--fold), padding var(--fold), color .18s, background-color .18s;
+  }
+  body.menu-h:not(.menu-full) .topbar .search {
+    max-width:var(--search-width,340px);
+    transition:max-width var(--fold);
+  }
+  body.menu-h:not(.menu-full) .topbar .search :is(input,.search-key) {
+    opacity:var(--label-opacity,1); transition:opacity .18s;
+  }
+  body.menu-h:not(.menu-full) .topbar .search svg {
+    left:var(--icon-pad,15px); z-index:1; transition:left var(--fold);
+  }
+  body.menu-h:not(.menu-full) .topbar .guest-icon { display:var(--guest-icon,none); width:20px; height:20px; }
+  body.menu-h:not(.menu-full) .topbar .me.guest span { display:var(--guest-label,inline); }
+}
+@media (prefers-reduced-motion:reduce) {
+  body.menu-h:not(.menu-full) .topbar, body.menu-h:not(.menu-full) .topbar * { transition:none !important; }
 }
 
 .main .topbar > .nav-a:is([data-nav="downloads"],.nav-bell) {

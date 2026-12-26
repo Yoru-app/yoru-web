@@ -20,7 +20,8 @@ const visibleCards = computed(() => cards.value.slice(index.value, index.value +
 const drag = reactive({ x: 0, y: 0 });
 const direction = computed(() => Math.max(Math.abs(drag.x), Math.abs(drag.y)) < 60 ? '' :
   Math.abs(drag.x) > Math.abs(drag.y) ? (drag.x > 0 ? 'completed' : 'skip') : (drag.y > 0 ? 'watching' : 'planned'));
-let pointer, disposed = false;
+const pointer = shallowRef(null);
+let disposed = false;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function request(action, data = {}) {
@@ -107,10 +108,10 @@ async function start() {
     await delay(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1150);
   } finally { intro.value = false; }
 }
-function resetDrag() { pointer = null; drag.x = drag.y = 0; }
+function resetDrag() { pointer.value = null; drag.x = drag.y = 0; }
 function pick(choice) {
   if (busy.value || !current.value) return;
-  pointer = null;
+  pointer.value = null;
   details.value = '';
   const d = Math.max(innerWidth, innerHeight);
   drag.x = choice === 'completed' ? d : choice === 'skip' ? -d : 0;
@@ -121,17 +122,17 @@ function pick(choice) {
   });
 }
 function down(e) {
-  if (busy.value || e.button || pointer) return;
+  if (busy.value || e.button || pointer.value) return;
   e.currentTarget.setPointerCapture(e.pointerId);
-  pointer = e;
+  pointer.value = e;
 }
 function move(e) {
-  if (pointer?.pointerId !== e.pointerId) return;
-  drag.x = e.clientX - pointer.clientX;
-  drag.y = e.clientY - pointer.clientY;
+  if (pointer.value?.pointerId !== e.pointerId) return;
+  drag.x = e.clientX - pointer.value.clientX;
+  drag.y = e.clientY - pointer.value.clientY;
 }
 function up(e) {
-  if (pointer?.pointerId !== e.pointerId) return;
+  if (pointer.value?.pointerId !== e.pointerId) return;
   move(e);
   if (direction.value) return pick(direction.value);
   const tap = Math.hypot(drag.x, drag.y) < 8;
@@ -253,9 +254,9 @@ onUnmounted(() => { disposed = true; window.removeEventListener('keydown', keys,
             <i v-for="n in Math.min(5, cards.length-index)" :key="n" class="back"
               :style="{ '--i': n, transform: 'translateY('+ n*3 +'px) scale('+(1-n*.022)+')' }"></i>
             <article v-for="card in visibleCards" :key="card.id" class="face"
-              :class="{ behind: card !== current }" :inert="card !== current"
+              :class="{ behind: card !== current, dragging: card === current && pointer }" :inert="card !== current"
               :style="card === current ? { transform: 'translate('+drag.x+'px,'+drag.y+'px) rotate('+drag.x/14+'deg)' } : null"
-              @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="resetDrag">
+              @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="resetDrag" @lostpointercapture="pointer?.pointerId === $event.pointerId && resetDrag()">
               <span class="art" v-html="posterHTML(card,true)"></span>
               <span class="caption"><small>{{ [KIND[card.kind], card.year, STATUS[card.status]].filter(Boolean).join(' · ') }}</small>
                 <b>{{ card.title }}</b><small v-if="card.score">★ {{ card.score }}</small></span>
@@ -331,15 +332,16 @@ fieldset { min-width:0; padding:20px 0 0; border:0; border-top:1px solid var(--l
 .ranges { justify-content:space-between; margin-top:0 }
 label { gap:7px; font-size:14px }
 input,select { color:var(--text); background:var(--night); border:1px solid var(--line); border-radius:10px; padding:9px; width:80px }
-progress { display:block; width:100%; height:5px; accent-color:var(--lantern); margin-bottom:24px }
+progress { appearance:none; display:block; width:100%; height:5px; background:var(--night-3); border:0; border-radius:999px; overflow:hidden; margin-bottom:24px }
+progress::-webkit-progress-bar { background:transparent }
+progress::-webkit-progress-value { background:var(--lantern); border-radius:999px; transition:width .2s ease }
+progress::-moz-progress-bar { background:var(--lantern); border-radius:999px }
 .play { flex-direction:column; gap:26px; padding:0 0 20px }
-/* Let cards travel beyond the column without extending the scrollable page. */
-@supports (overflow-clip-margin:100vmax) {
-  .play { overflow:clip; overflow-clip-margin:100vmax }
-}
+/* Clip at the page edges so a flying card never enlarges the scroll area. */
+#view[data-page="stackflow"] { overflow:hidden; overflow:clip; min-width:0 }
 .stage { position:relative; z-index:1; width:min(90%,400px,max(230px,calc((100dvh - 340px) / 1.5))); aspect-ratio:2/3; border-radius:20px; perspective:1000px }
 .face { position:absolute; inset:0; width:100%; border-radius:inherit; overflow:hidden; background:#141111; color:#fff; touch-action:none; user-select:none; cursor:grab; transition:transform .19s; padding:0; border:1px solid #efc78388 }
-.face:active { transition:none; cursor:grabbing }
+.face.dragging { transition:none; cursor:grabbing }
 .face>* { pointer-events:none }
 .art :deep(img),.row :deep(img) { width:100%; height:100%; object-fit:cover }
 .caption { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:end; text-align:left; padding:6%; gap:8px; background:linear-gradient(transparent 25%,#09070970 52%,#090709fa) }
@@ -377,13 +379,24 @@ html[data-color-scheme="light"] .action:not(.undo) { background:#221f21 }
 .intro .face:not(.behind) { animation:flip .5s .65s backwards }
 @keyframes deal { from { opacity:0; transform:translate(-80%, -50%) rotate(-25deg) } }
 @keyframes flip { from { transform:rotateY(-90deg); opacity:0 } to { transform:rotateY(0); opacity:1 } }
-@media(max-width:720px) {
+@media(max-width:940px) {
+  .sf { padding-inline:16px }
+}
+@media(max-width:760px) {
+  .sf { padding-bottom:12px }
+  header { margin-bottom:10px }
+  header strong { font-size:14px; font-variant-numeric:tabular-nums; white-space:nowrap }
+  .ranges label { width:100% }
+  .ranges label > :first-child { margin-left:auto }
+  .ranges input { width:min(80px,21vw); min-width:0; padding-inline:6px }
+  .tools .btn { max-width:100%; white-space:normal; height:auto }
+
   header>span { font-size:12px; text-align:right }
   .welcome { flex-direction:column; gap:16px }
   .fan { width:84px }
-  .stage { width:min(80vw, max(210px,calc((100dvh - 340px) / 1.5))) }
+  .stage { width:min(100%,82vw,370px,max(160px,calc((100svh - 306px) / 1.5))) }
   .play { gap:20px }
-  progress { margin-bottom:12px }
+  progress { height:4px; margin-bottom:16px }
 }
 @media(prefers-reduced-motion:reduce) { .face,.intro .back,.intro .face { animation:none; transition:none } }
 </style>
