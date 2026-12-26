@@ -298,7 +298,7 @@ body.menu-h #hero.hero-framed { margin-top: 20px; }
     margin:0;
     height:clamp(440px,146vw,680px);
     padding:18px 16px 0;
-    border-radius:20px 20px 0 0;
+    border-radius:0;
     touch-action:pan-y pinch-zoom;
   }
   #view #hero .hero-media, #view #hero::after { height:100%; mask-image:none }
@@ -328,10 +328,7 @@ body.menu-h #hero.hero-framed { margin-top: 20px; }
 
 @media (min-width:761px) {
   body:not([data-width]) #view[data-page="home"] #homeRows > [data-row] > .section {
-    padding-inline:24px;
+    padding-inline:36px;
   }
-  #view.home-framed-content #homeRows > [data-row] > .section {
-    margin-top:20px;
-    padding-block:clamp(12px,2vw,24px);
-  }
+  #homeRows > [data-row] > .section { padding-top:28px; }
 }

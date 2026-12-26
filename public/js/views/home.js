@@ -93,16 +93,20 @@ export const dupRow = (prefs) => (prefs.heroOn ? HERO_DUP[prefs.hero] : null);
 export const rowMode = () => { const m = store.get('rowsMode', 'scroll'); return ROW_MODES.some(([k]) => k === m) ? m : 'scroll'; };
 const ARROW = '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-right"/></svg>';
 const CHEV_D = '<svg class="yl" viewBox="0 0 24 24" aria-hidden="true"><use href="/yoru-icons.svg#chevron-down"/></svg>';
-// Кнопка «Развернуть» нужна, только если в ряд не всё поместилось
-function syncExpand(box) {
-  const btn = $('.row-expand', box), r = $('.row', box);
-  if (!btn || !r) return;
-  const sec = $('.section', box);
-  const cols = getComputedStyle(r).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
-  btn.hidden = r.children.length <= cols;
+// Лишние карточки не должны получать фокус или попадать в слой увеличения.
+function syncRow(row) {
+  const section = row.closest('.section');
+  if (!section) return;
+  const cols = getComputedStyle(row).gridTemplateColumns.split(' ').filter(Boolean).length;
+  const button = $('.row-expand', section);
+  if (button) button.hidden = row.children.length <= cols;
+  const expanded = section.classList.contains('is-open');
+  Array.from(row.children).forEach((card, index) => {
+    const hidden = !expanded && index >= cols;
+    if (card.hidden !== hidden) card.hidden = hidden;
+  });
+  row.classList.add('row-sized');
 }
-let expandT = 0;
-addEventListener('resize', () => { clearTimeout(expandT); expandT = setTimeout(() => $$('#homeRows [data-row]').forEach(syncExpand), 150); });
 
 export function setRowVisible(k, on) {
   const p = store.get('home', {});
@@ -836,6 +840,9 @@ function observeRowEntrances() {
 export function mountHome(host, prefs, refresh) {
   let active = true;
   const rowCleanups = [];
+  const rowSizes = new ResizeObserver(entries => {
+    for (const {target} of entries) if (target.isConnected) syncRow(target);
+  });
   const entrances = observeRowEntrances();
   const isCurrent = () => active && alive() && view() === host;
   heroList = [];
@@ -916,14 +923,18 @@ export function mountHome(host, prefs, refresh) {
           const open = sec.classList.toggle('is-open');
           btn.querySelector('span').textContent = open ? 'Свернуть' : 'Развернуть';
           btn.classList.toggle('open', open);
+          syncRow($('.row', sec));
           if (!open) sec.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         };
-        requestAnimationFrame(() => syncExpand(box));
       }
       if (head) {
         const title = HOME_ROWS.find((x) => x[0] === k)[1];
         head.insertAdjacentHTML('beforeend', `<button class="row-hide" type="button" title="Скрыть ряд" aria-label="Скрыть ряд «${esc(title)}»">${EYE_OFF}</button>`);
         const scroller = $('.row', box);
+        if (scroller && mode !== 'scroll') {
+          syncRow(scroller);
+          rowSizes.observe(scroller);
+        }
         if (scroller) entrances.observe(scroller, k);
         if (mode === 'scroll' && scroller) rowCleanups.push(mountRowArrows(scroller, $('.row-hide', head)));
         $('.row-hide', head).onclick = () => {
@@ -962,6 +973,7 @@ export function mountHome(host, prefs, refresh) {
   const dispose = () => {
     active = false;
     nearby.disconnect();
+    rowSizes.disconnect();
     const hero = $('#hero', host);
     heroSlides.get(hero)?.();
     entrances.dispose();

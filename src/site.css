@@ -319,7 +319,7 @@ body:not(.menu-h) .topbar .me { margin-left:0; }
 @media (max-width:760px) {
   #view[data-page="anime"] .t-head {
     margin:0; padding:clamp(220px,74vw,410px) 14px 12px;
-    border-radius:20px 20px 0 0;
+    border-radius:0;
   }
   #view .t-head .t-media, #view .t-head::after { height:clamp(410px,132vw,650px) }
   #view .t-head::after {
@@ -350,10 +350,12 @@ body:not(.menu-h) .topbar .me { margin-left:0; }
   #view .title-tags { gap:6px; margin:0 -4px 10px; padding:4px }
 }
 
-#view[data-page] .section.poster-grid-surface {
-  margin:20px var(--pad) 0;
-  background:var(--night-2);
-  border:1px solid var(--line);
-  border-radius:var(--r-lg);
-  padding:clamp(12px,2vw,24px);
+@media (min-width:761px) {
+  #view[data-page] .section.poster-grid-surface {
+    margin:20px var(--pad) 0;
+    background:var(--night-2);
+    border:1px solid var(--line);
+    border-radius:var(--r-lg);
+    padding:clamp(12px,2vw,24px);
+  }
 }

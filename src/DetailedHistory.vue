@@ -266,6 +266,9 @@ dd { margin:6px 0 0; font:600 clamp(21px,2vw,28px)/1.15 var(--display); font-var
 .layout button:disabled { opacity:.4; pointer-events:none; }
 .layout button[aria-pressed=true] { border-color:var(--lantern); color:var(--accent-text); background:var(--night-3); }
 .history-body { background:var(--night-2); border:1px solid var(--line); padding:clamp(12px,2vw,24px); border-radius:var(--r-lg); display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:24px; min-height:40vh; }
+@media(max-width:760px) {
+  .history-body { background:none; border:0; padding:0; border-radius:0; }
+}
 .history-body h3,.history-body > .wide-grid { margin:0; }
 .history-card { display:contents; }
 @media(max-width:700px) {
