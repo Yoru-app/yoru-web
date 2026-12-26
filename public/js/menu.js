@@ -48,6 +48,7 @@ export function backgroundPrefs() {
 }
 
 export function applyBackground() {
+  document.body.classList.toggle('framed-grids', store.get('titleCover', 'card') === 'card');
   const { enabled, pattern, outsideContent } = backgroundPrefs();
   if (enabled) document.body.dataset.pattern = pattern;
   else delete document.body.dataset.pattern;

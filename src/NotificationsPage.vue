@@ -1,6 +1,6 @@
 <script setup>
 import { vContentMotion } from './motion.js';
-import { computed, onMounted, ref, shallowRef } from 'vue';
+import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue';
 import { errorBlock, relTime, store, toast } from '../public/js/core.js';
 import { loggedIn, hasScope, notifications, readAllNotifications, getAnimesByIds } from '../public/js/shiki.js';
 import { syncFeed, readAllFeed, markFeedRead } from '../public/js/notify.js';
@@ -57,7 +57,13 @@ function open(item) {
   markFeedRead(item.id);
   notifyBell();
 }
+function syncRead(event) {
+  const id = event.detail?.readId;
+  if (id != null) items.value = items.value.map(item => item.id === id ? { ...item, read: true } : item);
+}
+onUnmounted(() => window.removeEventListener('yoru:bell', syncRead));
 onMounted(() => {
+  window.addEventListener('yoru:bell', syncRead);
   window.scrollTo({ top: 0, behavior: 'instant' });
   load();
 });

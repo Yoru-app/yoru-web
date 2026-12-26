@@ -1,5 +1,5 @@
-import { esc, relTime } from '../public/js/core.js';
-import { loggedIn, hasScope, notifications } from '../public/js/shiki.js';
+import { esc, relTime, toast } from '../public/js/core.js';
+import { loggedIn, hasScope, notifications, markRead, unreadCount } from '../public/js/shiki.js';
 import { syncFeed, markFeedRead } from '../public/js/notify.js';
 import { posterHTML } from '../public/js/art.js';
 import { popover, popoverIn } from '../public/js/ui.js';
@@ -25,19 +25,21 @@ export function accountMenu(button, account, downloads) {
 }
 
 function card(item, index) {
-  return `<a role="menuitem" class="recent-note${item.read ? '' : ' unread'}" data-v="${index}" href="${esc(item.href || '#notifications')}">
+  return `<div class="recent-row"><a role="menuitem" class="recent-note unread" data-v="${index}" href="${esc(item.href || '#notifications')}">
     ${item.anime ? posterHTML(item.anime) : icon('bell')}
     <b>${esc(item.title || 'Shikimori')}</b><small>${esc(relTime(item.at))}</small>
     <span>${esc(item.text || '')}</span>
-  </a>`;
+  </a>
+    <button type="button" class="recent-read" role="menuitem" data-v="read-${index}">Прочитано</button>
+  </div>`;
 }
 
 export async function notificationMenu(button) {
   const remote = loggedIn() && hasScope('messages');
   let entries = [];
   const pop = popover(button, {
-    label: 'За последние 24 часа', role: 'menu', alignEnd: true, className: 'recent-notes',
-    html: `<strong>За последние 24 часа</strong>
+    label: 'Непрочитанные', role: 'menu', alignEnd: true, className: 'recent-notes',
+    html: `<strong>Непрочитанные</strong>
       <div class="recent-list" aria-live="polite"><p>Загружаем уведомления…</p></div>
       <a class="recent-all" role="menuitem" data-v="all" href="#notifications">Все уведомления ${icon('chevron-right')}</a>`,
     onPick(value) {
@@ -49,15 +51,44 @@ export async function notificationMenu(button) {
   });
   if (!pop) return;
   const list = pop.querySelector('.recent-list');
+  const empty = '<p>Нет непрочитанных уведомлений</p>';
+  list.addEventListener('click', async event => {
+    const action = event.target.closest('.recent-read');
+    if (!action) return;
+    event.stopPropagation();
+    const item = entries[Number(action.dataset.v.slice(5))];
+    action.disabled = true;
+    try {
+      if (remote) await markRead([item.id]);
+      else markFeedRead(item.id);
+      window.dispatchEvent(new CustomEvent('yoru:bell', { detail: { readId: item.id } }));
+      const row = action.closest('.recent-row');
+      const next = row.nextElementSibling || row.previousElementSibling;
+      row.remove();
+      if (!list.childElementCount) list.innerHTML = empty;
+      if (popoverIn(button) === pop) (next?.querySelector('a') || pop.querySelector('.recent-all')).focus();
+    } catch (error) {
+      action.disabled = false;
+      toast(error.message || 'Не удалось отметить уведомление');
+    }
+  });
   try {
-    const rows = remote ? await notifications() : (await syncFeed()).items;
-    if (popoverIn(button) !== pop) return;
-    const since = Date.now() - 86400000;
-    entries = rows.map(row => notificationEntry(row, remote))
-      .filter(item => Date.parse(item.at) >= since)
-      .sort((a,b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 10);
-    list.innerHTML = entries.map(card).join('') || '<p>За последние сутки уведомлений нет</p>';
+    const feed = remote ? null : await syncFeed();
+    const total = remote ? await unreadCount() : feed.unread;
+    let page = 1;
+    while (entries.length < total && popoverIn(button) === pop) {
+      const rows = remote ? await notifications(page++) : feed.items;
+      if (popoverIn(button) !== pop) return;
+      const batch = rows.filter(row => !row.read).map(row => notificationEntry(row, remote));
+      if (batch.length) {
+        if (!entries.length) list.innerHTML = '';
+        for (const item of batch) list.insertAdjacentHTML('beforeend', card(item, entries.push(item) - 1));
+      }
+      if (!remote || rows.length < 30) break;
+    }
+    if (!entries.length) list.innerHTML = empty;
   } catch {
-    list.innerHTML = '<p>Не удалось загрузить уведомления</p>';
+    if (!entries.length) list.innerHTML = '<p>Не удалось загрузить уведомления</p>';
+    else toast('Не удалось загрузить остальные уведомления');
   }
 }
