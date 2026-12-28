@@ -66,11 +66,18 @@ footer.foot::before {
 @media (max-width:1240px) { .topbar { --nav-pad:11px; } }
 @media (min-width:761px) {
   body.menu-h:not(.menu-full) .topbar {
-    --fold:320ms cubic-bezier(.22,.7,.25,1);
-    transition:width var(--fold);
+    --fold-delay:0ms;
+    --fold:360ms cubic-bezier(.22,.7,.25,1) var(--fold-delay);
+    transition:width var(--fold), padding-block var(--fold), border-radius var(--fold),
+      margin-bottom var(--fold);
   }
   body.menu-h:not(.menu-full) .topbar.is-scrolled:not(:hover,:has(:focus-visible, .search:focus-within, [aria-expanded="true"])) {
+    --fold-delay:350ms;
     width:448px;
+    padding-block:2px;
+    border-radius:25px;
+    /* Keep the content below the sticky bar in place. */
+    margin-bottom:12px;
     --label-width:0px;
     --label-opacity:0;
     --icon-gap:0px;
@@ -83,7 +90,7 @@ footer.foot::before {
     max-width:var(--label-width,140px);
     white-space:nowrap; overflow:hidden;
     opacity:var(--label-opacity,1);
-    transition:max-width var(--fold), opacity 180ms ease;
+    transition:max-width var(--fold), opacity 180ms ease var(--fold-delay);
   }
   body.menu-h:not(.menu-full) .topbar .logo {
     gap:var(--icon-gap,10px); margin-right:var(--icon-gap,10px);
@@ -99,10 +106,13 @@ footer.foot::before {
     transition:max-width var(--fold);
   }
   body.menu-h:not(.menu-full) .topbar .search :is(input,.search-key) {
-    opacity:var(--label-opacity,1); transition:opacity .18s;
+    opacity:var(--label-opacity,1); transition:opacity .18s ease var(--fold-delay);
   }
   body.menu-h:not(.menu-full) .topbar .search svg {
     left:var(--icon-pad,15px); z-index:1; transition:left var(--fold);
+  }
+  body.menu-h:not(.menu-full) .topbar .me.guest :is(.guest-icon,span) {
+    transition:display 0s var(--fold-delay) allow-discrete;
   }
   body.menu-h:not(.menu-full) .topbar .guest-icon { display:var(--guest-icon,none); width:20px; height:20px; }
   body.menu-h:not(.menu-full) .topbar .me.guest span { display:var(--guest-label,inline); }
